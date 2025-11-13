@@ -93,6 +93,9 @@ npm run db:push --force # Force sync (use when warned about data loss)
 - `POST /api/equipment`: Add equipment
 - `DELETE /api/equipment/:id`: Remove equipment (with ownership check)
 
+### AI Workout Generation
+- `POST /api/workouts/generate`: Generate personalized AI workout program (requires completed onboarding)
+
 ### Workout Sessions
 - `GET /api/sessions`: Get user's workout sessions
 - `POST /api/sessions`: Create new workout session
@@ -125,15 +128,23 @@ npm run db:push --force # Force sync (use when warned about data loss)
   - Deferred completion flags prevent partial onboarding states
   - Unique constraint prevents duplicate equipment entries
   - Idempotent operations allow safe retries
-
-### In Progress
-- 🚧 AI workout generation using existing DeepSeek integration
+- ✅ AI workout generation using DeepSeek API:
+  - POST /api/workouts/generate endpoint with full Zod validation
+  - Generates personalized programs based on user goals, equipment, and schedule
+  - Validates AI output structure (phases → sessions → exercises)
+  - Stores program in aiProgramData field
+  - Dashboard displays generated programs or "Generate Program" button
+- ✅ Dashboard with real data:
+  - Profile fetching with onboarding status check
+  - Redirects to onboarding if not completed
+  - Shows AI program or generate button
+  - Functional header buttons (logout, notifications, profile navigation)
 
 ### Upcoming
 - ⏳ Apple Health API integration for user metrics
-- ⏳ Dashboard with profile completion status
 - ⏳ Workout editing and custom workout creation
 - ⏳ Session tracking UI with exercise logging
+- ⏳ View and start individual workout sessions from AI programs
 
 ## Design Guidelines
 
