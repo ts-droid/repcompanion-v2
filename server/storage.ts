@@ -106,7 +106,10 @@ export class DatabaseStorage implements IStorage {
     const [equipment] = await db
       .insert(userEquipment)
       .values(equipmentData)
-      .onConflictDoNothing()
+      .onConflictDoUpdate({
+        target: [userEquipment.userId, userEquipment.equipmentName],
+        set: { available: equipmentData.available ?? true },
+      })
       .returning();
     return equipment;
   }

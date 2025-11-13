@@ -1,0 +1,153 @@
+# Fitness Training PWA
+
+A Progressive Web App for personalized fitness training with AI-generated workout programs, Apple Health integration, and session tracking.
+
+## Project Overview
+
+Mobile-first fitness application with dark theme inspired by professional fitness apps. Features include:
+- OAuth authentication (Apple, Google, Email) via Replit Auth
+- Multi-step onboarding flow for user preferences
+- Apple Health integration for user metrics
+- AI-generated personalized workout programs based on:
+  - Training goals (strength/volume/endurance/cardio)
+  - Workout frequency and session duration
+  - Available gym equipment
+- Workout session tracking with exercise logging
+- Ability to edit AI suggestions or create custom workouts
+
+## Architecture
+
+### Tech Stack
+- **Frontend**: React + Vite + TypeScript + TailwindCSS + Shadcn/UI
+- **Backend**: Express + Node.js
+- **Database**: PostgreSQL (Neon-backed Replit database)
+- **Auth**: Replit Auth with OIDC (Apple, Google, Email)
+- **State Management**: TanStack Query v5
+- **Routing**: Wouter
+- **Validation**: Zod + Drizzle-Zod
+
+### Database Schema
+- **users**: Auth user data (managed by Replit Auth)
+- **sessions**: Session storage (managed by express-session)
+- **user_profiles**: Training preferences, goals, onboarding status, AI program data
+- **user_equipment**: Available gym equipment per user
+- **workout_sessions**: Training sessions with completion tracking
+- **exercise_logs**: Exercise sets with weight/reps tracking
+
+### Security
+All protected routes verify resource ownership before allowing access:
+- Session cookies are environment-aware (secure only in production)
+- All resource-accessing routes check `userId` ownership
+- Zod validation on all mutations with 400 error responses
+- Immutable fields (like `workoutSessionId`) protected from updates
+
+## Key Files
+
+### Backend
+- `server/routes.ts`: API routes with ownership checks and validation
+- `server/storage.ts`: Database CRUD operations via Drizzle ORM
+- `server/replitAuth.ts`: Replit Auth integration and session management
+- `shared/schema.ts`: Drizzle schema definitions and Zod validation schemas
+
+### Frontend
+- `client/src/App.tsx`: Main app with authenticated/unauthenticated routing
+- `client/src/pages/Landing.tsx`: Landing page with login options
+- `client/src/pages/Onboarding.tsx`: Multi-step onboarding flow
+- `client/src/hooks/useAuth.ts`: Authentication context hook
+
+## Development
+
+### Running the Project
+```bash
+npm run dev  # Starts Express + Vite on port 5000
+```
+
+### Database Migrations
+```bash
+npm run db:push         # Sync schema to database
+npm run db:push --force # Force sync (use when warned about data loss)
+```
+
+### Environment Variables
+- `DATABASE_URL`: PostgreSQL connection (auto-provided)
+- `SESSION_SECRET`: Session encryption key (auto-provided)
+- `ISSUER_URL`: OIDC issuer URL (auto-provided by Replit Auth)
+- `CLIENT_ID`: OIDC client ID (auto-provided by Replit Auth)
+- `CLIENT_SECRET`: OIDC client secret (auto-provided by Replit Auth)
+
+## API Routes
+
+### Authentication
+- `GET /api/auth/user`: Get current authenticated user
+- `GET /api/auth/login`: Initiate OIDC login flow
+- `GET /api/auth/callback`: OIDC callback handler
+- `GET /api/auth/logout`: Logout and destroy session
+
+### User Profile
+- `GET /api/profile`: Get user profile
+- `POST /api/profile`: Create/update user profile
+
+### Equipment
+- `GET /api/equipment`: Get user's equipment list
+- `POST /api/equipment`: Add equipment
+- `DELETE /api/equipment/:id`: Remove equipment (with ownership check)
+
+### Workout Sessions
+- `GET /api/sessions`: Get user's workout sessions
+- `POST /api/sessions`: Create new workout session
+- `GET /api/sessions/:id`: Get specific session (with ownership check)
+- `POST /api/sessions/:id/complete`: Complete session (with ownership check)
+
+### Exercise Logs
+- `GET /api/sessions/:sessionId/exercises`: Get exercises for session (with ownership check)
+- `POST /api/exercises`: Create exercise log (validates session ownership)
+- `PATCH /api/exercises/:id`: Update exercise log (validates ownership, forbids workoutSessionId changes)
+
+## Current Progress
+
+### Completed
+- ✅ Replit Auth integration with Apple, Google, Email OAuth
+- ✅ PostgreSQL database with complete schema
+- ✅ Storage layer with all CRUD operations
+- ✅ Authentication middleware and protected routes
+- ✅ Resource ownership checks on all routes
+- ✅ Zod validation with proper error handling
+- ✅ Landing page with login functionality
+- ✅ Auth flow routing (authenticated/unauthenticated)
+
+### In Progress
+- 🚧 Multi-step onboarding flow (Welcome, Apple Health, Goals, Schedule, Equipment)
+
+### Upcoming
+- ⏳ Apple Health API integration
+- ⏳ Equipment selection UI
+- ⏳ AI workout generation using DeepSeek
+- ⏳ Dashboard with profile completion status
+- ⏳ Workout editing and custom workout creation
+- ⏳ Session tracking UI
+
+## Design Guidelines
+
+### Theme
+- Dark theme with green accents
+- iOS-inspired mobile-first UI
+- Professional fitness app aesthetic
+
+### Colors (to be configured in index.css)
+- Primary: Green accent color
+- Background: Dark background
+- Card: Slightly elevated dark surface
+- Text: High contrast with secondary/tertiary levels
+
+### Components
+- Using Shadcn/UI component library
+- Consistent spacing and padding
+- Hover/active elevation interactions
+- Icons from Lucide React
+
+## Notes
+
+- Session cookies work in both local development (HTTP) and production (HTTPS)
+- All mutations validate input using Drizzle-Zod schemas
+- Exercise logs cannot change their parent workout session after creation
+- Equipment deletion verifies ownership before removing

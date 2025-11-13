@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
-import { insertUserProfileSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema } from "@shared/schema";
+import { insertUserProfileSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema, updateExerciseLogSchema } from "@shared/schema";
 import { ZodError } from "zod";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -50,6 +50,68 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       console.error("Error updating profile:", error);
       res.status(500).json({ message: "Failed to update profile" });
+    }
+  });
+
+  app.post("/api/onboarding/complete", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { profile, equipment } = req.body;
+
+      if (!profile?.trainingGoals || !profile?.sessionsPerWeek || !profile?.sessionDuration) {
+        return res.status(400).json({ message: "Missing required profile fields" });
+      }
+
+      const goalStrength = Math.max(0, Math.min(100, profile.goalStrength ?? 50));
+      const goalVolume = Math.max(0, Math.min(100, profile.goalVolume ?? 50));
+      const goalEndurance = Math.max(0, Math.min(100, profile.goalEndurance ?? 50));
+      const goalCardio = Math.max(0, Math.min(100, profile.goalCardio ?? 50));
+      const sessionsPerWeek = Math.max(1, Math.min(7, profile.sessionsPerWeek));
+      const sessionDuration = Math.max(15, Math.min(180, profile.sessionDuration));
+
+      const equipmentRegistered = equipment && Array.isArray(equipment) && equipment.length > 0;
+
+      const preliminaryProfile = insertUserProfileSchema.parse({
+        ...profile,
+        userId,
+        goalStrength,
+        goalVolume,
+        goalEndurance,
+        goalCardio,
+        sessionsPerWeek,
+        sessionDuration,
+        onboardingCompleted: false,
+        equipmentRegistered: false,
+      });
+
+      await storage.upsertUserProfile(preliminaryProfile);
+
+      if (equipmentRegistered) {
+        const uniqueEquipment = Array.from(new Set(equipment));
+        const equipmentPromises = uniqueEquipment.map((equipmentName: string) =>
+          storage.upsertEquipment({
+            userId,
+            equipmentType: "gym",
+            equipmentName,
+            available: true,
+          })
+        );
+        await Promise.all(equipmentPromises);
+      }
+
+      const finalProfile = await storage.upsertUserProfile({
+        ...preliminaryProfile,
+        onboardingCompleted: true,
+        equipmentRegistered,
+      });
+
+      res.json({ success: true, profile: finalProfile });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      console.error("Error completing onboarding:", error);
+      res.status(500).json({ message: "Failed to complete onboarding" });
     }
   });
 
@@ -180,6 +242,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   app.get("/api/sessions/:sessionId/exercises", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user.claims.sub;
+      const session = await storage.getWorkoutSession(req.params.sessionId);
+      
+      if (!session) {
+        return res.status(404).json({ message: "Session not found" });
+      }
+      
+      if (session.userId !== userId) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      
       const exercises = await storage.getSessionExerciseLogs(req.params.sessionId);
       res.json(exercises);
     } catch (error) {
@@ -190,7 +263,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/exercises", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user.claims.sub;
       const validatedData = insertExerciseLogSchema.parse(req.body);
+      
+      const session = await storage.getWorkoutSession(validatedData.workoutSessionId);
+      if (!session) {
+        return res.status(404).json({ message: "Session not found" });
+      }
+      
+      if (session.userId !== userId) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      
       const log = await storage.createExerciseLog(validatedData);
       res.json(log);
     } catch (error) {
@@ -216,9 +300,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Forbidden" });
       }
       
-      await storage.updateExerciseLog(req.params.id, req.body);
+      const validatedData = updateExerciseLogSchema.parse(req.body);
+      await storage.updateExerciseLog(req.params.id, validatedData);
       res.json({ success: true });
     } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
       console.error("Error updating exercise log:", error);
       res.status(500).json({ message: "Failed to update exercise log" });
     }

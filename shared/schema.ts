@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, integer, boolean, index, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, integer, boolean, index, jsonb, unique } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -86,7 +86,9 @@ export const userEquipment = pgTable("user_equipment", {
   equipmentName: varchar("equipment_name", { length: 200 }).notNull(),
   available: boolean("available").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (table) => ({
+  userEquipmentUnique: unique().on(table.userId, table.equipmentName),
+}));
 
 // Workout sessions - tracks each training day
 export const workoutSessions = pgTable("workout_sessions", {
@@ -136,6 +138,10 @@ export const insertExerciseLogSchema = createInsertSchema(exerciseLogs).omit({
   createdAt: true,
 });
 
+export const updateExerciseLogSchema = insertExerciseLogSchema.omit({
+  workoutSessionId: true,
+}).partial();
+
 export type UserProfile = typeof userProfiles.$inferSelect;
 export type InsertUserProfile = z.infer<typeof insertUserProfileSchema>;
 
@@ -147,3 +153,4 @@ export type InsertWorkoutSession = z.infer<typeof insertWorkoutSessionSchema>;
 
 export type ExerciseLog = typeof exerciseLogs.$inferSelect;
 export type InsertExerciseLog = z.infer<typeof insertExerciseLogSchema>;
+export type UpdateExerciseLog = z.infer<typeof updateExerciseLogSchema>;
