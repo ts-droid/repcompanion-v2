@@ -83,9 +83,10 @@ npm run db:push --force # Force sync (use when warned about data loss)
 - `GET /api/auth/callback`: OIDC callback handler
 - `GET /api/auth/logout`: Logout and destroy session
 
-### User Profile
+### User Profile & Onboarding
 - `GET /api/profile`: Get user profile
 - `POST /api/profile`: Create/update user profile
+- `POST /api/onboarding/complete`: Complete onboarding flow with profile + equipment (atomic with deferred completion flags)
 
 ### Equipment
 - `GET /api/equipment`: Get user's equipment list
@@ -107,24 +108,32 @@ npm run db:push --force # Force sync (use when warned about data loss)
 
 ### Completed
 - ✅ Replit Auth integration with Apple, Google, Email OAuth
-- ✅ PostgreSQL database with complete schema
-- ✅ Storage layer with all CRUD operations
+- ✅ PostgreSQL database with complete schema including unique constraint on (userId, equipmentName)
+- ✅ Storage layer with all CRUD operations and conflict handling
 - ✅ Authentication middleware and protected routes
 - ✅ Resource ownership checks on all routes
-- ✅ Zod validation with proper error handling
+- ✅ Zod validation with proper error handling and 400 responses
+- ✅ Server-side validation for all ranges (goals 0-100, sessions 1-7, duration 15-180)
 - ✅ Landing page with login functionality
 - ✅ Auth flow routing (authenticated/unauthenticated)
+- ✅ Multi-step onboarding flow with atomic completion endpoint:
+  - Step 1: Welcome & motivation selection
+  - Step 2: Apple Health connection (optional)
+  - Step 3: Training goals (strength/volume/endurance/cardio sliders)
+  - Step 4: Schedule preferences (days/week, session duration)
+  - Step 5: Equipment selection with search and categories
+  - Deferred completion flags prevent partial onboarding states
+  - Unique constraint prevents duplicate equipment entries
+  - Idempotent operations allow safe retries
 
 ### In Progress
-- 🚧 Multi-step onboarding flow (Welcome, Apple Health, Goals, Schedule, Equipment)
+- 🚧 AI workout generation using existing DeepSeek integration
 
 ### Upcoming
-- ⏳ Apple Health API integration
-- ⏳ Equipment selection UI
-- ⏳ AI workout generation using DeepSeek
+- ⏳ Apple Health API integration for user metrics
 - ⏳ Dashboard with profile completion status
 - ⏳ Workout editing and custom workout creation
-- ⏳ Session tracking UI
+- ⏳ Session tracking UI with exercise logging
 
 ## Design Guidelines
 
