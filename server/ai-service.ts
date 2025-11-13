@@ -1,0 +1,147 @@
+import type { UserProfile, UserEquipment } from "@shared/schema";
+import { z } from "zod";
+
+const exerciseSchema = z.object({
+  exerciseKey: z.string(),
+  exerciseTitle: z.string(),
+  sets: z.number().int().min(1).max(10),
+  reps: z.string(),
+  restSeconds: z.number().int().min(0).max(600),
+  notes: z.string().optional(),
+});
+
+const sessionSchema = z.object({
+  sessionName: z.string(),
+  sessionType: z.string(),
+  exercises: z.array(exerciseSchema).min(1).max(15),
+});
+
+const phaseSchema = z.object({
+  phaseName: z.string(),
+  weekRange: z.string(),
+  sessions: z.array(sessionSchema).min(1).max(10),
+});
+
+const workoutProgramSchema = z.object({
+  programName: z.string(),
+  duration: z.string(),
+  phases: z.array(phaseSchema).min(1).max(10),
+});
+
+export type WorkoutProgram = z.infer<typeof workoutProgramSchema>;
+
+export async function generateWorkoutProgram(
+  profile: UserProfile,
+  equipment: UserEquipment[]
+): Promise<WorkoutProgram> {
+  const apiKey = process.env.DEEPSEEK_API_KEY;
+  
+  if (!apiKey) {
+    console.error("DEEPSEEK_API_KEY environment variable is not configured");
+    throw new Error("AI service is not configured. Please contact support.");
+  }
+
+  const equipmentList = equipment.map(e => e.equipmentName).join(", ");
+  
+  const prompt = `You are an expert fitness coach. Generate a personalized workout program based on these user preferences:
+
+**Training Goals:**
+- Strength focus: ${profile.goalStrength}/100
+- Volume focus: ${profile.goalVolume}/100
+- Endurance focus: ${profile.goalEndurance}/100
+- Cardio focus: ${profile.goalCardio}/100
+
+**Schedule:**
+- Sessions per week: ${profile.sessionsPerWeek}
+- Session duration: ${profile.sessionDuration} minutes
+
+**Available Equipment:**
+${equipmentList || "Bodyweight only"}
+
+Generate a complete 4-week training program. Return ONLY a valid JSON object with this exact structure (no markdown, no explanation):
+
+{
+  "programName": "Program name based on primary goals",
+  "duration": "4 weeks",
+  "phases": [
+    {
+      "phaseName": "Week 1-2: Foundation",
+      "weekRange": "1-2",
+      "sessions": [
+        {
+          "sessionName": "Upper Body Strength",
+          "sessionType": "strength",
+          "exercises": [
+            {
+              "exerciseKey": "barbell_bench_press",
+              "exerciseTitle": "Barbell Bench Press",
+              "sets": 4,
+              "reps": "6-8",
+              "restSeconds": 180,
+              "notes": "Focus on controlled eccentric"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Important:
+- Create ${profile.sessionsPerWeek} different sessions per week
+- Each session should fit within ${profile.sessionDuration} minutes
+- Only use exercises that can be performed with: ${equipmentList || "bodyweight"}
+- Prioritize exercises based on the goal percentages above
+- Use proper exercise keys (lowercase with underscores)
+- Include 2 phases (Week 1-2 and Week 3-4)
+- Return ONLY the JSON object, no other text`;
+
+  try {
+    const response = await fetch("https://api.deepseek.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: "deepseek-chat",
+        messages: [
+          {
+            role: "system",
+            content: "You are a professional fitness coach. You only respond with valid JSON."
+          },
+          {
+            role: "user",
+            content: prompt
+          }
+        ],
+        temperature: 0.7,
+        max_tokens: 3000,
+      }),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error("DeepSeek API error:", errorText);
+      throw new Error(`DeepSeek API error: ${response.status}`);
+    }
+
+    const data = await response.json() as any;
+    const content = data.choices?.[0]?.message?.content;
+
+    if (!content || typeof content !== 'string') {
+      console.error("Invalid DeepSeek response:", data);
+      throw new Error("No content in DeepSeek response");
+    }
+
+    const cleanedContent = content.trim().replace(/^```json\n?/, '').replace(/\n?```$/, '');
+    const rawProgram = JSON.parse(cleanedContent);
+    
+    const validatedProgram = workoutProgramSchema.parse(rawProgram);
+
+    return validatedProgram;
+  } catch (error) {
+    console.error("Error generating workout program:", error);
+    throw error;
+  }
+}

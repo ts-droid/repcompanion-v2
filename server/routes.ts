@@ -4,6 +4,7 @@ import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { insertUserProfileSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema, updateExerciseLogSchema } from "@shared/schema";
 import { ZodError } from "zod";
+import { generateWorkoutProgram } from "./ai-service";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication
@@ -161,6 +162,62 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting equipment:", error);
       res.status(500).json({ message: "Failed to delete equipment" });
+    }
+  });
+
+  // ========== AI WORKOUT GENERATION ==========
+
+  app.post("/api/workouts/generate", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      const profile = await storage.getUserProfile(userId);
+      if (!profile || !profile.onboardingCompleted) {
+        return res.status(400).json({ message: "Onboarding must be completed first" });
+      }
+
+      const equipment = await storage.getUserEquipment(userId);
+      
+      const program = await generateWorkoutProgram(profile, equipment);
+      
+      const profileUpdate = insertUserProfileSchema.parse({
+        userId: profile.userId,
+        age: profile.age,
+        sex: profile.sex,
+        bodyWeight: profile.bodyWeight,
+        height: profile.height,
+        bodyFatPercent: profile.bodyFatPercent,
+        muscleMassPercent: profile.muscleMassPercent,
+        oneRmBench: profile.oneRmBench,
+        oneRmOhp: profile.oneRmOhp,
+        oneRmDeadlift: profile.oneRmDeadlift,
+        oneRmSquat: profile.oneRmSquat,
+        oneRmLatpull: profile.oneRmLatpull,
+        trainingGoals: profile.trainingGoals,
+        goalStrength: profile.goalStrength,
+        goalVolume: profile.goalVolume,
+        goalEndurance: profile.goalEndurance,
+        goalCardio: profile.goalCardio,
+        sessionsPerWeek: profile.sessionsPerWeek,
+        sessionDuration: profile.sessionDuration,
+        restTime: profile.restTime,
+        onboardingCompleted: profile.onboardingCompleted,
+        appleHealthConnected: profile.appleHealthConnected,
+        equipmentRegistered: profile.equipmentRegistered,
+        hasAiProgram: true,
+        aiProgramData: program,
+        lastSessionType: profile.lastSessionType,
+      });
+      
+      const updatedProfile = await storage.upsertUserProfile(profileUpdate);
+
+      res.json({ success: true, program, profile: updatedProfile });
+    } catch (error) {
+      console.error("Error generating workout program:", error);
+      res.status(500).json({ 
+        message: "Failed to generate workout program",
+        error: error instanceof Error ? error.message : "Unknown error"
+      });
     }
   });
 
