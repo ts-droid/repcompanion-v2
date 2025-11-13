@@ -1,18 +1,149 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, integer, boolean, index, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// ========== AUTH TABLES (Required by Replit Auth) ==========
+
+// Session storage table - mandatory for Replit Auth
+export const sessions = pgTable(
+  "sessions",
+  {
+    sid: varchar("sid").primaryKey(),
+    sess: jsonb("sess").notNull(),
+    expire: timestamp("expire").notNull(),
+  },
+  (table) => [index("IDX_session_expire").on(table.expire)]
+);
+
+// User storage table - mandatory for Replit Auth
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  email: varchar("email").unique(),
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
-});
-
-export type InsertUser = z.infer<typeof insertUserSchema>;
+export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
+
+// ========== FITNESS APP TABLES ==========
+
+// User profiles - extended fitness information
+export const userProfiles = pgTable("user_profiles", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }).unique(),
+  
+  // Physical metrics
+  age: integer("age"),
+  sex: varchar("sex", { length: 20 }),
+  bodyWeight: integer("body_weight"),
+  height: integer("height"),
+  bodyFatPercent: integer("body_fat_percent"),
+  muscleMassPercent: integer("muscle_mass_percent"),
+  
+  // Strength benchmarks (1RM in kg)
+  oneRmBench: integer("one_rm_bench"),
+  oneRmOhp: integer("one_rm_ohp"),
+  oneRmDeadlift: integer("one_rm_deadlift"),
+  oneRmSquat: integer("one_rm_squat"),
+  oneRmLatpull: integer("one_rm_latpull"),
+  
+  // Training preferences
+  trainingGoals: varchar("training_goals", { length: 50 }),
+  goalStrength: integer("goal_strength").default(50),
+  goalVolume: integer("goal_volume").default(50),
+  goalEndurance: integer("goal_endurance").default(50),
+  goalCardio: integer("goal_cardio").default(50),
+  
+  sessionsPerWeek: integer("sessions_per_week").default(3),
+  sessionDuration: integer("session_duration").default(60),
+  restTime: integer("rest_time").default(60),
+  
+  // Onboarding tracking
+  onboardingCompleted: boolean("onboarding_completed").default(false),
+  appleHealthConnected: boolean("apple_health_connected").default(false),
+  equipmentRegistered: boolean("equipment_registered").default(false),
+  
+  // AI program
+  hasAiProgram: boolean("has_ai_program").default(false),
+  aiProgramData: jsonb("ai_program_data"),
+  
+  lastSessionType: varchar("last_session_type", { length: 10 }),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Equipment available at user's gym
+export const userEquipment = pgTable("user_equipment", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  equipmentType: varchar("equipment_type", { length: 100 }).notNull(),
+  equipmentName: varchar("equipment_name", { length: 200 }).notNull(),
+  available: boolean("available").default(true).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Workout sessions - tracks each training day
+export const workoutSessions = pgTable("workout_sessions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  sessionType: varchar("session_type", { length: 10 }).notNull(),
+  sessionName: varchar("session_name", { length: 200 }),
+  startedAt: timestamp("started_at").defaultNow().notNull(),
+  completedAt: timestamp("completed_at"),
+  notes: text("notes"),
+  movergyScore: integer("movergy_score"),
+});
+
+// Exercise logs - tracks weight and reps for each exercise
+export const exerciseLogs = pgTable("exercise_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  workoutSessionId: varchar("workout_session_id").notNull().references(() => workoutSessions.id, { onDelete: "cascade" }),
+  exerciseKey: varchar("exercise_key", { length: 50 }).notNull(),
+  exerciseTitle: text("exercise_title").notNull(),
+  setNumber: integer("set_number").notNull(),
+  weight: integer("weight"),
+  reps: integer("reps"),
+  completed: boolean("completed").default(false).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// ========== SCHEMA EXPORTS ==========
+
+export const insertUserProfileSchema = createInsertSchema(userProfiles).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertEquipmentSchema = createInsertSchema(userEquipment).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertWorkoutSessionSchema = createInsertSchema(workoutSessions).omit({
+  id: true,
+  startedAt: true,
+});
+
+export const insertExerciseLogSchema = createInsertSchema(exerciseLogs).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type UserProfile = typeof userProfiles.$inferSelect;
+export type InsertUserProfile = z.infer<typeof insertUserProfileSchema>;
+
+export type UserEquipment = typeof userEquipment.$inferSelect;
+export type InsertUserEquipment = z.infer<typeof insertEquipmentSchema>;
+
+export type WorkoutSession = typeof workoutSessions.$inferSelect;
+export type InsertWorkoutSession = z.infer<typeof insertWorkoutSessionSchema>;
+
+export type ExerciseLog = typeof exerciseLogs.$inferSelect;
+export type InsertExerciseLog = z.infer<typeof insertExerciseLogSchema>;
