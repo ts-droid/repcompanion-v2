@@ -35,6 +35,7 @@ function Router() {
       ) : (
         <>
           <Route path="/" component={Dashboard} />
+          <Route path="/dashboard" component={Dashboard} />
           <Route path="/profile" component={Profile} />
           <Route path="/gyms" component={Gyms} />
           <Route path="/alternatives" component={Alternatives} />

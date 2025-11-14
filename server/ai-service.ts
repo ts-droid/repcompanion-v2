@@ -8,6 +8,8 @@ const exerciseSchema = z.object({
   reps: z.string(),
   restSeconds: z.number().int().min(0).max(600),
   notes: z.string().optional(),
+  equipment: z.array(z.string()).min(0),
+  muscleGroups: z.array(z.string()).optional(),
 });
 
 const sessionSchema = z.object({
@@ -78,7 +80,9 @@ Generate a complete 4-week training program. Return ONLY a valid JSON object wit
               "sets": 4,
               "reps": "6-8",
               "restSeconds": 180,
-              "notes": "Focus on controlled eccentric"
+              "notes": "Focus on controlled eccentric",
+              "equipment": ["Barbell", "Bench"],
+              "muscleGroups": ["Chest", "Triceps", "Shoulders"]
             }
           ]
         }
@@ -87,14 +91,13 @@ Generate a complete 4-week training program. Return ONLY a valid JSON object wit
   ]
 }
 
-Important:
+CRITICAL RULES:
 - Create ${profile.sessionsPerWeek} different sessions per week
-- Each session should fit within ${profile.sessionDuration} minutes
-- Only use exercises that can be performed with: ${equipmentList || "bodyweight"}
-- Prioritize exercises based on the goal percentages above
-- Use proper exercise keys (lowercase with underscores)
-- Include 2 phases (Week 1-2 and Week 3-4)
-- Return ONLY the JSON object, no other text`;
+- Each session must fit within ${profile.sessionDuration} minutes
+- Only use exercises with available equipment: ${equipmentList || "bodyweight"}
+- Every exercise MUST have "equipment" array (use exact names: ${equipmentList}) and "muscleGroups" array
+- Include 2 phases: Week 1-2 and Week 3-4
+- Respond ONLY with valid JSON, NO explanations, NO markdown`;
 
   try {
     const response = await fetch("https://api.deepseek.com/v1/chat/completions", {
@@ -134,8 +137,33 @@ Important:
       throw new Error("No content in DeepSeek response");
     }
 
-    const cleanedContent = content.trim().replace(/^```json\n?/, '').replace(/\n?```$/, '');
-    const rawProgram = JSON.parse(cleanedContent);
+    let cleanedContent = content.trim();
+    
+    cleanedContent = cleanedContent.replace(/^```json\s*/i, '').replace(/\s*```$/, '');
+    
+    cleanedContent = cleanedContent.replace(/\n/g, ' ').replace(/\s+/g, ' ');
+    
+    let rawProgram;
+    try {
+      rawProgram = JSON.parse(cleanedContent);
+    } catch (parseError) {
+      console.error("Initial JSON parse failed, attempting repair:", parseError);
+      console.error("Raw content (first 500 chars):", cleanedContent.substring(0, 500));
+      
+      const fixedContent = cleanedContent
+        .replace(/([,\s])"(\w+)":/g, '$1"$2":')
+        .replace(/,\s*}/g, '}')
+        .replace(/,\s*]/g, ']')
+        .trim();
+      
+      try {
+        rawProgram = JSON.parse(fixedContent);
+        console.log("JSON repair successful");
+      } catch (retryError) {
+        console.error("JSON repair failed, cannot parse AI response");
+        throw new Error("AI service returned invalid JSON format. Please try again.");
+      }
+    }
     
     const validatedProgram = workoutProgramSchema.parse(rawProgram);
 

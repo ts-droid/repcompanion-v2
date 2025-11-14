@@ -87,7 +87,28 @@ export default function Gyms() {
   });
 
   const handleActivateGym = (gymId: string) => {
-    if (!profile?.hasAiProgram || !profile.aiProgramData || !equipment) {
+    if (!profile?.aiProgramData || !equipment) {
+      activateGymMutation.mutate(gymId);
+      return;
+    }
+
+    let hasEquipmentFields = false;
+    profile.aiProgramData.phases?.forEach((phase: any) => {
+      phase.sessions?.forEach((session: any) => {
+        session.exercises?.forEach((ex: any) => {
+          if (ex.equipment && Array.isArray(ex.equipment)) {
+            hasEquipmentFields = true;
+          }
+        });
+      });
+    });
+
+    if (!hasEquipmentFields) {
+      toast({
+        title: "AI Program saknar utrustningsinformation",
+        description: "Regenerera ditt träningsprogram för att aktivera utrustningskontroll",
+        variant: "destructive",
+      });
       activateGymMutation.mutate(gymId);
       return;
     }
