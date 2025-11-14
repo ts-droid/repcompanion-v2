@@ -4,6 +4,8 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { Bell, QrCode, Sparkles, Calendar, Clock, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import MovergyGauge from "@/components/MovergyGauge";
 import NotificationBanner from "@/components/NotificationBanner";
 import ProgramCard from "@/components/ProgramCard";
@@ -11,11 +13,13 @@ import BottomNav from "@/components/BottomNav";
 import { PromoCard } from "@/components/PromoCard";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import type { UserProfile, WorkoutSession } from "@shared/schema";
+import type { UserProfile, WorkoutSession, ProgramTemplate } from "@shared/schema";
 
 export default function Dashboard() {
   const [activeTab, setActiveTab] = useState("home");
   const [showNotification, setShowNotification] = useState(true);
+  const [showWarningDialog, setShowWarningDialog] = useState(false);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [, setLocation] = useLocation();
   const { toast } = useToast();
 
@@ -36,12 +40,20 @@ export default function Dashboard() {
     enabled: !!profile,
   });
 
+  const { data: programTemplates, isLoading: isLoadingTemplates } = useQuery<Array<{ template: ProgramTemplate; exerciseCount: number; isNext: boolean }>>({
+    queryKey: ["/api/program/templates"],
+    enabled: !!profile,
+  });
+
   const generateWorkoutMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest("POST", "/api/workouts/generate");
+      const result = await apiRequest("POST", "/api/workouts/generate");
+      await apiRequest("POST", "/api/program/migrate");
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/profile"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/program/templates"] });
       toast({
         title: "Program genererat!",
         description: "Ditt personliga träningsprogram är klart.",
@@ -56,31 +68,22 @@ export default function Dashboard() {
     },
   });
 
-  const startWorkoutMutation = useMutation({
-    mutationFn: async () => {
-      const migrateResult = await apiRequest("POST", "/api/program/migrate");
-      const nextTemplate: any = await apiRequest("GET", "/api/program/next");
-      return { migrateResult, nextTemplate };
-    },
-    onSuccess: (data: any) => {
-      if (data.nextTemplate?.template?.id) {
-        setLocation(`/warmup?templateId=${data.nextTemplate.template.id}`);
-      } else {
-        toast({
-          title: "Inget träningspass tillgängligt",
-          description: "Generera ett träningsprogram först.",
-          variant: "destructive",
-        });
-      }
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Ett fel uppstod",
-        description: error.message || "Kunde inte starta träningspass.",
-        variant: "destructive",
-      });
-    },
-  });
+  const handlePassClick = (templateId: string, isNext: boolean) => {
+    if (isNext) {
+      setLocation(`/warmup?templateId=${templateId}`);
+    } else {
+      setSelectedTemplateId(templateId);
+      setShowWarningDialog(true);
+    }
+  };
+
+  const handleWarningConfirm = () => {
+    if (selectedTemplateId) {
+      setLocation(`/warmup?templateId=${selectedTemplateId}`);
+    }
+    setShowWarningDialog(false);
+    setSelectedTemplateId(null);
+  };
 
   useEffect(() => {
     if (!isLoading && profile && !profile.onboardingCompleted) {
@@ -175,28 +178,14 @@ export default function Dashboard() {
             <Card className="hover-elevate" data-testid="card-quick-start">
               <CardContent className="pt-6">
                 <p className="text-sm text-muted-foreground mb-4">
-                  Fortsätt där du slutade eller starta ett nytt pass
+                  Gå till Program för att välja och starta ditt träningspass
                 </p>
                 <Button 
                   className="w-full" 
-                  onClick={() => {
-                    if (profile?.hasAiProgram) {
-                      startWorkoutMutation.mutate();
-                    } else {
-                      setActiveTab("programs");
-                    }
-                  }}
-                  disabled={startWorkoutMutation.isPending}
-                  data-testid="button-start-workout"
+                  onClick={() => setActiveTab("programs")}
+                  data-testid="button-go-to-programs"
                 >
-                  {startWorkoutMutation.isPending ? (
-                    <>
-                      <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin mr-2" />
-                      Förbereder...
-                    </>
-                  ) : (
-                    "Starta pass!"
-                  )}
+                  Visa träningsprogram
                 </Button>
               </CardContent>
             </Card>
@@ -207,58 +196,51 @@ export default function Dashboard() {
       {activeTab === "programs" && (
         <div className="px-4 pt-6">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-bold text-foreground">Dina träningsprogram</h2>
+            <h2 className="text-lg font-bold text-foreground">Dina träningspass</h2>
           </div>
           
-          {profile?.hasAiProgram && profile.aiProgramData ? (
-            <div className="space-y-6">
-              <div className="mb-4">
-                <h3 className="text-base font-semibold text-foreground mb-1">
-                  {(profile.aiProgramData as any).programName}
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  {(profile.aiProgramData as any).duration}
-                </p>
-              </div>
-
-              {((profile.aiProgramData as any).phases || []).map((phase: any, phaseIdx: number) => (
-                <div key={phaseIdx} className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <div className="h-px flex-1 bg-border" />
-                    <h4 className="text-sm font-medium text-muted-foreground px-2">
-                      {phase.phaseName}
-                    </h4>
-                    <div className="h-px flex-1 bg-border" />
-                  </div>
-
-                  {(phase.sessions || []).map((session: any, sessionIdx: number) => (
-                    <Card 
-                      key={sessionIdx} 
-                      className="hover-elevate cursor-pointer"
-                      data-testid={`card-session-${phaseIdx}-${sessionIdx}`}
-                      onClick={() => {
-                        setLocation(`/session/start?phase=${phaseIdx}&session=${sessionIdx}`);
-                      }}
+          {programTemplates && programTemplates.length > 0 ? (
+            <div className="grid grid-cols-2 gap-3">
+              {programTemplates.map(({ template, exerciseCount, isNext }) => (
+                <Card 
+                  key={template.id} 
+                  className={`hover-elevate cursor-pointer relative ${isNext ? 'border-primary' : ''}`}
+                  data-testid={`card-pass-${template.templateName}`}
+                  onClick={() => handlePassClick(template.id, isNext)}
+                >
+                  <CardHeader className="pb-3">
+                    {isNext && (
+                      <Badge 
+                        className="absolute top-2 right-2 text-xs"
+                        data-testid="badge-next"
+                      >
+                        Nästa
+                      </Badge>
+                    )}
+                    <CardTitle className="text-lg">
+                      {template.templateName}
+                    </CardTitle>
+                    <CardDescription className="text-sm">
+                      {exerciseCount} övningar
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <Button 
+                      className="w-full" 
+                      size="sm"
+                      variant={isNext ? "default" : "outline"}
+                      data-testid={`button-start-${template.templateName}`}
                     >
-                      <CardHeader className="pb-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex-1">
-                            <CardTitle className="text-base mb-1">
-                              {session.sessionName}
-                            </CardTitle>
-                            <CardDescription className="text-xs">
-                              {session.exercises?.length || 0} övningar • {profile.sessionDuration} min
-                            </CardDescription>
-                          </div>
-                          <div className="px-2 py-1 rounded bg-primary/10 text-primary text-xs font-medium">
-                            {session.sessionType}
-                          </div>
-                        </div>
-                      </CardHeader>
-                    </Card>
-                  ))}
-                </div>
+                      {isNext ? "Starta nästa pass!" : "Välj pass"}
+                    </Button>
+                  </CardContent>
+                </Card>
               ))}
+            </div>
+          ) : isLoadingTemplates ? (
+            <div className="text-center py-12">
+              <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+              <p className="text-muted-foreground">Laddar program...</p>
             </div>
           ) : (
             <Card data-testid="card-no-program">
@@ -377,6 +359,23 @@ export default function Dashboard() {
       )}
 
       <BottomNav activeTab={activeTab} onTabChange={handleTabChange} />
+
+      <AlertDialog open={showWarningDialog} onOpenChange={setShowWarningDialog}>
+        <AlertDialogContent data-testid="dialog-warning">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hoppa i träningscykeln?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Du är på väg att hoppa över pass i din träningscykel. Detta kan leda till muskelöverbelastning eftersom programmet är designat för att variera belastningen mellan muskelgrupper. Är du säker?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel">Avbryt</AlertDialogCancel>
+            <AlertDialogAction onClick={handleWarningConfirm} data-testid="button-confirm">
+              Fortsätt ändå
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

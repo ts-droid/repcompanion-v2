@@ -105,6 +105,7 @@ export interface IStorage {
   getNextTemplate(userId: string): Promise<{ template: ProgramTemplate; exercises: ProgramTemplateExercise[] } | null>;
   createProgramTemplatesFromAI(userId: string, aiProgramData: any): Promise<void>;
   updateLastCompletedTemplate(userId: string, templateId: string): Promise<void>;
+  getTemplatesWithMetadata(userId: string): Promise<Array<{ template: ProgramTemplate; exerciseCount: number; isNext: boolean }>>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -489,20 +490,30 @@ export class DatabaseStorage implements IStorage {
   async createProgramTemplatesFromAI(userId: string, aiProgramData: any): Promise<void> {
     const { getReferenceWeight } = await import("../lib/referenceWeights");
     
+    console.log("[STORAGE] createProgramTemplatesFromAI called for userId:", userId);
+    console.log("[STORAGE] aiProgramData:", JSON.stringify(aiProgramData).substring(0, 300));
+    
     const phases = aiProgramData.phases || [];
+    console.log("[STORAGE] Number of phases:", phases.length);
+    
     const allSessions: any[] = [];
     
-    phases.forEach((phase: any) => {
+    phases.forEach((phase: any, phaseIdx: number) => {
+      console.log(`[STORAGE] Phase ${phaseIdx}:`, phase.phaseName, "Sessions:", phase.sessions?.length || 0);
       if (phase.sessions && Array.isArray(phase.sessions)) {
         allSessions.push(...phase.sessions);
       }
     });
+    
+    console.log("[STORAGE] Total sessions to create:", allSessions.length);
     
     const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
     
     for (let i = 0; i < allSessions.length; i++) {
       const session = allSessions[i];
       const templateName = `Pass ${letters[i] || i + 1}`;
+      
+      console.log(`[STORAGE] Creating template ${i + 1}/${allSessions.length}: ${templateName}`);
       
       const [template] = await db
         .insert(programTemplates)
@@ -514,26 +525,36 @@ export class DatabaseStorage implements IStorage {
         .returning();
       
       const exercises = session.exercises || [];
+      console.log(`[STORAGE] Template ${templateName} has ${exercises.length} exercises`);
+      
+      if (exercises.length === 0) {
+        console.warn(`[STORAGE] WARNING: Template ${templateName} has no exercises!`);
+      }
       
       for (let j = 0; j < exercises.length; j++) {
         const exercise = exercises[j];
-        const exerciseName = exercise.exerciseName || exercise.name || 'Unknown';
+        const exerciseName = exercise.exerciseTitle || exercise.exerciseName || exercise.name || 'Unknown';
+        const exerciseKey = exercise.exerciseKey || `ex_${i}_${j}`;
         const referenceWeight = getReferenceWeight(exerciseName);
+        
+        console.log(`[STORAGE] Adding exercise ${j + 1}: ${exerciseName}`);
         
         await db.insert(programTemplateExercises).values({
           templateId: template.id,
-          exerciseKey: `ex_${i}_${j}`,
+          exerciseKey: exerciseKey,
           exerciseName: exerciseName,
           orderIndex: j,
           targetSets: parseInt(exercise.sets) || 3,
           targetReps: exercise.reps || '8-12',
           targetWeight: referenceWeight,
           requiredEquipment: exercise.equipment || [],
-          muscles: exercise.muscles || [],
+          muscles: exercise.muscleGroups || exercise.muscles || [],
           notes: exercise.notes || null,
         });
       }
     }
+    
+    console.log("[STORAGE] Template creation complete");
   }
 
   async updateLastCompletedTemplate(userId: string, templateId: string): Promise<void> {
@@ -544,6 +565,37 @@ export class DatabaseStorage implements IStorage {
         updatedAt: new Date(),
       })
       .where(eq(userProfiles.userId, userId));
+  }
+
+  async getTemplatesWithMetadata(userId: string): Promise<Array<{ template: ProgramTemplate; exerciseCount: number; isNext: boolean }>> {
+    const profile = await this.getUserProfile(userId);
+    const templates = await this.getUserProgramTemplates(userId);
+    
+    if (templates.length === 0) {
+      return [];
+    }
+    
+    let nextTemplateId: string;
+    if (!profile?.lastCompletedTemplateId) {
+      nextTemplateId = templates[0].id;
+    } else {
+      const lastIndex = templates.findIndex(t => t.id === profile.lastCompletedTemplateId);
+      const nextIndex = (lastIndex + 1) % templates.length;
+      nextTemplateId = templates[nextIndex].id;
+    }
+    
+    const result = await Promise.all(
+      templates.map(async (template) => {
+        const exercises = await this.getTemplateExercises(template.id);
+        return {
+          template,
+          exerciseCount: exercises.length,
+          isNext: template.id === nextTemplateId,
+        };
+      })
+    );
+    
+    return result;
   }
 }
 

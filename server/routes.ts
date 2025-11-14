@@ -275,6 +275,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // ========== PROGRAM TEMPLATE ROUTES ==========
 
+  app.get("/api/program/templates", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const templates = await storage.getTemplatesWithMetadata(userId);
+      res.json(templates);
+    } catch (error) {
+      console.error("Error getting templates with metadata:", error);
+      res.status(500).json({ message: "Failed to get templates" });
+    }
+  });
+
+  app.get("/api/program/next", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const result = await storage.getNextTemplate(userId);
+      
+      if (!result) {
+        return res.status(404).json({ message: "No program templates found. Please migrate or create a program first." });
+      }
+      
+      res.json(result);
+    } catch (error) {
+      console.error("Error getting next template:", error);
+      res.status(500).json({ message: "Failed to get next template" });
+    }
+  });
+
   app.get("/api/program/:id", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
@@ -295,22 +322,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error getting template:", error);
       res.status(500).json({ message: "Failed to get template" });
-    }
-  });
-
-  app.get("/api/program/next", isAuthenticatedOrDev, async (req: any, res) => {
-    try {
-      const userId = req.user.claims.sub;
-      const result = await storage.getNextTemplate(userId);
-      
-      if (!result) {
-        return res.status(404).json({ message: "No program templates found. Please migrate or create a program first." });
-      }
-      
-      res.json(result);
-    } catch (error) {
-      console.error("Error getting next template:", error);
-      res.status(500).json({ message: "Failed to get next template" });
     }
   });
 
