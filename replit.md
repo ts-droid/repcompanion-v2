@@ -35,6 +35,7 @@ The application is built as a Progressive Web App (PWA) with a mobile-first desi
 - **Key Features**:
     - OAuth authentication (Apple, Google, Email).
     - Multi-gym support with equipment linked to specific gyms.
+    - Gym editing: Clickable gym cards open edit dialog for updating gym name, location, and managing equipment (add/remove).
     - AI-generated personalized workout programs based on user goals, schedule, and available equipment.
     - Robust workout session tracking with set-by-set logging, smart rest timers, and alternative exercise suggestions for missing equipment.
     - Equipment recognition via Roboflow AI (image recognition) and QR code scanning.
