@@ -3,7 +3,6 @@ import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Bell, QrCode, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import MovergyGauge from "@/components/MovergyGauge";
 import NotificationBanner from "@/components/NotificationBanner";
@@ -19,6 +18,14 @@ export default function Dashboard() {
   const [showNotification, setShowNotification] = useState(true);
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+
+  const handleTabChange = (tab: string) => {
+    if (tab === "profile") {
+      setLocation("/profile");
+    } else {
+      setActiveTab(tab);
+    }
+  };
 
   const { data: profile, isLoading } = useQuery<UserProfile>({
     queryKey: ["/api/profile"],
@@ -106,97 +113,120 @@ export default function Dashboard() {
             >
               <QrCode className="w-5 h-5" />
             </Button>
-            <Button
-              size="icon"
-              variant="ghost"
-              className="rounded-full"
-              data-testid="avatar-user"
-              onClick={() => setLocation("/profile")}
-            >
-              <Avatar className="w-9 h-9">
-                <AvatarFallback className="bg-primary text-primary-foreground text-sm font-semibold">
-                  {profile?.trainingGoals?.substring(0, 2).toUpperCase() || "ME"}
-                </AvatarFallback>
-              </Avatar>
-            </Button>
           </div>
         </div>
       </div>
 
-      <div className="px-4 pt-4">
-        <MovergyGauge value={170} maxValue={500} />
-      </div>
+      {activeTab === "home" && (
+        <>
+          <div className="px-4 pt-4">
+            <MovergyGauge value={170} maxValue={500} />
+          </div>
 
-      {showNotification && (
-        <div className="px-4 mt-6">
-          <NotificationBanner
-            message="Träningsdag! Mät effekten av din aktivitet genom att ansluta din pulsmätare."
-            icon="💪"
-            onDismiss={() => setShowNotification(false)}
-          />
+          {showNotification && (
+            <div className="px-4 mt-6">
+              <NotificationBanner
+                message="Träningsdag! Mät effekten av din aktivitet genom att ansluta din pulsmätare."
+                icon="💪"
+                onDismiss={() => setShowNotification(false)}
+              />
+            </div>
+          )}
+
+          <div className="px-4 mt-6">
+            <PromoCard placement="dashboard-hero" />
+          </div>
+
+          <div className="px-4 mt-8">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-bold text-foreground">Snabbstart</h2>
+            </div>
+            <Card className="hover-elevate" data-testid="card-quick-start">
+              <CardContent className="pt-6">
+                <p className="text-sm text-muted-foreground mb-4">
+                  Fortsätt där du slutade eller starta ett nytt pass
+                </p>
+                <Button className="w-full" onClick={() => setActiveTab("programs")}>
+                  Visa träningsprogram
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+        </>
+      )}
+
+      {activeTab === "programs" && (
+        <div className="px-4 pt-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-bold text-foreground">Dina träningsprogram</h2>
+          </div>
+          
+          {profile?.hasAiProgram && profile.aiProgramData ? (
+            <div className="space-y-4">
+              <ProgramCard
+                title={(profile.aiProgramData as any).programName || "AI Program"}
+                phase="Vecka 1"
+                progress={0}
+                totalPhases={2}
+                exercises={(profile.aiProgramData as any).phases?.[0]?.sessions?.[0]?.exercises?.length || 0}
+                moves={170}
+                duration={`${profile.sessionDuration} min`}
+                status="active"
+                onClick={() => console.log("Program clicked")}
+              />
+            </div>
+          ) : (
+            <Card data-testid="card-no-program">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-primary" />
+                  Generera ditt träningsprogram
+                </CardTitle>
+                <CardDescription>
+                  Låt AI skapa ett personligt program baserat på dina mål, tillgänglig utrustning och schema.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button
+                  data-testid="button-generate-program"
+                  className="w-full"
+                  onClick={() => generateWorkoutMutation.mutate()}
+                  disabled={generateWorkoutMutation.isPending}
+                >
+                  {generateWorkoutMutation.isPending ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin mr-2" />
+                      Genererar program...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="mr-2 h-4 w-4" />
+                      Generera träningsprogram
+                    </>
+                  )}
+                </Button>
+              </CardContent>
+            </Card>
+          )}
         </div>
       )}
 
-      <div className="px-4 mt-6">
-        <PromoCard placement="dashboard-hero" />
-      </div>
-
-      <div className="px-4 mt-8">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-bold text-foreground">Dina träningsprogram</h2>
-        </div>
-        
-        {profile?.hasAiProgram && profile.aiProgramData ? (
-          <div className="space-y-4">
-            {/* Display AI program data */}
-            <ProgramCard
-              title={(profile.aiProgramData as any).programName || "AI Program"}
-              phase="Vecka 1"
-              progress={0}
-              totalPhases={2}
-              exercises={(profile.aiProgramData as any).phases?.[0]?.sessions?.[0]?.exercises?.length || 0}
-              moves={170}
-              duration={`${profile.sessionDuration} min`}
-              status="active"
-              onClick={() => console.log("Program clicked")}
-            />
+      {activeTab === "stats" && (
+        <div className="px-4 pt-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-bold text-foreground">Träningshistorik</h2>
           </div>
-        ) : (
-          <Card data-testid="card-no-program">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-primary" />
-                Generera ditt träningsprogram
-              </CardTitle>
-              <CardDescription>
-                Låt AI skapa ett personligt program baserat på dina mål, tillgänglig utrustning och schema.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button
-                data-testid="button-generate-program"
-                className="w-full"
-                onClick={() => generateWorkoutMutation.mutate()}
-                disabled={generateWorkoutMutation.isPending}
-              >
-                {generateWorkoutMutation.isPending ? (
-                  <>
-                    <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin mr-2" />
-                    Genererar program...
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="mr-2 h-4 w-4" />
-                    Generera träningsprogram
-                  </>
-                )}
-              </Button>
+          <Card data-testid="card-stats-placeholder">
+            <CardContent className="pt-6">
+              <p className="text-sm text-muted-foreground text-center py-8">
+                Din träningshistorik kommer att visas här när du har genomfört dina första pass
+              </p>
             </CardContent>
           </Card>
-        )}
-      </div>
+        </div>
+      )}
 
-      <BottomNav activeTab={activeTab} onTabChange={setActiveTab} />
+      <BottomNav activeTab={activeTab} onTabChange={handleTabChange} />
     </div>
   );
 }
