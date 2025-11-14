@@ -340,3 +340,20 @@ export const suggestAlternativeResponseSchema = z.object({
 export type SuggestAlternativeRequest = z.infer<typeof suggestAlternativeRequestSchema>;
 export type AlternativeExercise = z.infer<typeof alternativeExerciseSchema>;
 export type SuggestAlternativeResponse = z.infer<typeof suggestAlternativeResponseSchema>;
+
+// Promo tracking schemas
+export const trackPromoImpressionSchema = z.object({
+  placement: z.string().min(1),
+});
+
+export const promoIdParamSchema = z.object({
+  id: z.string().min(1),
+});
+
+export const promoPlacementParamSchema = z.object({
+  placement: z.string().min(1),
+});
+
+export type TrackPromoImpression = z.infer<typeof trackPromoImpressionSchema>;
+export type PromoIdParam = z.infer<typeof promoIdParamSchema>;
+export type PromoPlacementParam = z.infer<typeof promoPlacementParamSchema>;

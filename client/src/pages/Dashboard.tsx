@@ -9,6 +9,7 @@ import MovergyGauge from "@/components/MovergyGauge";
 import NotificationBanner from "@/components/NotificationBanner";
 import ProgramCard from "@/components/ProgramCard";
 import BottomNav from "@/components/BottomNav";
+import { PromoCard } from "@/components/PromoCard";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { UserProfile } from "@shared/schema";
@@ -135,6 +136,10 @@ export default function Dashboard() {
           />
         </div>
       )}
+
+      <div className="px-4 mt-6">
+        <PromoCard placement="dashboard-hero" />
+      </div>
 
       <div className="px-4 mt-8">
         <div className="flex items-center justify-between mb-4">

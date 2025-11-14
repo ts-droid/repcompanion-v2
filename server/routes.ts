@@ -3,10 +3,11 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { isAuthenticatedOrDev } from "./devAuth";
-import { insertUserProfileSchema, insertGymSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema, updateExerciseLogSchema, suggestAlternativeRequestSchema, suggestAlternativeResponseSchema } from "@shared/schema";
+import { insertUserProfileSchema, insertGymSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema, updateExerciseLogSchema, suggestAlternativeRequestSchema, suggestAlternativeResponseSchema, trackPromoImpressionSchema, insertNotificationPreferencesSchema, promoIdParamSchema, promoPlacementParamSchema } from "@shared/schema";
 import { ZodError } from "zod";
 import { generateWorkoutProgram } from "./ai-service";
 import { recognizeEquipmentFromImage } from "./roboflow-service";
+import { promoService } from "./promo-service";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication
@@ -578,6 +579,117 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
       }
       console.error("Error updating exercise log:", error);
       res.status(500).json({ message: "Failed to update exercise log" });
+    }
+  });
+
+  // ========== PROMO & MONETIZATION ROUTES ==========
+  
+  app.get("/api/promos/:placement", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const validatedParams = promoPlacementParamSchema.parse(req.params);
+      
+      const promo = await promoService.getEligiblePromo({ userId, placement: validatedParams.placement });
+      
+      if (!promo) {
+        return res.json(null);
+      }
+      
+      res.json(promo);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      console.error("Error fetching promo:", error);
+      res.status(500).json({ message: "Failed to fetch promo" });
+    }
+  });
+
+  app.post("/api/promos/:id/impression", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const validatedParams = promoIdParamSchema.parse(req.params);
+      const validatedBody = trackPromoImpressionSchema.parse(req.body);
+      
+      const promo = await storage.getPromo(validatedParams.id);
+      if (!promo) {
+        return res.status(404).json({ message: "Promo not found" });
+      }
+      
+      await promoService.trackImpression(userId, validatedParams.id, validatedBody.placement);
+      res.json({ success: true });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      console.error("Error tracking impression:", error);
+      res.status(500).json({ message: "Failed to track impression" });
+    }
+  });
+
+  app.post("/api/affiliate/click/:id", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const validatedParams = promoIdParamSchema.parse(req.params);
+      
+      const promo = await storage.getPromo(validatedParams.id);
+      if (!promo || !promo.ctaUrl) {
+        return res.status(404).json({ message: "Promo not found or has no URL" });
+      }
+      
+      await promoService.trackClick(userId, validatedParams.id, promo.ctaUrl);
+      
+      res.json({ redirectUrl: promo.ctaUrl });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      console.error("Error tracking affiliate click:", error);
+      res.status(500).json({ message: "Failed to track click" });
+    }
+  });
+
+  // ========== NOTIFICATION PREFERENCE ROUTES ==========
+  
+  app.get("/api/notification-preferences", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const prefs = await storage.getNotificationPreferences(userId);
+      res.json(prefs || null);
+    } catch (error) {
+      console.error("Error fetching notification preferences:", error);
+      res.status(500).json({ message: "Failed to fetch preferences" });
+    }
+  });
+
+  app.post("/api/notification-preferences", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const validatedData = insertNotificationPreferencesSchema.parse({
+        ...req.body,
+        userId,
+      });
+      const prefs = await storage.upsertNotificationPreferences(validatedData);
+      res.json(prefs);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      console.error("Error updating notification preferences:", error);
+      res.status(500).json({ message: "Failed to update preferences" });
+    }
+  });
+
+  // ========== SUBSCRIPTION ROUTES ==========
+  
+  app.get("/api/subscription", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const subscription = await storage.getUserSubscription(userId);
+      res.json(subscription || { status: "free" });
+    } catch (error) {
+      console.error("Error fetching subscription:", error);
+      res.status(500).json({ message: "Failed to fetch subscription" });
     }
   });
 
