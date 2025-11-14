@@ -273,6 +273,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ========== PROGRAM TEMPLATE ROUTES ==========
+
+  app.get("/api/program/next", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const result = await storage.getNextTemplate(userId);
+      
+      if (!result) {
+        return res.status(404).json({ message: "No program templates found. Please migrate or create a program first." });
+      }
+      
+      res.json(result);
+    } catch (error) {
+      console.error("Error getting next template:", error);
+      res.status(500).json({ message: "Failed to get next template" });
+    }
+  });
+
+  app.post("/api/program/migrate", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const profile = await storage.getUserProfile(userId);
+      
+      if (!profile) {
+        return res.status(404).json({ message: "User profile not found" });
+      }
+      
+      if (!profile.hasAiProgram || !profile.aiProgramData) {
+        return res.status(400).json({ message: "No AI program data to migrate" });
+      }
+      
+      const existingTemplates = await storage.getUserProgramTemplates(userId);
+      if (existingTemplates.length > 0) {
+        return res.json({ success: true, message: "Templates already exist", alreadyMigrated: true });
+      }
+      
+      await storage.createProgramTemplatesFromAI(userId, profile.aiProgramData);
+      
+      res.json({ success: true, message: "Program templates created successfully" });
+    } catch (error) {
+      console.error("Error migrating program:", error);
+      res.status(500).json({ message: "Failed to migrate program" });
+    }
+  });
+
   // ========== AI WORKOUT GENERATION ==========
 
   app.post("/api/workouts/generate", isAuthenticatedOrDev, async (req: any, res) => {

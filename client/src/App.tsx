@@ -11,6 +11,7 @@ import Gyms from "@/pages/Gyms";
 import Alternatives from "@/pages/Alternatives";
 import WorkoutDetail from "@/pages/WorkoutDetail";
 import Onboarding from "@/pages/Onboarding";
+import Warmup from "@/pages/Warmup";
 import ActiveSession from "@/pages/ActiveSession";
 import SessionComplete from "@/pages/SessionComplete";
 import NotFound from "@/pages/not-found";
@@ -42,7 +43,9 @@ function Router() {
           <Route path="/gyms" component={Gyms} />
           <Route path="/alternatives" component={Alternatives} />
           <Route path="/workout/:id" component={WorkoutDetail} />
+          <Route path="/warmup" component={Warmup} />
           <Route path="/session/start" component={ActiveSession} />
+          <Route path="/session/active" component={ActiveSession} />
           <Route path="/session/complete" component={SessionComplete} />
           <Route path="/onboarding" component={Onboarding} />
         </>

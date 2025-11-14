@@ -56,6 +56,32 @@ export default function Dashboard() {
     },
   });
 
+  const startWorkoutMutation = useMutation({
+    mutationFn: async () => {
+      const migrateResult = await apiRequest("POST", "/api/program/migrate");
+      const nextTemplate: any = await apiRequest("GET", "/api/program/next");
+      return { migrateResult, nextTemplate };
+    },
+    onSuccess: (data: any) => {
+      if (data.nextTemplate?.template?.id) {
+        setLocation(`/warmup?templateId=${data.nextTemplate.template.id}`);
+      } else {
+        toast({
+          title: "Inget träningspass tillgängligt",
+          description: "Generera ett träningsprogram först.",
+          variant: "destructive",
+        });
+      }
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Ett fel uppstod",
+        description: error.message || "Kunde inte starta träningspass.",
+        variant: "destructive",
+      });
+    },
+  });
+
   useEffect(() => {
     if (!isLoading && profile && !profile.onboardingCompleted) {
       setLocation("/onboarding");
@@ -151,8 +177,26 @@ export default function Dashboard() {
                 <p className="text-sm text-muted-foreground mb-4">
                   Fortsätt där du slutade eller starta ett nytt pass
                 </p>
-                <Button className="w-full" onClick={() => setActiveTab("programs")}>
-                  Visa träningsprogram
+                <Button 
+                  className="w-full" 
+                  onClick={() => {
+                    if (profile?.hasAiProgram) {
+                      startWorkoutMutation.mutate();
+                    } else {
+                      setActiveTab("programs");
+                    }
+                  }}
+                  disabled={startWorkoutMutation.isPending}
+                  data-testid="button-start-workout"
+                >
+                  {startWorkoutMutation.isPending ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin mr-2" />
+                      Förbereder...
+                    </>
+                  ) : (
+                    "Starta pass!"
+                  )}
                 </Button>
               </CardContent>
             </Card>

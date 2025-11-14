@@ -97,6 +97,14 @@ export interface IStorage {
   // Subscription operations
   getUserSubscription(userId: string): Promise<UserSubscription | undefined>;
   upsertUserSubscription(subscription: InsertUserSubscription): Promise<UserSubscription>;
+  
+  // Program template operations
+  getUserProgramTemplates(userId: string): Promise<ProgramTemplate[]>;
+  getProgramTemplate(id: string): Promise<ProgramTemplate | undefined>;
+  getTemplateExercises(templateId: string): Promise<ProgramTemplateExercise[]>;
+  getNextTemplate(userId: string): Promise<{ template: ProgramTemplate; exercises: ProgramTemplateExercise[] } | null>;
+  createProgramTemplatesFromAI(userId: string, aiProgramData: any): Promise<void>;
+  updateLastCompletedTemplate(userId: string, templateId: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -424,6 +432,118 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return subscription;
+  }
+
+  // ========== Program template operations ==========
+  
+  async getUserProgramTemplates(userId: string): Promise<ProgramTemplate[]> {
+    return await db
+      .select()
+      .from(programTemplates)
+      .where(eq(programTemplates.userId, userId))
+      .orderBy(programTemplates.createdAt);
+  }
+
+  async getProgramTemplate(id: string): Promise<ProgramTemplate | undefined> {
+    const [template] = await db
+      .select()
+      .from(programTemplates)
+      .where(eq(programTemplates.id, id));
+    return template;
+  }
+
+  async getTemplateExercises(templateId: string): Promise<ProgramTemplateExercise[]> {
+    return await db
+      .select()
+      .from(programTemplateExercises)
+      .where(eq(programTemplateExercises.templateId, templateId))
+      .orderBy(programTemplateExercises.orderIndex);
+  }
+
+  async getNextTemplate(userId: string): Promise<{ template: ProgramTemplate; exercises: ProgramTemplateExercise[] } | null> {
+    const profile = await this.getUserProfile(userId);
+    const templates = await this.getUserProgramTemplates(userId);
+    
+    if (templates.length === 0) {
+      return null;
+    }
+    
+    let nextTemplate: ProgramTemplate;
+    
+    if (!profile?.lastCompletedTemplateId) {
+      nextTemplate = templates[0];
+    } else {
+      const lastIndex = templates.findIndex(t => t.id === profile.lastCompletedTemplateId);
+      const nextIndex = (lastIndex + 1) % templates.length;
+      nextTemplate = templates[nextIndex];
+    }
+    
+    const exercises = await this.getTemplateExercises(nextTemplate.id);
+    
+    return {
+      template: nextTemplate,
+      exercises,
+    };
+  }
+
+  async createProgramTemplatesFromAI(userId: string, aiProgramData: any): Promise<void> {
+    const { getReferenceWeight } = await import("../lib/referenceWeights");
+    
+    const phases = aiProgramData.phases || [];
+    const allSessions: any[] = [];
+    
+    phases.forEach((phase: any) => {
+      if (phase.sessions && Array.isArray(phase.sessions)) {
+        allSessions.push(...phase.sessions);
+      }
+    });
+    
+    const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+    
+    for (let i = 0; i < allSessions.length; i++) {
+      const session = allSessions[i];
+      const templateName = `Pass ${letters[i] || i + 1}`;
+      
+      const [template] = await db
+        .insert(programTemplates)
+        .values({
+          userId,
+          templateName,
+          dayOfWeek: null,
+        })
+        .returning();
+      
+      const exercises = session.exercises || [];
+      
+      for (let j = 0; j < exercises.length; j++) {
+        const exercise = exercises[j];
+        const exerciseName = exercise.exerciseName || exercise.name || 'Unknown';
+        const referenceWeight = getReferenceWeight(exerciseName);
+        
+        await db.insert(programTemplateExercises).values({
+          templateId: template.id,
+          exerciseKey: `ex_${i}_${j}`,
+          exerciseName: exerciseName,
+          orderIndex: j,
+          targetSets: parseInt(exercise.sets) || 3,
+          targetReps: exercise.reps || '8-12',
+          targetWeight: referenceWeight,
+          requiredEquipment: exercise.equipment || [],
+          muscles: exercise.muscles || [],
+          notes: exercise.notes || null,
+        });
+      }
+    }
+  }
+
+  async updateLastCompletedTemplate(userId: string, templateId: string): Promise<void> {
+    await db
+      .update(userProfiles)
+      .set({ 
+        lastCompletedTemplateId: templateId,
+        updatedAt: new Date(),
+      })
+      .where(eq(userProfiles.userId, userId));
   }
 }
 
