@@ -173,3 +173,32 @@ export type InsertWorkoutSession = z.infer<typeof insertWorkoutSessionSchema>;
 export type ExerciseLog = typeof exerciseLogs.$inferSelect;
 export type InsertExerciseLog = z.infer<typeof insertExerciseLogSchema>;
 export type UpdateExerciseLog = z.infer<typeof updateExerciseLogSchema>;
+
+// AI Alternative Exercise Suggestion
+export const suggestAlternativeRequestSchema = z.object({
+  originalExercise: z.object({
+    title: z.string(),
+    muscleGroups: z.array(z.string()).optional(),
+    equipment: z.array(z.string()).optional(),
+  }),
+  targetMuscleGroups: z.array(z.string()),
+  availableEquipment: z.array(z.object({
+    equipmentName: z.string(),
+  })),
+});
+
+export const alternativeExerciseSchema = z.object({
+  title: z.string(),
+  muscleGroups: z.array(z.string()),
+  equipment: z.array(z.string()),
+  difficulty: z.enum(["beginner", "intermediate", "advanced"]),
+  description: z.string(),
+});
+
+export const suggestAlternativeResponseSchema = z.object({
+  alternatives: z.array(alternativeExerciseSchema).length(3),
+});
+
+export type SuggestAlternativeRequest = z.infer<typeof suggestAlternativeRequestSchema>;
+export type AlternativeExercise = z.infer<typeof alternativeExerciseSchema>;
+export type SuggestAlternativeResponse = z.infer<typeof suggestAlternativeResponseSchema>;

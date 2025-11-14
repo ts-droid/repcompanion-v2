@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { isAuthenticatedOrDev } from "./devAuth";
-import { insertUserProfileSchema, insertGymSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema, updateExerciseLogSchema } from "@shared/schema";
+import { insertUserProfileSchema, insertGymSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema, updateExerciseLogSchema, suggestAlternativeRequestSchema, suggestAlternativeResponseSchema } from "@shared/schema";
 import { ZodError } from "zod";
 import { generateWorkoutProgram } from "./ai-service";
 import { recognizeEquipmentFromImage } from "./roboflow-service";
@@ -323,6 +323,111 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Error generating workout program:", error);
       res.status(500).json({ 
         message: "Failed to generate workout program",
+        error: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
+  app.post("/api/workouts/suggest-alternative", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      const validatedData = suggestAlternativeRequestSchema.parse(req.body);
+      const { originalExercise, targetMuscleGroups, availableEquipment } = validatedData;
+
+      const apiKey = process.env.DEEPSEEK_API_KEY;
+      if (!apiKey) {
+        return res.status(500).json({ message: "AI service not configured" });
+      }
+
+      const equipmentList = availableEquipment.map((e: any) => e.equipmentName).join(", ");
+      
+      const prompt = `Du är en personlig tränare. En användare behöver en alternativ övning eftersom deras nuvarande gym saknar nödvändig utrustning.
+
+ORIGINAL ÖVNING: ${originalExercise.title}
+TRÄNAR: ${targetMuscleGroups.join(", ")}
+TILLGÄNGLIG UTRUSTNING: ${equipmentList}
+
+Föreslå 3 alternativa övningar som:
+1. Tränar samma muskelgrupper
+2. Kan utföras med tillgänglig utrustning
+3. Har liknande svårighetsgrad
+
+Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
+{
+  "alternatives": [
+    {
+      "title": "Övningsnamn",
+      "muscleGroups": ["Muskelgrupp 1", "Muskelgrupp 2"],
+      "equipment": ["Utrustning 1"],
+      "difficulty": "beginner/intermediate/advanced",
+      "description": "Kort beskrivning av övningen"
+    }
+  ]
+}`;
+
+      const response = await fetch("https://api.deepseek.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: "deepseek-chat",
+          messages: [
+            { role: "system", content: "Du är en expert personlig tränare som föreslår alternativa övningar." },
+            { role: "user", content: prompt }
+          ],
+          temperature: 0.7,
+          max_tokens: 1000,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`DeepSeek API error: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      const content = data.choices?.[0]?.message?.content?.trim();
+      
+      if (!content) {
+        throw new Error("No response from AI service");
+      }
+
+      const jsonMatch = content.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        console.error("AI response was not JSON:", content);
+        throw new Error("AI service returned invalid response format");
+      }
+
+      let parsedResponse;
+      try {
+        parsedResponse = JSON.parse(jsonMatch[0]);
+      } catch (parseError) {
+        console.error("Failed to parse JSON from AI:", jsonMatch[0]);
+        throw new Error("AI service returned malformed JSON");
+      }
+
+      const validated = suggestAlternativeResponseSchema.safeParse(parsedResponse);
+      if (!validated.success) {
+        console.error("AI response validation failed:", validated.error);
+        return res.status(500).json({ 
+          message: "AI service returned invalid data structure",
+        });
+      }
+
+      res.json({
+        success: true,
+        originalExercise,
+        alternatives: validated.data.alternatives,
+      });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      console.error("Error suggesting alternative exercises:", error);
+      res.status(500).json({ 
+        message: "Failed to suggest alternative exercises",
         error: error instanceof Error ? error.message : "Unknown error"
       });
     }

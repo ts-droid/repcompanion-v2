@@ -8,6 +8,7 @@ import Landing from "@/pages/Landing";
 import Dashboard from "@/pages/Dashboard";
 import Profile from "@/pages/Profile";
 import Gyms from "@/pages/Gyms";
+import Alternatives from "@/pages/Alternatives";
 import WorkoutDetail from "@/pages/WorkoutDetail";
 import Onboarding from "@/pages/Onboarding";
 import NotFound from "@/pages/not-found";
@@ -36,6 +37,7 @@ function Router() {
           <Route path="/" component={Dashboard} />
           <Route path="/profile" component={Profile} />
           <Route path="/gyms" component={Gyms} />
+          <Route path="/alternatives" component={Alternatives} />
           <Route path="/workout/:id" component={WorkoutDetail} />
           <Route path="/onboarding" component={Onboarding} />
         </>

@@ -1,18 +1,20 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { ArrowLeft, Plus, MapPin, Check, Trash2, Dumbbell } from "lucide-react";
+import { ArrowLeft, Plus, MapPin, Check, Trash2, Dumbbell, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { EquipmentScanner } from "@/components/EquipmentScanner";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { equipmentOptions } from "@shared/equipment-mapping";
-import type { Gym, UserEquipment } from "@shared/schema";
+import { detectMissingEquipment, type MissingEquipmentExercise } from "@/lib/equipmentCompatibility";
+import type { Gym, UserEquipment, UserProfile } from "@shared/schema";
 
 export default function Gyms() {
   const [, setLocation] = useLocation();
@@ -23,6 +25,9 @@ export default function Gyms() {
   const [newGymLocation, setNewGymLocation] = useState("");
   const [selectedEquipment, setSelectedEquipment] = useState<string[]>([]);
   const [pendingGymId, setPendingGymId] = useState<string | null>(null);
+  const [warningDialogOpen, setWarningDialogOpen] = useState(false);
+  const [missingEquipmentExercises, setMissingEquipmentExercises] = useState<MissingEquipmentExercise[]>([]);
+  const [pendingActivateGymId, setPendingActivateGymId] = useState<string | null>(null);
 
   const { data: gyms, isLoading } = useQuery<Gym[]>({
     queryKey: ["/api/gyms"],
@@ -30,6 +35,10 @@ export default function Gyms() {
 
   const { data: equipment } = useQuery<UserEquipment[]>({
     queryKey: ["/api/equipment"],
+  });
+
+  const { data: profile } = useQuery<UserProfile>({
+    queryKey: ["/api/profile"],
   });
 
   const createGymMutation = useMutation({
@@ -60,6 +69,9 @@ export default function Gyms() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/gyms"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/profile"] });
+      setPendingActivateGymId(null);
+      setWarningDialogOpen(false);
       toast({
         title: "Gym aktiverat",
         description: "Gymmet är nu aktivt",
@@ -73,6 +85,30 @@ export default function Gyms() {
       });
     },
   });
+
+  const handleActivateGym = (gymId: string) => {
+    if (!profile?.hasAiProgram || !profile.aiProgramData || !equipment) {
+      activateGymMutation.mutate(gymId);
+      return;
+    }
+
+    const gymEquipment = equipment.filter(e => e.gymId === gymId);
+    const missing = detectMissingEquipment(profile.aiProgramData, gymEquipment);
+
+    if (missing.length > 0) {
+      setPendingActivateGymId(gymId);
+      setMissingEquipmentExercises(missing);
+      setWarningDialogOpen(true);
+    } else {
+      activateGymMutation.mutate(gymId);
+    }
+  };
+
+  const handleConfirmActivate = () => {
+    if (pendingActivateGymId) {
+      activateGymMutation.mutate(pendingActivateGymId);
+    }
+  };
 
   const deleteGymMutation = useMutation({
     mutationFn: async (gymId: string) => {
@@ -256,7 +292,7 @@ export default function Gyms() {
                 {!gym.isActive && (
                   <Button
                     className="w-full"
-                    onClick={() => activateGymMutation.mutate(gym.id)}
+                    onClick={() => handleActivateGym(gym.id)}
                     disabled={activateGymMutation.isPending}
                     data-testid={`button-activate-gym-${gym.id}`}
                   >
@@ -391,6 +427,75 @@ export default function Gyms() {
         onClose={() => setScannerOpen(false)}
         onEquipmentDetected={handleEquipmentDetected}
       />
+
+      <Dialog open={warningDialogOpen} onOpenChange={setWarningDialogOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-yellow-500" />
+              Saknad Utrustning
+            </DialogTitle>
+            <DialogDescription>
+              Det nya gymmet saknar utrustning som används i ditt AI-program
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <Alert>
+              <AlertDescription>
+                <p className="font-semibold mb-2">Påverkade övningar ({missingEquipmentExercises.length}):</p>
+                <ul className="space-y-2">
+                  {missingEquipmentExercises.slice(0, 5).map((ex, idx) => (
+                    <li key={idx} className="text-sm">
+                      <span className="font-medium">{ex.exerciseTitle}</span>
+                      <span className="text-muted-foreground"> - saknar: {ex.requiredEquipment.join(", ")}</span>
+                    </li>
+                  ))}
+                  {missingEquipmentExercises.length > 5 && (
+                    <li className="text-sm text-muted-foreground">
+                      ...och {missingEquipmentExercises.length - 5} fler övningar
+                    </li>
+                  )}
+                </ul>
+              </AlertDescription>
+            </Alert>
+
+            <p className="text-sm text-muted-foreground">
+              Du kan aktivera gymmet ändå, eller begära AI-alternativ för de påverkade övningarna.
+            </p>
+
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => setWarningDialogOpen(false)}
+                data-testid="button-cancel-activate"
+              >
+                Avbryt
+              </Button>
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => {
+                  setWarningDialogOpen(false);
+                  setLocation(`/alternatives?exercises=${missingEquipmentExercises.map(e => e.exerciseKey).join(',')}`);
+                }}
+                data-testid="button-get-alternatives"
+              >
+                Få AI-Alternativ
+              </Button>
+              <Button
+                className="flex-1"
+                onClick={handleConfirmActivate}
+                disabled={activateGymMutation.isPending}
+                data-testid="button-confirm-activate"
+              >
+                Aktivera Ändå
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
