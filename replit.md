@@ -147,7 +147,7 @@ npm run db:push --force # Force sync (use when warned about data loss)
 - ✅ Multi-step onboarding flow with atomic completion endpoint:
   - Step 1: Welcome & motivation selection
   - Step 2: Apple Health connection (optional)
-  - Step 3: Training goals (strength/volume/endurance/cardio sliders)
+  - Step 3: Training goals (strength/volume/endurance/cardro sliders)
   - Step 4: Schedule preferences (days/week, session duration)
   - Step 5: Equipment selection with manual selection + AI camera/QR scanning
   - Deferred completion flags prevent partial onboarding states
@@ -170,11 +170,20 @@ npm run db:push --force # Force sync (use when warned about data loss)
   - Validates AI output structure (phases → sessions → exercises)
   - Stores program in aiProgramData field
   - Dashboard displays generated programs or "Generate Program" button
+- ✅ **AI Alternative Exercise System**:
+  - Equipment detection on workout start validates all required equipment
+  - Warning dialog shows missing equipment before starting session
+  - Alternative exercises suggested using DeepSeek AI
+  - Alternatives page displays 3 AI-suggested alternatives per missing exercise
+  - User can accept alternatives (replaces original in session) or skip exercises
+  - POST /api/workouts/suggest-alternatives endpoint with Zod validation
+  - Equipment compatibility checking via shared utility
 - ✅ Dashboard with real data:
   - Profile fetching with onboarding status check
   - Redirects to onboarding if not completed
   - Shows AI program or generate button
   - Functional header buttons (logout, notifications, profile navigation)
+  - PromoCard integration for dashboard hero banner placement
 - ✅ Profile page:
   - User info, training goals, schedule
   - Active gym display with equipment count
@@ -185,12 +194,30 @@ npm run db:push --force # Force sync (use when warned about data loss)
   - Delete gyms (with confirmation, cannot delete active gym)
   - Activate/switch between gyms
   - Equipment scanner modal for adding equipment to gyms
+- ✅ **Monetization Foundation (Free + Premium Model)**:
+  - Database schema: promo_content, promo_impressions, affiliate_clicks, notification_preferences, notification_schedule, user_subscriptions
+  - Storage layer with CRUD operations for all monetization tables
+  - PromoService with placement-based ad serving, frequency capping (max 1 impression per placement per 24hrs), and user preference filtering
+  - API endpoints with full Zod validation:
+    - GET /api/promos/:placement (validates placement param)
+    - POST /api/promos/:id/impression (validates id param + placement body)
+    - POST /api/affiliate/click/:id (validates id param)
+    - GET/POST /api/notification-preferences (validates full payload)
+    - GET /api/subscription (stub for premium status)
+  - PromoCard component using TanStack Query for fetching/tracking promos
+  - Composite indexes on tracking tables for query performance
+  - Placement types: dashboard_hero, workout_complete, profile_tile
 
 ### Upcoming
 - ⏳ Apple Health API integration for user metrics
 - ⏳ Workout editing and custom workout creation
 - ⏳ Session tracking UI with exercise logging
 - ⏳ View and start individual workout sessions from AI programs
+- ⏳ Notification preferences UI in Profile page
+- ⏳ Firebase Cloud Messaging setup for push notifications
+- ⏳ Notification scheduler service with motivational quotes and affiliate CTAs
+- ⏳ Premium subscription with Stripe integration
+- ⏳ Premium-only features: ad-free experience, advanced analytics
 
 ## Design Guidelines
 
