@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Bell, QrCode, Sparkles } from "lucide-react";
+import { Bell, QrCode, Sparkles, Calendar, Clock, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import MovergyGauge from "@/components/MovergyGauge";
@@ -11,7 +11,7 @@ import BottomNav from "@/components/BottomNav";
 import { PromoCard } from "@/components/PromoCard";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import type { UserProfile } from "@shared/schema";
+import type { UserProfile, WorkoutSession } from "@shared/schema";
 
 export default function Dashboard() {
   const [activeTab, setActiveTab] = useState("home");
@@ -29,6 +29,11 @@ export default function Dashboard() {
 
   const { data: profile, isLoading } = useQuery<UserProfile>({
     queryKey: ["/api/profile"],
+  });
+
+  const { data: sessions } = useQuery<WorkoutSession[]>({
+    queryKey: ["/api/sessions"],
+    enabled: !!profile,
   });
 
   const generateWorkoutMutation = useMutation({
@@ -252,13 +257,78 @@ export default function Dashboard() {
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-bold text-foreground">Träningshistorik</h2>
           </div>
-          <Card data-testid="card-stats-placeholder">
-            <CardContent className="pt-6">
-              <p className="text-sm text-muted-foreground text-center py-8">
-                Din träningshistorik kommer att visas här när du har genomfört dina första pass
-              </p>
-            </CardContent>
-          </Card>
+          
+          {sessions && sessions.length > 0 ? (
+            <div className="space-y-3">
+              {sessions
+                .sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime())
+                .map((session) => {
+                  const sessionDate = new Date(session.startedAt);
+                  const formattedDate = sessionDate.toLocaleDateString('sv-SE', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  });
+                  const formattedTime = sessionDate.toLocaleTimeString('sv-SE', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  });
+
+                  return (
+                    <Card
+                      key={session.id}
+                      className="hover-elevate"
+                      data-testid={`card-session-${session.id}`}
+                    >
+                      <CardContent className="pt-4">
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1">
+                            <h3 className="font-semibold text-foreground mb-1">
+                              {session.sessionName}
+                            </h3>
+                            <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+                              <div className="flex items-center gap-1">
+                                <Calendar className="w-3 h-3" />
+                                <span>{formattedDate}</span>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <Clock className="w-3 h-3" />
+                                <span>{formattedTime}</span>
+                              </div>
+                            </div>
+                            {session.notes && (
+                              <p className="text-sm text-muted-foreground mt-2 line-clamp-2">
+                                {session.notes}
+                              </p>
+                            )}
+                          </div>
+                          <div className="ml-3">
+                            {session.completedAt ? (
+                              <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-primary/10 text-primary text-xs font-medium">
+                                <CheckCircle2 className="w-3 h-3" />
+                                <span>Klar</span>
+                              </div>
+                            ) : (
+                              <div className="px-2 py-1 rounded-full bg-muted text-muted-foreground text-xs font-medium">
+                                Pågående
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+            </div>
+          ) : (
+            <Card data-testid="card-stats-placeholder">
+              <CardContent className="pt-6">
+                <p className="text-sm text-muted-foreground text-center py-8">
+                  Din träningshistorik kommer att visas här när du har genomfört dina första pass
+                </p>
+              </CardContent>
+            </Card>
+          )}
         </div>
       )}
 

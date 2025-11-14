@@ -35,11 +35,20 @@ export default function SessionComplete() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/sessions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/sessions", sessionId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/sessions", sessionId, "exercises"] });
       toast({
         title: "Bra jobbat!",
         description: "Ditt träningspass är sparat",
       });
       setTimeout(() => setLocation("/"), 2000);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Fel vid sparning",
+        description: error.message || "Kunde inte slutföra träningspasset. Försök igen.",
+        variant: "destructive",
+      });
     },
   });
 
@@ -63,14 +72,14 @@ export default function SessionComplete() {
     );
   }
 
-  const totalExercises = new Set(exercises.map(e => e.exerciseName)).size;
+  const totalExercises = new Set(exercises.map(e => e.exerciseTitle)).size;
   const totalSets = exercises.length;
   const totalReps = exercises.reduce((sum, e) => sum + (e.reps || 0), 0);
   const totalWeight = exercises.reduce((sum, e) => sum + (e.weight || 0) * (e.reps || 0), 0);
   
-  const sessionStart = new Date(session.date);
-  const now = new Date();
-  const duration = Math.floor((now.getTime() - sessionStart.getTime()) / 1000 / 60);
+  const sessionStart = new Date(session.startedAt);
+  const sessionEnd = session.completedAt ? new Date(session.completedAt) : new Date();
+  const duration = Math.floor((sessionEnd.getTime() - sessionStart.getTime()) / 1000 / 60);
 
   return (
     <div className="min-h-screen bg-background pb-8">

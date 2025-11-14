@@ -141,8 +141,8 @@ export default function ActiveSession() {
   const startSession = (sessionName: string) => {
     createSessionMutation.mutate({
       sessionName,
-      date: new Date().toISOString(),
-      completed: false,
+      sessionType: "strength",
+      startedAt: new Date().toISOString(),
     });
   };
 
@@ -160,20 +160,39 @@ export default function ActiveSession() {
   };
 
   const handleNextExercise = async () => {
-    if (!sessionId) return;
+    if (!sessionId) {
+      toast({
+        title: "Session saknas",
+        description: "Kunde inte hitta träningssessionen",
+        variant: "destructive",
+      });
+      return;
+    }
 
     const currentExercise = exercises[currentExerciseIndex];
     const completedSets = currentExercise.loggedSets.filter(s => s.completed);
 
     if (completedSets.length > 0) {
-      for (const set of completedSets) {
-        await createExerciseLogMutation.mutateAsync({
-          workoutSessionId: sessionId,
-          exerciseName: currentExercise.name,
-          sets: 1,
-          reps: parseInt(set.reps) || 0,
-          weight: parseFloat(set.weight) || 0,
+      try {
+        for (let i = 0; i < completedSets.length; i++) {
+          const set = completedSets[i];
+          await createExerciseLogMutation.mutateAsync({
+            workoutSessionId: sessionId,
+            exerciseKey: `${currentExercise.name.toLowerCase().replace(/\s+/g, '-')}-${i}`,
+            exerciseTitle: currentExercise.name,
+            setNumber: i + 1,
+            reps: parseInt(set.reps) || 0,
+            weight: parseInt(set.weight) || 0,
+            completed: true,
+          });
+        }
+      } catch (error) {
+        toast({
+          title: "Fel vid sparning",
+          description: "Kunde inte spara övningsdata. Försök igen.",
+          variant: "destructive",
         });
+        return;
       }
     }
 
@@ -347,8 +366,10 @@ export default function ActiveSession() {
             <AlertDialogAction
               onClick={() => {
                 setShowEquipmentWarning(false);
-                const sessionName = (profile?.aiProgramData as any)?.phases?.[phaseIdx]?.sessions?.[sessionIdx]?.sessionName || "Workout";
-                startSession(sessionName);
+                if (!sessionId) {
+                  const sessionName = (profile?.aiProgramData as any)?.phases?.[phaseIdx]?.sessions?.[sessionIdx]?.sessionName || "Workout";
+                  startSession(sessionName);
+                }
               }}
               data-testid="button-continue-anyway"
             >

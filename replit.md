@@ -208,11 +208,29 @@ npm run db:push --force # Force sync (use when warned about data loss)
   - Composite indexes on tracking tables for query performance
   - Placement types: dashboard_hero, workout_complete, profile_tile
 
+- ✅ **Workout Session Tracking (Complete End-to-End Flow)**:
+  - Dashboard with tab-based navigation (Home, Programs, Stats, Profile)
+  - Programs tab displays all AI workout sessions grouped by phase
+  - Clickable session cards with exercise count and duration
+  - ActiveSession page for in-workout tracking:
+    - Exercise-by-exercise progression with progress bar
+    - Equipment validation with warning dialog
+    - Set-by-set logging (weight, reps, completion checkboxes)
+    - Real-time timer showing elapsed minutes
+    - Creates workout session and exercise logs via API
+    - Error handling with user feedback toasts
+  - SessionComplete page with celebration:
+    - Confetti animation
+    - Session statistics (duration, exercises, sets, total weight)
+    - Notes textarea for post-workout reflections
+    - PromoCard with "workout_complete" placement
+    - Proper query invalidation for real-time stats updates
+  - Stats tab showing workout history with date, time, completion status
+  - Fixed navigation: removed duplicate Avatar button, profile only in BottomNav
+
 ### Upcoming
 - ⏳ Apple Health API integration for user metrics
 - ⏳ Workout editing and custom workout creation
-- ⏳ Session tracking UI with exercise logging
-- ⏳ View and start individual workout sessions from AI programs
 - ⏳ Notification preferences UI in Profile page
 - ⏳ Firebase Cloud Messaging setup for push notifications
 - ⏳ Notification scheduler service with motivational quotes and affiliate CTAs
