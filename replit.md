@@ -62,6 +62,14 @@ All protected routes verify resource ownership before allowing access:
 npm run dev  # Starts Express + Vite on port 5000
 ```
 
+### Development Mode (No Login Required)
+For testing onboarding and features without authentication:
+- Navigate to `/dev-onboarding` to access onboarding flow without login
+- Backend automatically creates a dev-user (dev-user-123) in the database
+- All API endpoints work in development mode with mock authentication
+- Only active when NODE_ENV=development (disabled in production)
+- Dev-user data persists in development database for testing
+
 ### Database Migrations
 ```bash
 npm run db:push         # Sync schema to database
