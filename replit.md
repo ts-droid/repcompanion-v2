@@ -99,6 +99,7 @@ npm run db:push --force # Force sync (use when warned about data loss)
 ### Equipment
 - `GET /api/equipment`: Get user's equipment list
 - `POST /api/equipment`: Add equipment
+- `POST /api/equipment/recognize`: Recognize equipment from image using Roboflow AI (requires ROBOFLOW_API_KEY)
 - `DELETE /api/equipment/:id`: Remove equipment (with ownership check)
 
 ### AI Workout Generation
@@ -127,15 +128,25 @@ npm run db:push --force # Force sync (use when warned about data loss)
 - ✅ Server-side validation for all ranges (goals 0-100, sessions 1-7, duration 15-180)
 - ✅ Landing page with login functionality
 - ✅ Auth flow routing (authenticated/unauthenticated)
+- ✅ Development mode (`/dev-onboarding`) for testing without authentication
 - ✅ Multi-step onboarding flow with atomic completion endpoint:
   - Step 1: Welcome & motivation selection
   - Step 2: Apple Health connection (optional)
   - Step 3: Training goals (strength/volume/endurance/cardio sliders)
   - Step 4: Schedule preferences (days/week, session duration)
-  - Step 5: Equipment selection with search and categories
+  - Step 5: Equipment selection with manual selection + AI camera/QR scanning
   - Deferred completion flags prevent partial onboarding states
   - Unique constraint prevents duplicate equipment entries
   - Idempotent operations allow safe retries
+- ✅ Equipment scanning feature:
+  - Camera AI mode: Uses Roboflow FitFuel model to recognize 29 equipment types from images
+  - QR Code mode: Scans QR codes with equipment data using html5-qrcode
+  - Modal component with tabs for switching between modes
+  - Auto-matching of detected equipment to internal equipment list
+  - Integrated into onboarding Step 5
+  - Backend endpoint POST /api/equipment/recognize for AI recognition
+  - Equipment mapping system (29 equipment types, expanded from original 12)
+  - Requires ROBOFLOW_API_KEY secret for AI recognition
 - ✅ AI workout generation using DeepSeek API:
   - POST /api/workouts/generate endpoint with full Zod validation
   - Generates personalized programs based on user goals, equipment, and schedule
