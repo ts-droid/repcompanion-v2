@@ -223,7 +223,10 @@ npm run db:push --force # Force sync (use when warned about data loss)
   - ActiveSession page for in-workout tracking:
     - Exercise-by-exercise progression with progress bar
     - Equipment validation with warning dialog
-    - Set-by-set logging (weight, reps, completion checkboxes)
+    - **Prefilled inputs for quick set completion**: weight and reps auto-filled from template
+    - parseReps helper handles range strings ("8-10" → "8") and numeric values
+    - Values retained between sets for streamlined workflow
+    - Set-by-set logging (weight, reps) - user can click "Set avklarat" immediately
     - Real-time timer showing elapsed minutes
     - Creates workout session and exercise logs via API
     - Error handling with user feedback toasts
