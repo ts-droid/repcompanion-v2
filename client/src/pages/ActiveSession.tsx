@@ -19,6 +19,20 @@ interface SetProgress {
 
 type WorkoutPhase = "exercise" | "rest";
 
+function parseReps(reps: number | string | null | undefined): string {
+  if (reps === null || reps === undefined) return "";
+  if (typeof reps === "number") return reps.toString();
+  
+  const repsStr = reps.toString();
+  if (repsStr.includes("-")) {
+    const lower = parseInt(repsStr.split("-")[0]);
+    return isNaN(lower) ? "" : lower.toString();
+  }
+  
+  const parsed = parseInt(repsStr);
+  return isNaN(parsed) ? "" : parsed.toString();
+}
+
 export default function ActiveSession() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -93,8 +107,12 @@ export default function ActiveSession() {
 
   useEffect(() => {
     const currentExercise = exercises[currentExerciseIdx];
-    if (currentExercise?.targetWeight !== null && currentExercise?.targetWeight !== undefined) {
-      setSetProgress(prev => ({ ...prev, weight: currentExercise.targetWeight!.toString() }));
+    if (currentExercise) {
+      const weight = currentExercise.targetWeight !== null && currentExercise.targetWeight !== undefined 
+        ? currentExercise.targetWeight.toString() 
+        : "";
+      const reps = parseReps(currentExercise.targetReps);
+      setSetProgress({ weight, reps });
     }
   }, [currentExerciseIdx, exercises]);
 
@@ -144,7 +162,6 @@ export default function ActiveSession() {
         setCurrentPhase("exercise");
       } else {
         setCurrentSetIdx(currentSetIdx + 1);
-        setSetProgress({ weight: setProgress.weight, reps: "" });
         setCurrentPhase("rest");
       }
     } catch (error) {
