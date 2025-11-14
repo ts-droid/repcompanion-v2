@@ -1,9 +1,10 @@
 import { useState, useRef, useEffect } from "react";
 import { Html5QrcodeScanner } from "html5-qrcode";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Camera, QrCode, X, Check, Loader2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Camera, QrCode, X, Check, Loader2, Sparkles, Zap } from "lucide-react";
 import { parseQRCode, type EquipmentType } from "@shared/equipment-mapping";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useMutation } from "@tanstack/react-query";
@@ -195,21 +196,45 @@ export function EquipmentScanner({ open, onClose, onEquipmentDetected }: Equipme
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>Scan Equipment</DialogTitle>
+          <DialogDescription>
+            Use your camera to automatically recognize gym equipment
+          </DialogDescription>
         </DialogHeader>
 
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "camera" | "qr")}>
           <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="camera" data-testid="tab-camera-scan">
+            <TabsTrigger value="camera" data-testid="tab-camera-scan" className="relative">
               <Camera className="w-4 h-4 mr-2" />
               Camera AI
+              <Badge variant="default" className="ml-2 text-xs px-1.5 py-0">
+                <Sparkles className="w-3 h-3 mr-1" />
+                Recommended
+              </Badge>
             </TabsTrigger>
             <TabsTrigger value="qr" data-testid="tab-qr-scan">
               <QrCode className="w-4 h-4 mr-2" />
               QR Code
+              <Badge variant="secondary" className="ml-2 text-xs px-1.5 py-0">
+                <Zap className="w-3 h-3 mr-1" />
+                Faster
+              </Badge>
             </TabsTrigger>
           </TabsList>
 
           <TabsContent value="camera" className="space-y-4">
+            <div className="bg-muted/30 border border-border rounded-lg p-4 mb-4">
+              <div className="flex items-start gap-3">
+                <Sparkles className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
+                <div>
+                  <h4 className="text-sm font-medium text-foreground mb-1">AI Recognition - Works Everywhere</h4>
+                  <p className="text-xs text-muted-foreground">
+                    Point your camera at any gym equipment and let AI identify it automatically. 
+                    Works with 29+ equipment types from any manufacturer.
+                  </p>
+                </div>
+              </div>
+            </div>
+
             <div className="relative bg-card rounded-lg overflow-hidden">
               <video
                 ref={videoRef}
@@ -276,6 +301,18 @@ export function EquipmentScanner({ open, onClose, onEquipmentDetected }: Equipme
           </TabsContent>
 
           <TabsContent value="qr" className="space-y-4">
+            <div className="bg-muted/30 border border-border rounded-lg p-4 mb-4">
+              <div className="flex items-start gap-3">
+                <Zap className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
+                <div>
+                  <h4 className="text-sm font-medium text-foreground mb-1">QR Code - Instant Recognition</h4>
+                  <p className="text-xs text-muted-foreground">
+                    Scan QR codes if your gym has them on equipment. Faster than AI but requires pre-printed codes.
+                  </p>
+                </div>
+              </div>
+            </div>
+
             <div id="qr-reader" className="w-full" data-testid="qr-scanner-container" />
             
             {detectedEquipment.length > 0 && (
