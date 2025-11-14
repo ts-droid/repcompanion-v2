@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { isAuthenticatedOrDev } from "./devAuth";
-import { insertUserProfileSchema, insertGymSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema, updateExerciseLogSchema, suggestAlternativeRequestSchema, suggestAlternativeResponseSchema, trackPromoImpressionSchema, insertNotificationPreferencesSchema, promoIdParamSchema, promoPlacementParamSchema } from "@shared/schema";
+import { insertUserProfileSchema, insertGymSchema, updateGymSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema, updateExerciseLogSchema, suggestAlternativeRequestSchema, suggestAlternativeResponseSchema, trackPromoImpressionSchema, insertNotificationPreferencesSchema, promoIdParamSchema, promoPlacementParamSchema } from "@shared/schema";
 import { ZodError } from "zod";
 import { generateWorkoutProgram } from "./ai-service";
 import { recognizeEquipmentFromImage } from "./roboflow-service";
@@ -155,6 +155,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       console.error("Error creating gym:", error);
       res.status(500).json({ message: "Failed to create gym" });
+    }
+  });
+
+  app.patch("/api/gyms/:id", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const validatedData = updateGymSchema.parse(req.body);
+      const gym = await storage.updateGym(req.params.id, userId, validatedData);
+      res.json(gym);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      if (error instanceof Error && error.message.includes("access denied")) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      console.error("Error updating gym:", error);
+      res.status(500).json({ message: "Failed to update gym" });
     }
   });
 

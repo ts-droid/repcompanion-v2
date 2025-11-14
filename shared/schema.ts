@@ -269,6 +269,11 @@ export const insertGymSchema = createInsertSchema(gyms).omit({
   createdAt: true,
 });
 
+export const updateGymSchema = z.object({
+  name: z.string().min(1, "Gymnamn krävs"),
+  location: z.string().optional(),
+});
+
 export const insertEquipmentSchema = createInsertSchema(userEquipment).omit({
   id: true,
   createdAt: true,

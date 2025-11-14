@@ -61,6 +61,7 @@ export interface IStorage {
   getUserGyms(userId: string): Promise<Gym[]>;
   getActiveGym(userId: string): Promise<Gym | undefined>;
   setActiveGym(userId: string, gymId: string): Promise<void>;
+  updateGym(id: string, userId: string, data: { name: string; location?: string }): Promise<Gym>;
   deleteGym(id: string, userId: string): Promise<void>;
   
   // Equipment operations
@@ -205,6 +206,24 @@ export class DatabaseStorage implements IStorage {
       .update(gyms)
       .set({ isActive: true })
       .where(and(eq(gyms.id, gymId), eq(gyms.userId, userId)));
+  }
+
+  async updateGym(id: string, userId: string, data: { name: string; location?: string }): Promise<Gym> {
+    const gym = await this.getGym(id);
+    if (!gym || gym.userId !== userId) {
+      throw new Error("Gym not found or access denied");
+    }
+
+    const [updatedGym] = await db
+      .update(gyms)
+      .set({
+        name: data.name,
+        location: data.location,
+      })
+      .where(and(eq(gyms.id, id), eq(gyms.userId, userId)))
+      .returning();
+    
+    return updatedGym;
   }
 
   async deleteGym(id: string, userId: string): Promise<void> {

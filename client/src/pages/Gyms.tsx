@@ -28,6 +28,12 @@ export default function Gyms() {
   const [warningDialogOpen, setWarningDialogOpen] = useState(false);
   const [missingEquipmentExercises, setMissingEquipmentExercises] = useState<MissingEquipmentExercise[]>([]);
   const [pendingActivateGymId, setPendingActivateGymId] = useState<string | null>(null);
+  
+  const [editGymId, setEditGymId] = useState<string | null>(null);
+  const [editGymName, setEditGymName] = useState("");
+  const [editGymLocation, setEditGymLocation] = useState("");
+  const [editEquipmentSelectorOpen, setEditEquipmentSelectorOpen] = useState(false);
+  const [editSelectedEquipment, setEditSelectedEquipment] = useState<string[]>([]);
 
   const { data: gyms, isLoading } = useQuery<Gym[]>({
     queryKey: ["/api/gyms"],
@@ -166,6 +172,51 @@ export default function Gyms() {
     },
   });
 
+  const updateGymMutation = useMutation({
+    mutationFn: async (data: { id: string; name: string; location?: string }) => {
+      return apiRequest("PATCH", `/api/gyms/${data.id}`, {
+        name: data.name,
+        location: data.location,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/gyms"] });
+      setEditGymId(null);
+      setEditGymName("");
+      setEditGymLocation("");
+      toast({
+        title: "Gym uppdaterat",
+        description: "Ändringar har sparats",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Ett fel uppstod",
+        description: "Kunde inte uppdatera gym",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteEquipmentMutation = useMutation({
+    mutationFn: async (equipmentId: string) => {
+      return apiRequest("DELETE", `/api/equipment/${equipmentId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/equipment"] });
+      toast({
+        title: "Utrustning borttagen",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Ett fel uppstod",
+        description: "Kunde inte ta bort utrustning",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleCreateGym = async () => {
     if (!newGymName.trim()) {
       toast({
@@ -234,6 +285,78 @@ export default function Gyms() {
     return equipment?.filter(e => e.gymId === gymId).length || 0;
   };
 
+  const handleEditGym = (gym: Gym) => {
+    setEditGymId(gym.id);
+    setEditGymName(gym.name);
+    setEditGymLocation(gym.location || "");
+    setEditSelectedEquipment([]);
+  };
+
+  const handleSaveGym = async () => {
+    if (!editGymId || !editGymName.trim()) {
+      toast({
+        title: "Namn saknas",
+        description: "Ange ett namn för gymmet",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    await updateGymMutation.mutateAsync({
+      id: editGymId,
+      name: editGymName,
+      location: editGymLocation || undefined,
+    });
+  };
+
+  const handleAddEquipmentToEditGym = async () => {
+    if (!editGymId || editSelectedEquipment.length === 0) {
+      toast({
+        title: "Ingen utrustning vald",
+        description: "Välj minst en utrustning",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const promises = editSelectedEquipment.map(eq =>
+      addEquipmentMutation.mutateAsync({
+        gymId: editGymId,
+        equipmentName: eq,
+      })
+    );
+
+    await Promise.all(promises);
+    setEditSelectedEquipment([]);
+    setEditEquipmentSelectorOpen(false);
+
+    toast({
+      title: "Utrustning tillagd",
+      description: `${editSelectedEquipment.length} utrustning tillagd`,
+    });
+  };
+
+  const toggleEditEquipment = (eq: string) => {
+    setEditSelectedEquipment(prev =>
+      prev.includes(eq) ? prev.filter(e => e !== eq) : [...prev, eq]
+    );
+  };
+
+  const handleEquipmentDetectedForEdit = (detected: string[]) => {
+    const newEquipment = detected.filter(eq => !editSelectedEquipment.includes(eq));
+    if (newEquipment.length > 0) {
+      setEditSelectedEquipment(prev => [...prev, ...newEquipment]);
+      toast({
+        title: "Utrustning tillagd",
+        description: `${newEquipment.length} ny utrustning`,
+      });
+    }
+  };
+
+  const getGymEquipment = (gymId: string) => {
+    return equipment?.filter(e => e.gymId === gymId) || [];
+  };
+
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -291,7 +414,10 @@ export default function Gyms() {
                     <Button
                       size="icon"
                       variant="ghost"
-                      onClick={() => deleteGymMutation.mutate(gym.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        deleteGymMutation.mutate(gym.id);
+                      }}
                       disabled={deleteGymMutation.isPending}
                       data-testid={`button-delete-gym-${gym.id}`}
                     >
@@ -300,28 +426,37 @@ export default function Gyms() {
                   )}
                 </div>
               </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="bg-muted/30 rounded-lg p-3">
-                  <div className="flex items-center gap-2">
-                    <Dumbbell className="w-4 h-4 text-primary" />
-                    <span className="text-sm text-foreground">
-                      {getGymEquipmentCount(gym.id)} utrustning
-                    </span>
+              <div
+                onClick={() => handleEditGym(gym)}
+                className="cursor-pointer hover-elevate active-elevate-2 rounded-lg"
+                data-testid={`gym-card-${gym.id}`}
+              >
+                <CardContent className="space-y-3">
+                  <div className="bg-muted/30 rounded-lg p-3">
+                    <div className="flex items-center gap-2">
+                      <Dumbbell className="w-4 h-4 text-primary" />
+                      <span className="text-sm text-foreground">
+                        {getGymEquipmentCount(gym.id)} utrustning
+                      </span>
+                    </div>
                   </div>
-                </div>
 
-                {!gym.isActive && (
-                  <Button
-                    className="w-full"
-                    onClick={() => handleActivateGym(gym.id)}
-                    disabled={activateGymMutation.isPending}
-                    data-testid={`button-activate-gym-${gym.id}`}
-                  >
-                    <Check className="w-4 h-4 mr-2" />
-                    Aktivera Gym
-                  </Button>
-                )}
-              </CardContent>
+                  {!gym.isActive && (
+                    <Button
+                      className="w-full"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleActivateGym(gym.id);
+                      }}
+                      disabled={activateGymMutation.isPending}
+                      data-testid={`button-activate-gym-${gym.id}`}
+                    >
+                      <Check className="w-4 h-4 mr-2" />
+                      Aktivera Gym
+                    </Button>
+                  )}
+                </CardContent>
+              </div>
             </Card>
           ))
         ) : (
@@ -517,6 +652,175 @@ export default function Gyms() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={!!editGymId} onOpenChange={(open) => !open && setEditGymId(null)}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Redigera {editGymName || "Gym"}</DialogTitle>
+            <DialogDescription>
+              Uppdatera gymnamn, plats och hantera utrustning
+            </DialogDescription>
+          </DialogHeader>
+
+          {!editEquipmentSelectorOpen ? (
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="edit-gym-name">Gym-namn *</Label>
+                <Input
+                  id="edit-gym-name"
+                  value={editGymName}
+                  onChange={(e) => setEditGymName(e.target.value)}
+                  placeholder="t.ex. SATS Östermalm"
+                  data-testid="input-edit-gym-name"
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="edit-gym-location">Plats (valfritt)</Label>
+                <Input
+                  id="edit-gym-location"
+                  value={editGymLocation}
+                  onChange={(e) => setEditGymLocation(e.target.value)}
+                  placeholder="t.ex. Stockholm"
+                  data-testid="input-edit-gym-location"
+                />
+              </div>
+
+              <div className="border-t pt-4">
+                <div className="flex items-center justify-between mb-3">
+                  <Label className="text-base">Utrustning</Label>
+                  <Button
+                    size="sm"
+                    onClick={() => setEditEquipmentSelectorOpen(true)}
+                    data-testid="button-add-equipment-edit"
+                  >
+                    <Plus className="w-4 h-4 mr-2" />
+                    Lägg till
+                  </Button>
+                </div>
+
+                <div className="space-y-2 max-h-64 overflow-y-auto">
+                  {editGymId && getGymEquipment(editGymId).length > 0 ? (
+                    getGymEquipment(editGymId).map((eq) => (
+                      <div
+                        key={eq.id}
+                        className="flex items-center justify-between p-3 bg-muted/30 rounded-lg"
+                        data-testid={`equipment-item-${eq.id}`}
+                      >
+                        <div className="flex items-center gap-2">
+                          <Dumbbell className="w-4 h-4 text-primary" />
+                          <span className="text-sm text-foreground">{eq.equipmentName}</span>
+                        </div>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => deleteEquipmentMutation.mutate(eq.id)}
+                          disabled={deleteEquipmentMutation.isPending}
+                          data-testid={`button-delete-equipment-${eq.id}`}
+                        >
+                          <Trash2 className="w-4 h-4 text-destructive" />
+                        </Button>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-sm text-muted-foreground text-center py-4">
+                      Ingen utrustning ännu. Klicka på "Lägg till" för att börja.
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex gap-2 pt-4">
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => setEditGymId(null)}
+                  data-testid="button-cancel-edit"
+                >
+                  Stäng
+                </Button>
+                <Button
+                  className="flex-1"
+                  onClick={handleSaveGym}
+                  disabled={updateGymMutation.isPending}
+                  data-testid="button-save-gym"
+                >
+                  {updateGymMutation.isPending ? "Sparar..." : "Spara"}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <Button
+                variant="outline"
+                onClick={() => setScannerOpen(true)}
+                className="w-full"
+                data-testid="button-scan-equipment-edit"
+              >
+                <Dumbbell className="w-4 h-4 mr-2" />
+                Skanna Utrustning
+              </Button>
+
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-border"></div>
+                </div>
+                <div className="relative flex justify-center text-xs">
+                  <span className="bg-background px-2 text-muted-foreground">Eller välj manuellt</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 max-h-64 overflow-y-auto">
+                {equipmentOptions.map((eq) => (
+                  <button
+                    key={eq}
+                    onClick={() => toggleEditEquipment(eq)}
+                    className={`p-3 rounded-lg border text-left text-sm hover-elevate active-elevate-2 relative ${
+                      editSelectedEquipment.includes(eq)
+                        ? "bg-primary/10 border-primary"
+                        : "bg-card border-card-border"
+                    }`}
+                    data-testid={`edit-equipment-${eq.toLowerCase().replace(/\s+/g, "-")}`}
+                  >
+                    {eq}
+                    {editSelectedEquipment.includes(eq) && (
+                      <Check className="w-4 h-4 text-primary absolute top-2 right-2" />
+                    )}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => {
+                    setEditEquipmentSelectorOpen(false);
+                    setEditSelectedEquipment([]);
+                  }}
+                  data-testid="button-cancel-add-equipment"
+                >
+                  Avbryt
+                </Button>
+                <Button
+                  className="flex-1"
+                  onClick={handleAddEquipmentToEditGym}
+                  disabled={editSelectedEquipment.length === 0 || addEquipmentMutation.isPending}
+                  data-testid="button-confirm-add-equipment"
+                >
+                  Lägg till ({editSelectedEquipment.length})
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <EquipmentScanner
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onEquipmentDetected={editGymId ? handleEquipmentDetectedForEdit : handleEquipmentDetected}
+      />
     </div>
   );
 }
