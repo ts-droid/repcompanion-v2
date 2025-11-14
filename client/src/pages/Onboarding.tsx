@@ -3,7 +3,7 @@ import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Card } from "@/components/ui/card";
-import { ArrowLeft, Heart, Flame, Activity, TrendingUp, Lock, Check, Scan } from "lucide-react";
+import { ArrowLeft, Heart, Flame, Activity, TrendingUp, Lock, Check, Scan, Sparkles, Grid3x3 } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -378,45 +378,70 @@ export default function Onboarding() {
 
         {step === 5 && (
           <div className="space-y-6">
-            <div className="mb-8">
+            <div className="mb-6">
               <h1 className="text-2xl font-bold text-foreground mb-2">
                 Available Equipment
               </h1>
               <p className="text-muted-foreground text-sm">
-                Select the equipment available at your gym
+                Scan equipment with your camera or select manually
               </p>
             </div>
 
-            <Button
-              variant="outline"
-              onClick={() => setScannerOpen(true)}
-              className="w-full mb-4"
-              data-testid="button-scan-equipment"
-            >
-              <Scan className="w-4 h-4 mr-2" />
-              Scan Equipment
-            </Button>
-
-            <div className="grid grid-cols-2 gap-3">
-              {equipmentOptions.map((equipment) => (
-                <button
-                  key={equipment}
-                  onClick={() => toggleEquipment(equipment)}
-                  className={`p-4 rounded-lg border text-left transition-all hover-elevate active-elevate-2 relative ${
-                    selectedEquipment.includes(equipment)
-                      ? "bg-primary/10 border-primary"
-                      : "bg-card border-card-border"
-                  }`}
-                  data-testid={`equipment-${equipment.toLowerCase().replace(/\s+/g, "-")}`}
+            <div className="space-y-4">
+              <div className="bg-primary/5 border border-primary/20 rounded-lg p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <Sparkles className="w-5 h-5 text-primary" />
+                  <span className="text-sm font-semibold text-foreground">Recommended Method</span>
+                </div>
+                <p className="text-xs text-muted-foreground mb-4">
+                  Use AI to automatically recognize equipment by taking a photo
+                </p>
+                <Button
+                  onClick={() => setScannerOpen(true)}
+                  className="w-full h-12 text-base font-semibold"
+                  data-testid="button-scan-equipment"
                 >
-                  <span className="text-foreground font-medium text-sm">
-                    {equipment}
-                  </span>
-                  {selectedEquipment.includes(equipment) && (
-                    <Check className="w-4 h-4 text-primary absolute top-2 right-2" />
-                  )}
-                </button>
-              ))}
+                  <Scan className="w-5 h-5 mr-2" />
+                  Scan with Camera
+                </Button>
+              </div>
+
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-border"></div>
+                </div>
+                <div className="relative flex justify-center text-xs">
+                  <span className="bg-background px-2 text-muted-foreground">Or select manually</span>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <Grid3x3 className="w-4 h-4 text-muted-foreground" />
+                  <span className="text-sm text-muted-foreground">Browse all equipment</span>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  {equipmentOptions.map((equipment) => (
+                    <button
+                      key={equipment}
+                      onClick={() => toggleEquipment(equipment)}
+                      className={`p-4 rounded-lg border text-left transition-all hover-elevate active-elevate-2 relative ${
+                        selectedEquipment.includes(equipment)
+                          ? "bg-primary/10 border-primary"
+                          : "bg-card border-card-border"
+                      }`}
+                      data-testid={`equipment-${equipment.toLowerCase().replace(/\s+/g, "-")}`}
+                    >
+                      <span className="text-foreground font-medium text-sm">
+                        {equipment}
+                      </span>
+                      {selectedEquipment.includes(equipment) && (
+                        <Check className="w-4 h-4 text-primary absolute top-2 right-2" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
 
             <Button
