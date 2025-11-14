@@ -210,8 +210,16 @@ npm run db:push --force # Force sync (use when warned about data loss)
 
 - ✅ **Workout Session Tracking (Complete End-to-End Flow)**:
   - Dashboard with tab-based navigation (Home, Programs, Stats, Profile)
-  - Programs tab displays all AI workout sessions grouped by phase
-  - Clickable session cards with exercise count and duration
+  - **Programs Tab with Pass Cycling**: Complete redesign from AI program JSON display
+    - Shows all training passes (Pass A, B, C...) as cards in grid layout
+    - Next pass automatically highlighted with "Nästa" badge and border-primary
+    - Each card displays pass name and exercise count
+    - Click next pass → navigate directly to /warmup (no dialog)
+    - Click other pass → warning dialog about muscle overload from off-cycle training
+    - Warning dialog: "Hoppa i träningscykeln?" with "Avbryt" / "Fortsätt ändå" buttons
+    - Automatic cycling via lastCompletedTemplateId (wraps from last to first)
+    - GET /api/program/templates endpoint with metadata (exerciseCount, isNext flag)
+    - Migration bug fixed: createProgramTemplatesFromAI now correctly maps exerciseTitle from AI
   - ActiveSession page for in-workout tracking:
     - Exercise-by-exercise progression with progress bar
     - Equipment validation with warning dialog
@@ -227,6 +235,7 @@ npm run db:push --force # Force sync (use when warned about data loss)
     - Proper query invalidation for real-time stats updates
   - Stats tab showing workout history with date, time, completion status
   - Fixed navigation: removed duplicate Avatar button, profile only in BottomNav
+  - Home tab Snabbstart: "Starta pass!" removed, replaced with "Visa träningsprogram" button
 
 ### Upcoming
 - ⏳ Apple Health API integration for user metrics
