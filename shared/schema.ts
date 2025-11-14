@@ -126,6 +126,50 @@ export const exerciseLogs = pgTable("exercise_logs", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+// Program templates - weekly workout passes (Pass A, B, C, etc.)
+export const programTemplates = pgTable("program_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  templateName: varchar("template_name", { length: 100 }).notNull(),
+  dayOfWeek: integer("day_of_week"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Program template exercises - normalized exercise data per program
+export const programTemplateExercises = pgTable("program_template_exercises", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  templateId: varchar("template_id").notNull().references(() => programTemplates.id, { onDelete: "cascade" }),
+  exerciseKey: varchar("exercise_key", { length: 50 }).notNull(),
+  exerciseName: varchar("exercise_name", { length: 200 }).notNull(),
+  orderIndex: integer("order_index").notNull(),
+  targetSets: integer("target_sets").notNull(),
+  targetReps: varchar("target_reps", { length: 20 }).notNull(),
+  targetWeight: integer("target_weight"),
+  requiredEquipment: text("required_equipment").array(),
+  muscles: text("muscles").array(),
+  notes: text("notes"),
+});
+
+// Exercise stats - tracks weight history and performance for smart suggestions
+export const exerciseStats = pgTable("exercise_stats", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  exerciseKey: varchar("exercise_key", { length: 50 }).notNull(),
+  exerciseName: varchar("exercise_name", { length: 200 }).notNull(),
+  muscles: text("muscles").array(),
+  avgWeight: integer("avg_weight"),
+  maxWeight: integer("max_weight"),
+  lastWeight: integer("last_weight"),
+  totalVolume: integer("total_volume").default(0),
+  totalSets: integer("total_sets").default(0),
+  totalSessions: integer("total_sessions").default(0),
+  recentWeights: jsonb("recent_weights"),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => ({
+  userExerciseUnique: unique().on(table.userId, table.exerciseKey),
+}));
+
 // ========== MONETIZATION TABLES ==========
 
 // Promo content - stores ad/affiliate campaigns
