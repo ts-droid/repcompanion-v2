@@ -30,7 +30,8 @@ Mobile-first fitness application with dark theme inspired by professional fitnes
 - **users**: Auth user data (managed by Replit Auth)
 - **sessions**: Session storage (managed by express-session)
 - **user_profiles**: Training preferences, goals, onboarding status, AI program data
-- **user_equipment**: Available gym equipment per user
+- **gyms**: User's gym locations with isActive flag for current gym
+- **user_equipment**: Available gym equipment (linked to gyms via gymId, NOT NULL)
 - **workout_sessions**: Training sessions with completion tracking
 - **exercise_logs**: Exercise sets with weight/reps tracking
 
@@ -38,6 +39,8 @@ Mobile-first fitness application with dark theme inspired by professional fitnes
 All protected routes verify resource ownership before allowing access:
 - Session cookies are environment-aware (secure only in production)
 - All resource-accessing routes check `userId` ownership
+- **Gym ownership validation**: Equipment creation validates gym belongs to user (prevents cross-tenant attacks)
+- **Equipment ownership validation**: Equipment deletion validates equipment belongs to user
 - Zod validation on all mutations with 400 error responses
 - Immutable fields (like `workoutSessionId`) protected from updates
 
@@ -52,6 +55,9 @@ All protected routes verify resource ownership before allowing access:
 ### Frontend
 - `client/src/App.tsx`: Main app with authenticated/unauthenticated routing
 - `client/src/pages/Landing.tsx`: Landing page with login options
+- `client/src/pages/Dashboard.tsx`: Main dashboard with AI programs and navigation
+- `client/src/pages/Profile.tsx`: User profile with goals, schedule, and gym info
+- `client/src/pages/Gyms.tsx`: Gym management (create, delete, activate gyms with equipment scanner)
 - `client/src/pages/Onboarding.tsx`: Multi-step onboarding flow
 - `client/src/hooks/useAuth.ts`: Authentication context hook
 
@@ -96,11 +102,17 @@ npm run db:push --force # Force sync (use when warned about data loss)
 - `POST /api/profile`: Create/update user profile
 - `POST /api/onboarding/complete`: Complete onboarding flow with profile + equipment (atomic with deferred completion flags)
 
+### Gyms
+- `GET /api/gyms`: Get user's gyms list
+- `POST /api/gyms`: Create new gym
+- `PATCH /api/gyms/:id/activate`: Set gym as active (with ownership check)
+- `DELETE /api/gyms/:id`: Delete gym (with ownership check, cannot delete active gym)
+
 ### Equipment
-- `GET /api/equipment`: Get user's equipment list
-- `POST /api/equipment`: Add equipment
+- `GET /api/equipment`: Get user's equipment list (all gyms)
+- `POST /api/equipment`: Add equipment (requires gymId, validates gym ownership)
 - `POST /api/equipment/recognize`: Recognize equipment from image using Roboflow AI (requires ROBOFLOW_API_KEY)
-- `DELETE /api/equipment/:id`: Remove equipment (with ownership check)
+- `DELETE /api/equipment/:id`: Remove equipment (validates equipment ownership)
 
 ### AI Workout Generation
 - `POST /api/workouts/generate`: Generate personalized AI workout program (requires completed onboarding)
@@ -120,7 +132,10 @@ npm run db:push --force # Force sync (use when warned about data loss)
 
 ### Completed
 - ✅ Replit Auth integration with Apple, Google, Email OAuth
-- ✅ PostgreSQL database with complete schema including unique constraint on (userId, equipmentName)
+- ✅ PostgreSQL database with complete schema including gyms table
+- ✅ **Multi-gym support**: Users can create, manage, and switch between multiple gyms
+- ✅ **Gym-equipment relationship**: Equipment linked to gyms via gymId (NOT NULL with unique constraint)
+- ✅ **Security hardened**: Gym and equipment ownership validation on all mutations
 - ✅ Storage layer with all CRUD operations and conflict handling
 - ✅ Authentication middleware and protected routes
 - ✅ Resource ownership checks on all routes
@@ -160,6 +175,16 @@ npm run db:push --force # Force sync (use when warned about data loss)
   - Redirects to onboarding if not completed
   - Shows AI program or generate button
   - Functional header buttons (logout, notifications, profile navigation)
+- ✅ Profile page:
+  - User info, training goals, schedule
+  - Active gym display with equipment count
+  - Navigation to gym management
+- ✅ Gym Management page:
+  - List all gyms with active/inactive status
+  - Create new gym with equipment scanner integration
+  - Delete gyms (with confirmation, cannot delete active gym)
+  - Activate/switch between gyms
+  - Equipment scanner modal for adding equipment to gyms
 
 ### Upcoming
 - ⏳ Apple Health API integration for user metrics
