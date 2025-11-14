@@ -3,10 +3,12 @@ import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Card } from "@/components/ui/card";
-import { ArrowLeft, Heart, Flame, Activity, TrendingUp, Lock, Check } from "lucide-react";
+import { ArrowLeft, Heart, Flame, Activity, TrendingUp, Lock, Check, Scan } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { EquipmentScanner } from "@/components/EquipmentScanner";
+import { equipmentOptions } from "@shared/equipment-mapping";
 
 export default function Onboarding() {
   const [, setLocation] = useLocation();
@@ -23,23 +25,9 @@ export default function Onboarding() {
   const [sessionsPerWeek, setSessionsPerWeek] = useState(3);
   const [sessionDuration, setSessionDuration] = useState(60);
   const [selectedEquipment, setSelectedEquipment] = useState<string[]>([]);
+  const [scannerOpen, setScannerOpen] = useState(false);
 
   const progressPercentage = (step / totalSteps) * 100;
-
-  const equipmentOptions = [
-    "Dumbbells",
-    "Barbell",
-    "Resistance Bands",
-    "Pull-up Bar",
-    "Kettlebells",
-    "Bench",
-    "Squat Rack",
-    "Cable Machine",
-    "Treadmill",
-    "Rowing Machine",
-    "Stationary Bike",
-    "Medicine Ball",
-  ];
 
   const completeMutation = useMutation({
     mutationFn: async () => {
@@ -88,6 +76,17 @@ export default function Onboarding() {
         ? prev.filter((e) => e !== equipment)
         : [...prev, equipment]
     );
+  };
+
+  const handleEquipmentDetected = (detectedEquipment: string[]) => {
+    const newEquipment = detectedEquipment.filter(eq => !selectedEquipment.includes(eq));
+    if (newEquipment.length > 0) {
+      setSelectedEquipment((prev) => [...prev, ...newEquipment]);
+      toast({
+        title: "Equipment Added",
+        description: `Added ${newEquipment.length} new item(s)`,
+      });
+    }
   };
 
   return (
@@ -388,6 +387,16 @@ export default function Onboarding() {
               </p>
             </div>
 
+            <Button
+              variant="outline"
+              onClick={() => setScannerOpen(true)}
+              className="w-full mb-4"
+              data-testid="button-scan-equipment"
+            >
+              <Scan className="w-4 h-4 mr-2" />
+              Scan Equipment
+            </Button>
+
             <div className="grid grid-cols-2 gap-3">
               {equipmentOptions.map((equipment) => (
                 <button
@@ -421,6 +430,12 @@ export default function Onboarding() {
           </div>
         )}
       </div>
+
+      <EquipmentScanner
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onEquipmentDetected={handleEquipmentDetected}
+      />
     </div>
   );
 }

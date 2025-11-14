@@ -6,6 +6,7 @@ import { isAuthenticatedOrDev } from "./devAuth";
 import { insertUserProfileSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema, updateExerciseLogSchema } from "@shared/schema";
 import { ZodError } from "zod";
 import { generateWorkoutProgram } from "./ai-service";
+import { recognizeEquipmentFromImage } from "./roboflow-service";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication
@@ -163,6 +164,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting equipment:", error);
       res.status(500).json({ message: "Failed to delete equipment" });
+    }
+  });
+
+  app.post("/api/equipment/recognize", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const { image } = req.body;
+      
+      if (!image || typeof image !== 'string') {
+        return res.status(400).json({ message: "Image data required (base64 encoded)" });
+      }
+
+      const result = await recognizeEquipmentFromImage(image);
+      
+      res.json({
+        success: true,
+        equipment: result.equipment,
+        confidence: result.confidence,
+        detections: result.rawDetections.length,
+      });
+    } catch (error) {
+      console.error("Error recognizing equipment:", error);
+      if (error instanceof Error && error.message.includes("ROBOFLOW_API_KEY")) {
+        return res.status(500).json({ message: "Equipment recognition service not configured" });
+      }
+      res.status(500).json({ message: "Failed to recognize equipment" });
     }
   });
 
