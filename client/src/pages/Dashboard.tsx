@@ -162,18 +162,54 @@ export default function Dashboard() {
           </div>
           
           {profile?.hasAiProgram && profile.aiProgramData ? (
-            <div className="space-y-4">
-              <ProgramCard
-                title={(profile.aiProgramData as any).programName || "AI Program"}
-                phase="Vecka 1"
-                progress={0}
-                totalPhases={2}
-                exercises={(profile.aiProgramData as any).phases?.[0]?.sessions?.[0]?.exercises?.length || 0}
-                moves={170}
-                duration={`${profile.sessionDuration} min`}
-                status="active"
-                onClick={() => console.log("Program clicked")}
-              />
+            <div className="space-y-6">
+              <div className="mb-4">
+                <h3 className="text-base font-semibold text-foreground mb-1">
+                  {(profile.aiProgramData as any).programName}
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  {(profile.aiProgramData as any).duration}
+                </p>
+              </div>
+
+              {((profile.aiProgramData as any).phases || []).map((phase: any, phaseIdx: number) => (
+                <div key={phaseIdx} className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <div className="h-px flex-1 bg-border" />
+                    <h4 className="text-sm font-medium text-muted-foreground px-2">
+                      {phase.phaseName}
+                    </h4>
+                    <div className="h-px flex-1 bg-border" />
+                  </div>
+
+                  {(phase.sessions || []).map((session: any, sessionIdx: number) => (
+                    <Card 
+                      key={sessionIdx} 
+                      className="hover-elevate cursor-pointer"
+                      data-testid={`card-session-${phaseIdx}-${sessionIdx}`}
+                      onClick={() => {
+                        setLocation(`/session/start?phase=${phaseIdx}&session=${sessionIdx}`);
+                      }}
+                    >
+                      <CardHeader className="pb-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex-1">
+                            <CardTitle className="text-base mb-1">
+                              {session.sessionName}
+                            </CardTitle>
+                            <CardDescription className="text-xs">
+                              {session.exercises?.length || 0} övningar • {profile.sessionDuration} min
+                            </CardDescription>
+                          </div>
+                          <div className="px-2 py-1 rounded bg-primary/10 text-primary text-xs font-medium">
+                            {session.sessionType}
+                          </div>
+                        </div>
+                      </CardHeader>
+                    </Card>
+                  ))}
+                </div>
+              ))}
             </div>
           ) : (
             <Card data-testid="card-no-program">
