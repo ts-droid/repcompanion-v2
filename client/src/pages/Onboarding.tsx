@@ -64,10 +64,7 @@ export default function Onboarding() {
         equipment: selectedEquipment,
       };
 
-      return await apiRequest("/api/onboarding/complete", {
-        method: "POST",
-        body: JSON.stringify(payload),
-      });
+      return await apiRequest("POST", "/api/onboarding/complete", payload);
     },
     onSuccess: () => {
       toast({

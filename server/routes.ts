@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
+import { isAuthenticatedOrDev } from "./devAuth";
 import { insertUserProfileSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema, updateExerciseLogSchema } from "@shared/schema";
 import { ZodError } from "zod";
 import { generateWorkoutProgram } from "./ai-service";
@@ -12,7 +13,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // ========== AUTH ROUTES ==========
   
-  app.get("/api/auth/user", isAuthenticated, async (req: any, res) => {
+  app.get("/api/auth/user", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const user = await storage.getUser(userId);
@@ -25,7 +26,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // ========== PROFILE ROUTES ==========
   
-  app.get("/api/profile", isAuthenticated, async (req: any, res) => {
+  app.get("/api/profile", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const profile = await storage.getUserProfile(userId);
@@ -36,7 +37,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/profile", isAuthenticated, async (req: any, res) => {
+  app.post("/api/profile", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const validatedData = insertUserProfileSchema.parse({
@@ -54,7 +55,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/onboarding/complete", isAuthenticated, async (req: any, res) => {
+  app.post("/api/onboarding/complete", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const { profile, equipment } = req.body;
@@ -118,7 +119,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // ========== EQUIPMENT ROUTES ==========
   
-  app.get("/api/equipment", isAuthenticated, async (req: any, res) => {
+  app.get("/api/equipment", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const equipment = await storage.getUserEquipment(userId);
@@ -129,7 +130,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/equipment", isAuthenticated, async (req: any, res) => {
+  app.post("/api/equipment", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const validatedData = insertEquipmentSchema.parse({
@@ -147,7 +148,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/equipment/:id", isAuthenticated, async (req: any, res) => {
+  app.delete("/api/equipment/:id", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const equipment = await storage.getUserEquipment(userId);
@@ -167,7 +168,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // ========== AI WORKOUT GENERATION ==========
 
-  app.post("/api/workouts/generate", isAuthenticated, async (req: any, res) => {
+  app.post("/api/workouts/generate", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       
@@ -223,7 +224,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // ========== WORKOUT SESSION ROUTES ==========
   
-  app.get("/api/sessions", isAuthenticated, async (req: any, res) => {
+  app.get("/api/sessions", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const limit = req.query.limit ? parseInt(req.query.limit) : undefined;
@@ -235,7 +236,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/sessions", isAuthenticated, async (req: any, res) => {
+  app.post("/api/sessions", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const validatedData = insertWorkoutSessionSchema.parse({
@@ -253,7 +254,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/sessions/:id", isAuthenticated, async (req: any, res) => {
+  app.get("/api/sessions/:id", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const session = await storage.getWorkoutSession(req.params.id);
@@ -273,7 +274,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/sessions/:id/complete", isAuthenticated, async (req: any, res) => {
+  app.post("/api/sessions/:id/complete", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const session = await storage.getWorkoutSession(req.params.id);
@@ -297,7 +298,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // ========== EXERCISE LOG ROUTES ==========
   
-  app.get("/api/sessions/:sessionId/exercises", isAuthenticated, async (req: any, res) => {
+  app.get("/api/sessions/:sessionId/exercises", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const session = await storage.getWorkoutSession(req.params.sessionId);
@@ -318,7 +319,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/exercises", isAuthenticated, async (req: any, res) => {
+  app.post("/api/exercises", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const validatedData = insertExerciseLogSchema.parse(req.body);
@@ -343,7 +344,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/exercises/:id", isAuthenticated, async (req: any, res) => {
+  app.patch("/api/exercises/:id", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const exerciseLog = await storage.getExerciseLog(req.params.id);
