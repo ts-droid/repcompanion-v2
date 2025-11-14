@@ -68,10 +68,12 @@ export const userProfiles = pgTable("user_profiles", {
   appleHealthConnected: boolean("apple_health_connected").default(false),
   equipmentRegistered: boolean("equipment_registered").default(false),
   
-  // AI program
+  // AI program (deprecated - keeping for backward compatibility)
   hasAiProgram: boolean("has_ai_program").default(false),
   aiProgramData: jsonb("ai_program_data"),
   
+  // Program tracking
+  lastCompletedTemplateId: varchar("last_completed_template_id"),
   lastSessionType: varchar("last_session_type", { length: 10 }),
   
   createdAt: timestamp("created_at").defaultNow(),
@@ -321,6 +323,21 @@ export const insertUserSubscriptionSchema = createInsertSchema(userSubscriptions
   updatedAt: true,
 });
 
+export const insertProgramTemplateSchema = createInsertSchema(programTemplates).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertProgramTemplateExerciseSchema = createInsertSchema(programTemplateExercises).omit({
+  id: true,
+});
+
+export const insertExerciseStatsSchema = createInsertSchema(exerciseStats).omit({
+  id: true,
+  updatedAt: true,
+});
+
 export type UserProfile = typeof userProfiles.$inferSelect;
 export type InsertUserProfile = z.infer<typeof insertUserProfileSchema>;
 
@@ -355,6 +372,15 @@ export type InsertNotificationSchedule = z.infer<typeof insertNotificationSchedu
 
 export type UserSubscription = typeof userSubscriptions.$inferSelect;
 export type InsertUserSubscription = z.infer<typeof insertUserSubscriptionSchema>;
+
+export type ProgramTemplate = typeof programTemplates.$inferSelect;
+export type InsertProgramTemplate = z.infer<typeof insertProgramTemplateSchema>;
+
+export type ProgramTemplateExercise = typeof programTemplateExercises.$inferSelect;
+export type InsertProgramTemplateExercise = z.infer<typeof insertProgramTemplateExerciseSchema>;
+
+export type ExerciseStats = typeof exerciseStats.$inferSelect;
+export type InsertExerciseStats = z.infer<typeof insertExerciseStatsSchema>;
 
 // AI Alternative Exercise Suggestion
 export const suggestAlternativeRequestSchema = z.object({
