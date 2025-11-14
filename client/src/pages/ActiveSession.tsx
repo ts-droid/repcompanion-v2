@@ -18,6 +18,7 @@ interface SetProgress {
 }
 
 type WorkoutPhase = "exercise" | "rest";
+type RestType = "set" | "exercise";
 
 function parseReps(reps: number | string | null | undefined): string {
   if (reps === null || reps === undefined) return "";
@@ -47,6 +48,7 @@ export default function ActiveSession() {
   const [currentExerciseIdx, setCurrentExerciseIdx] = useState(0);
   const [currentSetIdx, setCurrentSetIdx] = useState(0);
   const [currentPhase, setCurrentPhase] = useState<WorkoutPhase>("exercise");
+  const [restType, setRestType] = useState<RestType>("set");
   const [setProgress, setSetProgress] = useState<SetProgress>({ weight: "", reps: "" });
 
   const { data: profile } = useQuery<UserProfile>({
@@ -156,12 +158,13 @@ export default function ActiveSession() {
       if (isLastSet && isLastExercise) {
         setLocation(`/session/complete?id=${sessionId}`);
       } else if (isLastSet) {
-        setCurrentExerciseIdx(currentExerciseIdx + 1);
-        setCurrentSetIdx(0);
-        setSetProgress({ weight: "", reps: "" });
-        setCurrentPhase("exercise");
+        // Sista setet i övning - 120 sek paus innan nästa övning
+        setRestType("exercise");
+        setCurrentPhase("rest");
       } else {
+        // Vanligt set - 90 sek paus mellan sets
         setCurrentSetIdx(currentSetIdx + 1);
+        setRestType("set");
         setCurrentPhase("rest");
       }
     } catch (error) {
@@ -174,10 +177,22 @@ export default function ActiveSession() {
   };
 
   const handleRestComplete = () => {
+    if (restType === "exercise") {
+      // Efter övningspaus - gå till nästa övning
+      setCurrentExerciseIdx(currentExerciseIdx + 1);
+      setCurrentSetIdx(0);
+      setSetProgress({ weight: "", reps: "" });
+    }
     setCurrentPhase("exercise");
   };
 
   const handleSkipRest = () => {
+    if (restType === "exercise") {
+      // Hoppa över övningspaus - gå till nästa övning
+      setCurrentExerciseIdx(currentExerciseIdx + 1);
+      setCurrentSetIdx(0);
+      setSetProgress({ weight: "", reps: "" });
+    }
     setCurrentPhase("exercise");
   };
 
@@ -230,10 +245,12 @@ export default function ActiveSession() {
         <div className="px-4 pt-6">
           <div className="text-center mb-6">
             <h2 className="text-2xl font-bold">Bra jobbat!</h2>
-            <p className="text-muted-foreground mt-1">Vila innan nästa set</p>
+            <p className="text-muted-foreground mt-1">
+              {restType === "exercise" ? "Vila innan nästa övning" : "Vila innan nästa set"}
+            </p>
           </div>
           <RestTimer 
-            restTime={profile?.restTime || 90} 
+            restTime={restType === "exercise" ? 120 : (profile?.restTime || 90)} 
             onComplete={handleRestComplete}
             onSkip={handleSkipRest}
           />
