@@ -126,6 +126,90 @@ export const exerciseLogs = pgTable("exercise_logs", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+// ========== MONETIZATION TABLES ==========
+
+// Promo content - stores ad/affiliate campaigns
+export const promoContent = pgTable("promo_content", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  type: varchar("type", { length: 50 }).notNull(),
+  placement: varchar("placement", { length: 50 }).notNull(),
+  title: varchar("title", { length: 200 }),
+  description: text("description"),
+  ctaText: varchar("cta_text", { length: 100 }),
+  ctaUrl: text("cta_url"),
+  partnerName: varchar("partner_name", { length: 100 }),
+  imageUrl: text("image_url"),
+  targetingRules: jsonb("targeting_rules"),
+  isActive: boolean("is_active").default(true).notNull(),
+  frequencyCapHours: integer("frequency_cap_hours").default(24),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Promo impressions - tracks when ads are shown
+export const promoImpressions = pgTable("promo_impressions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  promoId: varchar("promo_id").notNull().references(() => promoContent.id, { onDelete: "cascade" }),
+  placement: varchar("placement", { length: 50 }).notNull(),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Affiliate clicks - tracks when users click affiliate links
+export const affiliateClicks = pgTable("affiliate_clicks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  promoId: varchar("promo_id").notNull().references(() => promoContent.id, { onDelete: "cascade" }),
+  clickedUrl: text("clicked_url").notNull(),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// ========== NOTIFICATION TABLES ==========
+
+// Notification preferences - user notification settings
+export const notificationPreferences = pgTable("notification_preferences", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }).unique(),
+  pushEnabled: boolean("push_enabled").default(false).notNull(),
+  emailEnabled: boolean("email_enabled").default(true).notNull(),
+  workoutReminders: boolean("workout_reminders").default(true).notNull(),
+  motivationalQuotes: boolean("motivational_quotes").default(true).notNull(),
+  affiliateOffers: boolean("affiliate_offers").default(false).notNull(),
+  pushToken: text("push_token"),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Notification schedule - scheduled notifications
+export const notificationSchedule = pgTable("notification_schedule", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  type: varchar("type", { length: 50 }).notNull(),
+  scheduledFor: timestamp("scheduled_for").notNull(),
+  sent: boolean("sent").default(false).notNull(),
+  sentAt: timestamp("sent_at"),
+  title: varchar("title", { length: 200 }),
+  body: text("body"),
+  data: jsonb("data"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// ========== SUBSCRIPTION TABLES ==========
+
+// User subscriptions - premium subscription status
+export const userSubscriptions = pgTable("user_subscriptions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }).unique(),
+  status: varchar("status", { length: 50 }).notNull().default("free"),
+  stripeCustomerId: varchar("stripe_customer_id", { length: 200 }),
+  stripeSubscriptionId: varchar("stripe_subscription_id", { length: 200 }),
+  currentPeriodStart: timestamp("current_period_start"),
+  currentPeriodEnd: timestamp("current_period_end"),
+  cancelAtPeriodEnd: boolean("cancel_at_period_end").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // ========== SCHEMA EXPORTS ==========
 
 export const insertUserProfileSchema = createInsertSchema(userProfiles).omit({
@@ -158,6 +242,41 @@ export const updateExerciseLogSchema = insertExerciseLogSchema.omit({
   workoutSessionId: true,
 }).partial();
 
+export const insertPromoContentSchema = createInsertSchema(promoContent).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertPromoImpressionSchema = createInsertSchema(promoImpressions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertAffiliateClickSchema = createInsertSchema(affiliateClicks).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertNotificationPreferencesSchema = createInsertSchema(notificationPreferences).omit({
+  id: true,
+  updatedAt: true,
+});
+
+export const updateNotificationPreferencesSchema = insertNotificationPreferencesSchema.partial().omit({
+  userId: true,
+});
+
+export const insertNotificationScheduleSchema = createInsertSchema(notificationSchedule).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertUserSubscriptionSchema = createInsertSchema(userSubscriptions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 export type UserProfile = typeof userProfiles.$inferSelect;
 export type InsertUserProfile = z.infer<typeof insertUserProfileSchema>;
 
@@ -173,6 +292,25 @@ export type InsertWorkoutSession = z.infer<typeof insertWorkoutSessionSchema>;
 export type ExerciseLog = typeof exerciseLogs.$inferSelect;
 export type InsertExerciseLog = z.infer<typeof insertExerciseLogSchema>;
 export type UpdateExerciseLog = z.infer<typeof updateExerciseLogSchema>;
+
+export type PromoContent = typeof promoContent.$inferSelect;
+export type InsertPromoContent = z.infer<typeof insertPromoContentSchema>;
+
+export type PromoImpression = typeof promoImpressions.$inferSelect;
+export type InsertPromoImpression = z.infer<typeof insertPromoImpressionSchema>;
+
+export type AffiliateClick = typeof affiliateClicks.$inferSelect;
+export type InsertAffiliateClick = z.infer<typeof insertAffiliateClickSchema>;
+
+export type NotificationPreferences = typeof notificationPreferences.$inferSelect;
+export type InsertNotificationPreferences = z.infer<typeof insertNotificationPreferencesSchema>;
+export type UpdateNotificationPreferences = z.infer<typeof updateNotificationPreferencesSchema>;
+
+export type NotificationSchedule = typeof notificationSchedule.$inferSelect;
+export type InsertNotificationSchedule = z.infer<typeof insertNotificationScheduleSchema>;
+
+export type UserSubscription = typeof userSubscriptions.$inferSelect;
+export type InsertUserSubscription = z.infer<typeof insertUserSubscriptionSchema>;
 
 // AI Alternative Exercise Suggestion
 export const suggestAlternativeRequestSchema = z.object({

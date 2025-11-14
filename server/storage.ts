@@ -11,15 +11,31 @@ import {
   type InsertWorkoutSession,
   type ExerciseLog,
   type InsertExerciseLog,
+  type PromoContent,
+  type InsertPromoContent,
+  type PromoImpression,
+  type InsertPromoImpression,
+  type AffiliateClick,
+  type InsertAffiliateClick,
+  type NotificationPreferences,
+  type InsertNotificationPreferences,
+  type UpdateNotificationPreferences,
+  type UserSubscription,
+  type InsertUserSubscription,
   users,
   userProfiles,
   gyms,
   userEquipment,
   workoutSessions,
   exerciseLogs,
+  promoContent,
+  promoImpressions,
+  affiliateClicks,
+  notificationPreferences,
+  userSubscriptions,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and } from "drizzle-orm";
+import { eq, desc, and, gte, sql } from "drizzle-orm";
 
 export interface IStorage {
   // User operations (required by Replit Auth)
@@ -55,6 +71,23 @@ export interface IStorage {
   createExerciseLog(log: InsertExerciseLog): Promise<ExerciseLog>;
   updateExerciseLog(id: string, data: Partial<InsertExerciseLog>): Promise<void>;
   getSessionExerciseLogs(sessionId: string): Promise<ExerciseLog[]>;
+  
+  // Promo operations
+  getPromo(id: string): Promise<PromoContent | undefined>;
+  getActivePromosByPlacement(placement: string): Promise<PromoContent[]>;
+  createPromo(promo: InsertPromoContent): Promise<PromoContent>;
+  trackPromoImpression(impression: InsertPromoImpression): Promise<void>;
+  getUserRecentImpressions(userId: string, promoId: string, hours: number): Promise<PromoImpression[]>;
+  trackAffiliateClick(click: InsertAffiliateClick): Promise<void>;
+  
+  // Notification preferences operations
+  getNotificationPreferences(userId: string): Promise<NotificationPreferences | undefined>;
+  upsertNotificationPreferences(prefs: InsertNotificationPreferences): Promise<NotificationPreferences>;
+  updateNotificationPreferences(userId: string, data: UpdateNotificationPreferences): Promise<void>;
+  
+  // Subscription operations
+  getUserSubscription(userId: string): Promise<UserSubscription | undefined>;
+  upsertUserSubscription(subscription: InsertUserSubscription): Promise<UserSubscription>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -272,6 +305,116 @@ export class DatabaseStorage implements IStorage {
       .from(exerciseLogs)
       .where(eq(exerciseLogs.workoutSessionId, sessionId))
       .orderBy(exerciseLogs.exerciseKey, exerciseLogs.setNumber);
+  }
+
+  // ========== Promo operations ==========
+  
+  async getPromo(id: string): Promise<PromoContent | undefined> {
+    const [promo] = await db
+      .select()
+      .from(promoContent)
+      .where(eq(promoContent.id, id));
+    return promo;
+  }
+
+  async getActivePromosByPlacement(placement: string): Promise<PromoContent[]> {
+    return await db
+      .select()
+      .from(promoContent)
+      .where(and(
+        eq(promoContent.placement, placement),
+        eq(promoContent.isActive, true)
+      ));
+  }
+
+  async createPromo(promoData: InsertPromoContent): Promise<PromoContent> {
+    const [promo] = await db
+      .insert(promoContent)
+      .values(promoData)
+      .returning();
+    return promo;
+  }
+
+  async trackPromoImpression(impressionData: InsertPromoImpression): Promise<void> {
+    await db.insert(promoImpressions).values(impressionData);
+  }
+
+  async getUserRecentImpressions(userId: string, promoId: string, hours: number): Promise<PromoImpression[]> {
+    const cutoffTime = new Date();
+    cutoffTime.setHours(cutoffTime.getHours() - hours);
+    
+    return await db
+      .select()
+      .from(promoImpressions)
+      .where(and(
+        eq(promoImpressions.userId, userId),
+        eq(promoImpressions.promoId, promoId),
+        gte(promoImpressions.createdAt, cutoffTime)
+      ));
+  }
+
+  async trackAffiliateClick(clickData: InsertAffiliateClick): Promise<void> {
+    await db.insert(affiliateClicks).values(clickData);
+  }
+
+  // ========== Notification preferences operations ==========
+  
+  async getNotificationPreferences(userId: string): Promise<NotificationPreferences | undefined> {
+    const [prefs] = await db
+      .select()
+      .from(notificationPreferences)
+      .where(eq(notificationPreferences.userId, userId));
+    return prefs;
+  }
+
+  async upsertNotificationPreferences(prefsData: InsertNotificationPreferences): Promise<NotificationPreferences> {
+    const [prefs] = await db
+      .insert(notificationPreferences)
+      .values(prefsData)
+      .onConflictDoUpdate({
+        target: notificationPreferences.userId,
+        set: {
+          ...prefsData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return prefs;
+  }
+
+  async updateNotificationPreferences(userId: string, data: UpdateNotificationPreferences): Promise<void> {
+    await db
+      .update(notificationPreferences)
+      .set({
+        ...data,
+        updatedAt: new Date(),
+      })
+      .where(eq(notificationPreferences.userId, userId));
+  }
+
+  // ========== Subscription operations ==========
+  
+  async getUserSubscription(userId: string): Promise<UserSubscription | undefined> {
+    const [subscription] = await db
+      .select()
+      .from(userSubscriptions)
+      .where(eq(userSubscriptions.userId, userId));
+    return subscription;
+  }
+
+  async upsertUserSubscription(subscriptionData: InsertUserSubscription): Promise<UserSubscription> {
+    const [subscription] = await db
+      .insert(userSubscriptions)
+      .values(subscriptionData)
+      .onConflictDoUpdate({
+        target: userSubscriptions.userId,
+        set: {
+          ...subscriptionData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return subscription;
   }
 }
 
