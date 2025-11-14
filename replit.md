@@ -138,12 +138,14 @@ npm run db:push --force # Force sync (use when warned about data loss)
   - Deferred completion flags prevent partial onboarding states
   - Unique constraint prevents duplicate equipment entries
   - Idempotent operations allow safe retries
-- ✅ Equipment scanning feature:
-  - Camera AI mode: Uses Roboflow FitFuel model to recognize 29 equipment types from images
-  - QR Code mode: Scans QR codes with equipment data using html5-qrcode
-  - Modal component with tabs for switching between modes
+- ✅ Equipment scanning feature with hybrid approach:
+  - **Primary Method**: Camera AI - Uses Roboflow FitFuel model to recognize 29 equipment types from images
+  - **Secondary Method**: QR Code - Scans QR codes with equipment data using html5-qrcode
+  - **Fallback Method**: Manual selection - Browse and select from equipment grid
+  - Clear visual hierarchy: "Recommended" badges, color highlighting, explanatory text
+  - Scanner modal with tabs and info boxes explaining each method
   - Auto-matching of detected equipment to internal equipment list
-  - Integrated into onboarding Step 5
+  - Integrated into onboarding Step 5 with prominent scanning button
   - Backend endpoint POST /api/equipment/recognize for AI recognition
   - Equipment mapping system (29 equipment types, expanded from original 12)
   - Requires ROBOFLOW_API_KEY secret for AI recognition
