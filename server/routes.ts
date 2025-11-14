@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { isAuthenticatedOrDev } from "./devAuth";
-import { insertUserProfileSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema, updateExerciseLogSchema } from "@shared/schema";
+import { insertUserProfileSchema, insertGymSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema, updateExerciseLogSchema } from "@shared/schema";
 import { ZodError } from "zod";
 import { generateWorkoutProgram } from "./ai-service";
 import { recognizeEquipmentFromImage } from "./roboflow-service";
@@ -89,11 +89,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       await storage.upsertUserProfile(preliminaryProfile);
 
+      let firstGym: any = null;
       if (equipmentRegistered) {
+        firstGym = await storage.createGym({
+          userId,
+          name: "Mitt Gym",
+          isActive: true,
+        });
+
         const uniqueEquipment = Array.from(new Set(equipment));
         const equipmentPromises = uniqueEquipment.map((equipmentName: string) =>
           storage.upsertEquipment({
             userId,
+            gymId: firstGym.id,
             equipmentType: "gym",
             equipmentName,
             available: true,
@@ -108,13 +116,72 @@ export async function registerRoutes(app: Express): Promise<Server> {
         equipmentRegistered,
       });
 
-      res.json({ success: true, profile: finalProfile });
+      res.json({ success: true, profile: finalProfile, gym: firstGym });
     } catch (error) {
       if (error instanceof ZodError) {
         return res.status(400).json({ message: "Validation error", errors: error.errors });
       }
       console.error("Error completing onboarding:", error);
       res.status(500).json({ message: "Failed to complete onboarding" });
+    }
+  });
+
+  // ========== GYM ROUTES ==========
+  
+  app.get("/api/gyms", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const gyms = await storage.getUserGyms(userId);
+      res.json(gyms);
+    } catch (error) {
+      console.error("Error fetching gyms:", error);
+      res.status(500).json({ message: "Failed to fetch gyms" });
+    }
+  });
+
+  app.post("/api/gyms", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const validatedData = insertGymSchema.parse({
+        ...req.body,
+        userId,
+      });
+      const gym = await storage.createGym(validatedData);
+      res.json(gym);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      console.error("Error creating gym:", error);
+      res.status(500).json({ message: "Failed to create gym" });
+    }
+  });
+
+  app.patch("/api/gyms/:id/activate", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      await storage.setActiveGym(userId, req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      if (error instanceof Error && error.message.includes("access denied")) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      console.error("Error activating gym:", error);
+      res.status(500).json({ message: "Failed to activate gym" });
+    }
+  });
+
+  app.delete("/api/gyms/:id", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      await storage.deleteGym(req.params.id, userId);
+      res.json({ success: true });
+    } catch (error) {
+      if (error instanceof Error && error.message.includes("access denied")) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      console.error("Error deleting gym:", error);
+      res.status(500).json({ message: "Failed to delete gym" });
     }
   });
 
@@ -138,6 +205,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ...req.body,
         userId,
       });
+
+      if (!validatedData.gymId) {
+        return res.status(400).json({ message: "gymId is required" });
+      }
+
+      const gym = await storage.getGym(validatedData.gymId);
+      if (!gym || gym.userId !== userId) {
+        return res.status(403).json({ message: "Forbidden: Gym does not belong to user" });
+      }
+
       const equipment = await storage.upsertEquipment(validatedData);
       res.json(equipment);
     } catch (error) {
@@ -152,11 +229,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete("/api/equipment/:id", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const equipment = await storage.getUserEquipment(userId);
-      const item = equipment.find(e => e.id === req.params.id);
+      const equipment = await storage.getEquipmentById(req.params.id);
       
-      if (!item) {
+      if (!equipment) {
         return res.status(404).json({ message: "Equipment not found" });
+      }
+
+      if (equipment.userId !== userId) {
+        return res.status(403).json({ message: "Forbidden: Equipment does not belong to user" });
       }
       
       await storage.deleteEquipment(req.params.id);

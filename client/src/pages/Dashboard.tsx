@@ -110,7 +110,7 @@ export default function Dashboard() {
               variant="ghost"
               className="rounded-full"
               data-testid="avatar-user"
-              onClick={() => setLocation("/onboarding")}
+              onClick={() => setLocation("/profile")}
             >
               <Avatar className="w-9 h-9">
                 <AvatarFallback className="bg-primary text-primary-foreground text-sm font-semibold">

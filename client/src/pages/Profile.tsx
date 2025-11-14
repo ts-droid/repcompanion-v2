@@ -1,0 +1,225 @@
+import { useEffect } from "react";
+import { useLocation, Link } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, Settings, Dumbbell, MapPin, Calendar, Clock, Target } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import type { UserProfile, Gym } from "@shared/schema";
+
+export default function Profile() {
+  const [, setLocation] = useLocation();
+
+  const { data: user } = useQuery<any>({
+    queryKey: ["/api/auth/user"],
+  });
+
+  const { data: profile, isLoading: profileLoading } = useQuery<UserProfile>({
+    queryKey: ["/api/profile"],
+  });
+
+  const { data: gyms } = useQuery<Gym[]>({
+    queryKey: ["/api/gyms"],
+  });
+
+  const { data: equipment } = useQuery<any[]>({
+    queryKey: ["/api/equipment"],
+  });
+
+  useEffect(() => {
+    if (!profileLoading && profile && !profile.onboardingCompleted) {
+      setLocation("/onboarding");
+    }
+  }, [profile, profileLoading, setLocation]);
+
+  if (profileLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="text-center space-y-4">
+          <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <p className="text-muted-foreground">Laddar...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!profile?.onboardingCompleted) {
+    return null;
+  }
+
+  const activeGym = gyms?.find(g => g.isActive);
+  const equipmentCount = equipment?.filter(e => e.gymId === activeGym?.id).length || 0;
+
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="sticky top-0 z-20 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border">
+        <div className="flex items-center gap-4 p-4">
+          <Button
+            size="icon"
+            variant="ghost"
+            onClick={() => setLocation("/")}
+            className="rounded-full"
+            data-testid="button-back"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </Button>
+          <h1 className="text-xl font-bold text-foreground">Profil</h1>
+        </div>
+      </div>
+
+      <div className="p-4 space-y-6">
+        <Card>
+          <CardContent className="pt-6">
+            <div className="flex items-center gap-4 mb-6">
+              <Avatar className="w-20 h-20">
+                <AvatarFallback className="bg-primary text-primary-foreground text-2xl">
+                  {user?.firstName?.[0]?.toUpperCase() || user?.email?.[0]?.toUpperCase() || "U"}
+                </AvatarFallback>
+              </Avatar>
+              <div className="flex-1">
+                <h2 className="text-2xl font-bold text-foreground">
+                  {user?.firstName || user?.email?.split('@')[0] || "Användare"}
+                </h2>
+                <p className="text-muted-foreground text-sm">{user?.email}</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="bg-muted/30 rounded-lg p-4">
+                <div className="flex items-center gap-2 mb-2">
+                  <Calendar className="w-4 h-4 text-primary" />
+                  <span className="text-xs text-muted-foreground">Pass/vecka</span>
+                </div>
+                <p className="text-2xl font-bold text-foreground">{profile.sessionsPerWeek}</p>
+              </div>
+              
+              <div className="bg-muted/30 rounded-lg p-4">
+                <div className="flex items-center gap-2 mb-2">
+                  <Clock className="w-4 h-4 text-primary" />
+                  <span className="text-xs text-muted-foreground">Minuter/pass</span>
+                </div>
+                <p className="text-2xl font-bold text-foreground">{profile.sessionDuration}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Target className="w-5 h-5" />
+              Träningsmål
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div>
+              <div className="flex justify-between mb-1">
+                <span className="text-sm text-foreground">Styrka</span>
+                <span className="text-sm text-muted-foreground">{profile.goalStrength}%</span>
+              </div>
+              <div className="w-full bg-muted rounded-full h-2">
+                <div 
+                  className="bg-primary h-2 rounded-full transition-all"
+                  style={{ width: `${profile.goalStrength}%` }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex justify-between mb-1">
+                <span className="text-sm text-foreground">Volym</span>
+                <span className="text-sm text-muted-foreground">{profile.goalVolume}%</span>
+              </div>
+              <div className="w-full bg-muted rounded-full h-2">
+                <div 
+                  className="bg-primary h-2 rounded-full transition-all"
+                  style={{ width: `${profile.goalVolume}%` }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex justify-between mb-1">
+                <span className="text-sm text-foreground">Uthållighet</span>
+                <span className="text-sm text-muted-foreground">{profile.goalEndurance}%</span>
+              </div>
+              <div className="w-full bg-muted rounded-full h-2">
+                <div 
+                  className="bg-primary h-2 rounded-full transition-all"
+                  style={{ width: `${profile.goalEndurance}%` }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex justify-between mb-1">
+                <span className="text-sm text-foreground">Cardio</span>
+                <span className="text-sm text-muted-foreground">{profile.goalCardio}%</span>
+              </div>
+              <div className="w-full bg-muted rounded-full h-2">
+                <div 
+                  className="bg-primary h-2 rounded-full transition-all"
+                  style={{ width: `${profile.goalCardio}%` }}
+                />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <MapPin className="w-5 h-5" />
+              Aktivt Gym
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {activeGym ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="font-semibold text-foreground">{activeGym.name}</h3>
+                    {activeGym.location && (
+                      <p className="text-sm text-muted-foreground">{activeGym.location}</p>
+                    )}
+                  </div>
+                  <Badge variant="default">Aktivt</Badge>
+                </div>
+                <div className="bg-muted/30 rounded-lg p-3">
+                  <div className="flex items-center gap-2">
+                    <Dumbbell className="w-4 h-4 text-primary" />
+                    <span className="text-sm text-foreground">{equipmentCount} utrustning</span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">Inget gym valt</p>
+            )}
+          </CardContent>
+        </Card>
+
+        <div className="space-y-3">
+          <Button
+            className="w-full h-12"
+            variant="outline"
+            onClick={() => setLocation("/gyms")}
+            data-testid="button-manage-gyms"
+          >
+            <Dumbbell className="w-5 h-5 mr-2" />
+            Mina Gym
+          </Button>
+
+          <Button
+            className="w-full h-12"
+            variant="outline"
+            data-testid="button-adjust-training"
+          >
+            <Settings className="w-5 h-5 mr-2" />
+            Justera Träning
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

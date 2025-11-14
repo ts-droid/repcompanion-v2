@@ -3,6 +3,8 @@ import {
   type UpsertUser,
   type UserProfile,
   type InsertUserProfile,
+  type Gym,
+  type InsertGym,
   type UserEquipment,
   type InsertUserEquipment,
   type WorkoutSession,
@@ -11,6 +13,7 @@ import {
   type InsertExerciseLog,
   users,
   userProfiles,
+  gyms,
   userEquipment,
   workoutSessions,
   exerciseLogs,
@@ -27,8 +30,17 @@ export interface IStorage {
   getUserProfile(userId: string): Promise<UserProfile | undefined>;
   upsertUserProfile(profile: InsertUserProfile): Promise<UserProfile>;
   
+  // Gym operations
+  createGym(gym: InsertGym): Promise<Gym>;
+  getGym(id: string): Promise<Gym | undefined>;
+  getUserGyms(userId: string): Promise<Gym[]>;
+  getActiveGym(userId: string): Promise<Gym | undefined>;
+  setActiveGym(userId: string, gymId: string): Promise<void>;
+  deleteGym(id: string, userId: string): Promise<void>;
+  
   // Equipment operations
   getUserEquipment(userId: string): Promise<UserEquipment[]>;
+  getGymEquipment(gymId: string): Promise<UserEquipment[]>;
   upsertEquipment(equipment: InsertUserEquipment): Promise<UserEquipment>;
   deleteEquipment(id: string): Promise<void>;
   
@@ -93,6 +105,65 @@ export class DatabaseStorage implements IStorage {
     return profile;
   }
 
+  // ========== Gym operations ==========
+  
+  async createGym(gymData: InsertGym): Promise<Gym> {
+    const [gym] = await db
+      .insert(gyms)
+      .values(gymData)
+      .returning();
+    return gym;
+  }
+
+  async getGym(id: string): Promise<Gym | undefined> {
+    const [gym] = await db
+      .select()
+      .from(gyms)
+      .where(eq(gyms.id, id));
+    return gym;
+  }
+
+  async getUserGyms(userId: string): Promise<Gym[]> {
+    return await db
+      .select()
+      .from(gyms)
+      .where(eq(gyms.userId, userId))
+      .orderBy(desc(gyms.createdAt));
+  }
+
+  async getActiveGym(userId: string): Promise<Gym | undefined> {
+    const [activeGym] = await db
+      .select()
+      .from(gyms)
+      .where(and(eq(gyms.userId, userId), eq(gyms.isActive, true)));
+    return activeGym;
+  }
+
+  async setActiveGym(userId: string, gymId: string): Promise<void> {
+    const targetGym = await this.getGym(gymId);
+    if (!targetGym || targetGym.userId !== userId) {
+      throw new Error("Gym not found or access denied");
+    }
+
+    await db
+      .update(gyms)
+      .set({ isActive: false })
+      .where(eq(gyms.userId, userId));
+    
+    await db
+      .update(gyms)
+      .set({ isActive: true })
+      .where(and(eq(gyms.id, gymId), eq(gyms.userId, userId)));
+  }
+
+  async deleteGym(id: string, userId: string): Promise<void> {
+    const gym = await this.getGym(id);
+    if (!gym || gym.userId !== userId) {
+      throw new Error("Gym not found or access denied");
+    }
+    await db.delete(gyms).where(and(eq(gyms.id, id), eq(gyms.userId, userId)));
+  }
+
   // ========== Equipment operations ==========
   
   async getUserEquipment(userId: string): Promise<UserEquipment[]> {
@@ -102,12 +173,27 @@ export class DatabaseStorage implements IStorage {
       .where(eq(userEquipment.userId, userId));
   }
 
+  async getGymEquipment(gymId: string): Promise<UserEquipment[]> {
+    return await db
+      .select()
+      .from(userEquipment)
+      .where(eq(userEquipment.gymId, gymId));
+  }
+
+  async getEquipmentById(id: string): Promise<UserEquipment | undefined> {
+    const [equipment] = await db
+      .select()
+      .from(userEquipment)
+      .where(eq(userEquipment.id, id));
+    return equipment;
+  }
+
   async upsertEquipment(equipmentData: InsertUserEquipment): Promise<UserEquipment> {
     const [equipment] = await db
       .insert(userEquipment)
       .values(equipmentData)
       .onConflictDoUpdate({
-        target: [userEquipment.userId, userEquipment.equipmentName],
+        target: [userEquipment.gymId, userEquipment.equipmentName],
         set: { available: equipmentData.available ?? true },
       })
       .returning();

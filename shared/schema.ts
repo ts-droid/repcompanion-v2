@@ -78,16 +78,27 @@ export const userProfiles = pgTable("user_profiles", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Gyms - user's gym locations
+export const gyms = pgTable("gyms", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 200 }).notNull(),
+  location: varchar("location", { length: 300 }),
+  isActive: boolean("is_active").default(false).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Equipment available at user's gym
 export const userEquipment = pgTable("user_equipment", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  gymId: varchar("gym_id").notNull().references(() => gyms.id, { onDelete: "cascade" }),
   equipmentType: varchar("equipment_type", { length: 100 }).notNull(),
   equipmentName: varchar("equipment_name", { length: 200 }).notNull(),
   available: boolean("available").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
 }, (table) => ({
-  userEquipmentUnique: unique().on(table.userId, table.equipmentName),
+  userEquipmentUnique: unique().on(table.gymId, table.equipmentName),
 }));
 
 // Workout sessions - tracks each training day
@@ -123,6 +134,11 @@ export const insertUserProfileSchema = createInsertSchema(userProfiles).omit({
   updatedAt: true,
 });
 
+export const insertGymSchema = createInsertSchema(gyms).omit({
+  id: true,
+  createdAt: true,
+});
+
 export const insertEquipmentSchema = createInsertSchema(userEquipment).omit({
   id: true,
   createdAt: true,
@@ -144,6 +160,9 @@ export const updateExerciseLogSchema = insertExerciseLogSchema.omit({
 
 export type UserProfile = typeof userProfiles.$inferSelect;
 export type InsertUserProfile = z.infer<typeof insertUserProfileSchema>;
+
+export type Gym = typeof gyms.$inferSelect;
+export type InsertGym = z.infer<typeof insertGymSchema>;
 
 export type UserEquipment = typeof userEquipment.$inferSelect;
 export type InsertUserEquipment = z.infer<typeof insertEquipmentSchema>;
