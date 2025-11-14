@@ -1,63 +1,47 @@
 import { useState, useEffect } from "react";
-import { useLocation, useRoute } from "wouter";
+import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { ChevronLeft, Clock, CheckCircle2, Circle, AlertTriangle } from "lucide-react";
+import { ChevronLeft, Clock, Dumbbell, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import RestTimer from "@/components/RestTimer";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import { detectMissingEquipment } from "@/lib/equipmentCompatibility";
-import type { UserProfile, UserEquipment } from "@shared/schema";
+import type { UserProfile, ProgramTemplateExercise } from "@shared/schema";
 
-interface ExerciseSet {
+interface SetProgress {
   weight: string;
   reps: string;
-  completed: boolean;
 }
 
-interface Exercise {
-  name: string;
-  sets: number;
-  reps: string;
-  equipment: string[];
-  muscleGroups: string[];
-  notes?: string;
-  loggedSets: ExerciseSet[];
-}
+type WorkoutPhase = "exercise" | "rest";
 
 export default function ActiveSession() {
-  const [, params] = useRoute("/session/start");
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-  const [sessionStartTime] = useState(Date.now());
-  const [currentExerciseIndex, setCurrentExerciseIndex] = useState(0);
-  const [exercises, setExercises] = useState<Exercise[]>([]);
-  const [sessionId, setSessionId] = useState<string | null>(null);
-  const [showEquipmentWarning, setShowEquipmentWarning] = useState(false);
-  const [missingEquipment, setMissingEquipment] = useState<string[]>([]);
-
+  
   const searchParams = new URLSearchParams(window.location.search);
-  const phaseIdx = parseInt(searchParams.get("phase") || "0");
-  const sessionIdx = parseInt(searchParams.get("session") || "0");
+  const templateId = searchParams.get("templateId");
+  const warmupDone = searchParams.get("warmupDone") === "true";
+  
+  const [sessionStartTime] = useState(Date.now());
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [exercises, setExercises] = useState<ProgramTemplateExercise[]>([]);
+  const [currentExerciseIdx, setCurrentExerciseIdx] = useState(0);
+  const [currentSetIdx, setCurrentSetIdx] = useState(0);
+  const [currentPhase, setCurrentPhase] = useState<WorkoutPhase>("exercise");
+  const [setProgress, setSetProgress] = useState<SetProgress>({ weight: "", reps: "" });
 
   const { data: profile } = useQuery<UserProfile>({
     queryKey: ["/api/profile"],
   });
 
-  const { data: userEquipment } = useQuery<UserEquipment[]>({
-    queryKey: ["/api/equipment"],
+  const { data: template } = useQuery<any>({
+    queryKey: [`/api/program/${templateId}`],
+    enabled: !!templateId,
   });
 
   const createSessionMutation = useMutation({
@@ -77,89 +61,44 @@ export default function ActiveSession() {
   });
 
   useEffect(() => {
-    if (!profile?.hasAiProgram || !profile.aiProgramData) {
+    if (!templateId) {
       toast({
-        title: "Inget program hittat",
-        description: "Du måste först generera ett träningsprogram",
+        title: "Ingen template vald",
+        description: "Kunde inte hitta träningspass",
         variant: "destructive",
       });
       setLocation("/");
       return;
     }
 
-    const programData = profile.aiProgramData as any;
-    const phase = programData.phases?.[phaseIdx];
-    const session = phase?.sessions?.[sessionIdx];
-
-    if (!session) {
-      toast({
-        title: "Session hittades inte",
-        description: "Kunde inte hitta den valda träningssessionen",
-        variant: "destructive",
-      });
-      setLocation("/");
+    if (!warmupDone) {
+      setLocation(`/warmup?templateId=${templateId}`);
       return;
     }
+  }, [templateId, warmupDone]);
 
-    const sessionExercises: Exercise[] = (session.exercises || []).map((ex: any) => ({
-      name: ex.name,
-      sets: ex.sets,
-      reps: ex.reps,
-      equipment: ex.equipment || [],
-      muscleGroups: ex.muscleGroups || [],
-      notes: ex.notes,
-      loggedSets: Array(ex.sets).fill(null).map(() => ({
-        weight: "",
-        reps: "",
-        completed: false,
-      })),
-    }));
-
-    setExercises(sessionExercises);
-
-    if (userEquipment && profile.aiProgramData) {
-      const missingExercises = detectMissingEquipment(profile.aiProgramData, userEquipment);
-      const missing: string[] = [];
-
-      missingExercises.forEach((exercise) => {
-        exercise.requiredEquipment.forEach((eq: string) => {
-          if (!missing.includes(eq)) {
-            missing.push(eq);
-          }
+  useEffect(() => {
+    if (template?.exercises) {
+      setExercises(template.exercises);
+      
+      if (!sessionId) {
+        createSessionMutation.mutate({
+          sessionName: template.templateName || "Träningspass",
+          sessionType: "strength",
+          startedAt: new Date().toISOString(),
         });
-      });
-
-      if (missing.length > 0) {
-        setMissingEquipment(missing);
-        setShowEquipmentWarning(true);
-      } else {
-        startSession(session.sessionName);
       }
     }
-  }, [profile, userEquipment]);
+  }, [template, sessionId]);
 
-  const startSession = (sessionName: string) => {
-    createSessionMutation.mutate({
-      sessionName,
-      sessionType: "strength",
-      startedAt: new Date().toISOString(),
-    });
-  };
+  useEffect(() => {
+    const currentExercise = exercises[currentExerciseIdx];
+    if (currentExercise?.targetWeight !== null && currentExercise?.targetWeight !== undefined) {
+      setSetProgress(prev => ({ ...prev, weight: currentExercise.targetWeight!.toString() }));
+    }
+  }, [currentExerciseIdx, exercises]);
 
-  const handleSetChange = (setIndex: number, field: "weight" | "reps", value: string) => {
-    const newExercises = [...exercises];
-    newExercises[currentExerciseIndex].loggedSets[setIndex][field] = value;
-    setExercises(newExercises);
-  };
-
-  const toggleSetComplete = (setIndex: number) => {
-    const newExercises = [...exercises];
-    const currentSet = newExercises[currentExerciseIndex].loggedSets[setIndex];
-    currentSet.completed = !currentSet.completed;
-    setExercises(newExercises);
-  };
-
-  const handleNextExercise = async () => {
+  const handleCompleteSet = async () => {
     if (!sessionId) {
       toast({
         title: "Session saknas",
@@ -169,44 +108,65 @@ export default function ActiveSession() {
       return;
     }
 
-    const currentExercise = exercises[currentExerciseIndex];
-    const completedSets = currentExercise.loggedSets.filter(s => s.completed);
+    const currentExercise = exercises[currentExerciseIdx];
+    const weight = parseFloat(setProgress.weight) || 0;
+    const reps = parseInt(setProgress.reps) || 0;
 
-    if (completedSets.length > 0) {
-      try {
-        for (let i = 0; i < completedSets.length; i++) {
-          const set = completedSets[i];
-          await createExerciseLogMutation.mutateAsync({
-            workoutSessionId: sessionId,
-            exerciseKey: `${currentExercise.name.toLowerCase().replace(/\s+/g, '-')}-${i}`,
-            exerciseTitle: currentExercise.name,
-            setNumber: i + 1,
-            reps: parseInt(set.reps) || 0,
-            weight: parseInt(set.weight) || 0,
-            completed: true,
-          });
-        }
-      } catch (error) {
-        toast({
-          title: "Fel vid sparning",
-          description: "Kunde inte spara övningsdata. Försök igen.",
-          variant: "destructive",
-        });
-        return;
-      }
+    if (reps === 0) {
+      toast({
+        title: "Fyll i reps",
+        description: "Du måste fylla i antal repetitioner",
+        variant: "destructive",
+      });
+      return;
     }
 
-    if (currentExerciseIndex < exercises.length - 1) {
-      setCurrentExerciseIndex(currentExerciseIndex + 1);
-    } else {
-      setLocation(`/session/complete?id=${sessionId}`);
+    try {
+      await createExerciseLogMutation.mutateAsync({
+        workoutSessionId: sessionId,
+        exerciseKey: `${currentExercise.exerciseName.toLowerCase().replace(/\s+/g, '-')}-${currentSetIdx}`,
+        exerciseTitle: currentExercise.exerciseName,
+        setNumber: currentSetIdx + 1,
+        reps,
+        weight,
+        completed: true,
+      });
+
+      const isLastSet = currentSetIdx >= (currentExercise.targetSets - 1);
+      const isLastExercise = currentExerciseIdx >= exercises.length - 1;
+
+      if (isLastSet && isLastExercise) {
+        setLocation(`/session/complete?id=${sessionId}`);
+      } else if (isLastSet) {
+        setCurrentExerciseIdx(currentExerciseIdx + 1);
+        setCurrentSetIdx(0);
+        setSetProgress({ weight: "", reps: "" });
+        setCurrentPhase("exercise");
+      } else {
+        setCurrentSetIdx(currentSetIdx + 1);
+        setSetProgress({ weight: setProgress.weight, reps: "" });
+        setCurrentPhase("rest");
+      }
+    } catch (error) {
+      toast({
+        title: "Fel vid sparning",
+        description: "Kunde inte spara set. Försök igen.",
+        variant: "destructive",
+      });
     }
   };
 
-  const elapsedTime = Math.floor((Date.now() - sessionStartTime) / 1000 / 60);
-  const currentExercise = exercises[currentExerciseIndex];
-  const progress = ((currentExerciseIndex + 1) / exercises.length) * 100;
+  const handleRestComplete = () => {
+    setCurrentPhase("exercise");
+  };
 
+  const handleSkipRest = () => {
+    setCurrentPhase("exercise");
+  };
+
+  const elapsedMinutes = Math.floor((Date.now() - sessionStartTime) / 1000 / 60);
+  const currentExercise = exercises[currentExerciseIdx];
+  
   if (!currentExercise) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -217,6 +177,10 @@ export default function ActiveSession() {
       </div>
     );
   }
+
+  const totalSets = exercises.reduce((sum, ex) => sum + ex.targetSets, 0);
+  const completedSets = exercises.slice(0, currentExerciseIdx).reduce((sum, ex) => sum + ex.targetSets, 0) + currentSetIdx;
+  const progressPercentage = (completedSets / totalSets) * 100;
 
   return (
     <div className="min-h-screen bg-background pb-8">
@@ -233,151 +197,117 @@ export default function ActiveSession() {
           
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Clock className="w-4 h-4" />
-            <span data-testid="text-elapsed-time">{elapsedTime} min</span>
+            <span data-testid="text-elapsed-time">{elapsedMinutes} min</span>
           </div>
         </div>
 
         <div className="px-4 pb-4">
-          <Progress value={progress} className="h-2" data-testid="progress-session" />
+          <Progress value={progressPercentage} className="h-2" data-testid="progress-session" />
           <p className="text-xs text-muted-foreground mt-2 text-center">
-            Övning {currentExerciseIndex + 1} av {exercises.length}
+            Set {completedSets + 1} av {totalSets} totalt
           </p>
         </div>
       </div>
 
-      <div className="px-4 pt-6">
-        <Card data-testid="card-current-exercise">
-          <CardHeader>
-            <CardTitle className="text-xl">{currentExercise.name}</CardTitle>
-            <div className="flex flex-wrap gap-2 mt-2">
-              {currentExercise.muscleGroups.map((muscle, idx) => (
-                <span
-                  key={idx}
-                  className="px-2 py-1 rounded-full bg-primary/10 text-primary text-xs font-medium"
-                >
-                  {muscle}
-                </span>
-              ))}
-            </div>
-            {currentExercise.notes && (
-              <p className="text-sm text-muted-foreground mt-2">{currentExercise.notes}</p>
-            )}
-          </CardHeader>
-        </Card>
-
-        <div className="mt-6 space-y-3">
-          <h3 className="text-sm font-semibold text-foreground">Sets</h3>
-          
-          {currentExercise.loggedSets.map((set, idx) => (
-            <Card
-              key={idx}
-              className={`transition-all ${set.completed ? "bg-primary/5 border-primary" : ""}`}
-              data-testid={`card-set-${idx}`}
-            >
-              <CardContent className="p-4">
-                <div className="flex items-center gap-3">
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => toggleSetComplete(idx)}
-                    data-testid={`button-toggle-set-${idx}`}
-                  >
-                    {set.completed ? (
-                      <CheckCircle2 className="w-6 h-6 text-primary" />
-                    ) : (
-                      <Circle className="w-6 h-6 text-muted-foreground" />
-                    )}
-                  </Button>
-
-                  <div className="flex-1 grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="text-xs text-muted-foreground mb-1 block">
-                        Vikt (kg)
-                      </label>
-                      <Input
-                        type="number"
-                        placeholder="0"
-                        value={set.weight}
-                        onChange={(e) => handleSetChange(idx, "weight", e.target.value)}
-                        disabled={set.completed}
-                        data-testid={`input-weight-${idx}`}
-                      />
-                    </div>
-                    <div>
-                      <label className="text-xs text-muted-foreground mb-1 block">
-                        Reps
-                      </label>
-                      <Input
-                        type="number"
-                        placeholder={currentExercise.reps}
-                        value={set.reps}
-                        onChange={(e) => handleSetChange(idx, "reps", e.target.value)}
-                        disabled={set.completed}
-                        data-testid={`input-reps-${idx}`}
-                      />
-                    </div>
+      {currentPhase === "rest" ? (
+        <div className="px-4 pt-6">
+          <div className="text-center mb-6">
+            <h2 className="text-2xl font-bold">Bra jobbat!</h2>
+            <p className="text-muted-foreground mt-1">Vila innan nästa set</p>
+          </div>
+          <RestTimer 
+            restTime={profile?.restTime || 90} 
+            onComplete={handleRestComplete}
+            onSkip={handleSkipRest}
+          />
+        </div>
+      ) : (
+        <div className="px-4 pt-6">
+          <Card className="mb-6" data-testid="card-current-exercise">
+            <CardHeader>
+              <div className="flex items-start justify-between">
+                <div className="flex-1">
+                  <CardTitle className="text-2xl mb-2">{currentExercise.exerciseName}</CardTitle>
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Dumbbell className="w-4 h-4" />
+                    <span>
+                      Övning {currentExerciseIdx + 1} av {exercises.length}
+                    </span>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
-          ))}
+                <Badge variant="outline" className="shrink-0">
+                  Set {currentSetIdx + 1}/{currentExercise.targetSets}
+                </Badge>
+              </div>
+            </CardHeader>
+          </Card>
+
+          <Card className="mb-6">
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Target className="w-5 h-5" />
+                Mål
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Repetitioner:</span>
+                <span className="font-medium">{currentExercise.targetReps || "8-12"}</span>
+              </div>
+              {currentExercise.targetWeight && (
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Föreslagen vikt:</span>
+                  <span className="font-medium">{currentExercise.targetWeight} kg</span>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="mb-6" data-testid="card-set-input">
+            <CardHeader>
+              <CardTitle className="text-lg">Logga set</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <label className="text-sm font-medium mb-2 block">
+                  Vikt (kg)
+                </label>
+                <Input
+                  type="number"
+                  placeholder="0"
+                  value={setProgress.weight}
+                  onChange={(e) => setSetProgress({ ...setProgress, weight: e.target.value })}
+                  data-testid="input-weight"
+                  className="text-lg"
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium mb-2 block">
+                  Repetitioner
+                </label>
+                <Input
+                  type="number"
+                  placeholder={currentExercise.targetReps || "0"}
+                  value={setProgress.reps}
+                  onChange={(e) => setSetProgress({ ...setProgress, reps: e.target.value })}
+                  data-testid="input-reps"
+                  className="text-lg"
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Button
+            className="w-full"
+            size="lg"
+            onClick={handleCompleteSet}
+            disabled={createExerciseLogMutation.isPending || !sessionId}
+            data-testid="button-complete-set"
+          >
+            {createExerciseLogMutation.isPending ? "Sparar..." : "Set avklarat"}
+          </Button>
         </div>
-
-        <Button
-          className="w-full mt-6"
-          size="lg"
-          onClick={handleNextExercise}
-          disabled={createExerciseLogMutation.isPending}
-          data-testid="button-next-exercise"
-        >
-          {currentExerciseIndex < exercises.length - 1 ? "Nästa övning" : "Avsluta pass"}
-        </Button>
-      </div>
-
-      <AlertDialog open={showEquipmentWarning} onOpenChange={setShowEquipmentWarning}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="w-5 h-5 text-destructive" />
-              Saknad utrustning
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Följande utrustning saknas i ditt gym:
-              <ul className="list-disc list-inside mt-2 space-y-1">
-                {missingEquipment.map((eq, idx) => (
-                  <li key={idx} className="text-foreground">{eq}</li>
-                ))}
-              </ul>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setLocation("/")}>
-              Avbryt
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                setShowEquipmentWarning(false);
-                setLocation(`/alternatives?phase=${phaseIdx}&session=${sessionIdx}`);
-              }}
-              data-testid="button-see-alternatives"
-            >
-              Se alternativ
-            </AlertDialogAction>
-            <AlertDialogAction
-              onClick={() => {
-                setShowEquipmentWarning(false);
-                if (!sessionId) {
-                  const sessionName = (profile?.aiProgramData as any)?.phases?.[phaseIdx]?.sessions?.[sessionIdx]?.sessionName || "Workout";
-                  startSession(sessionName);
-                }
-              }}
-              data-testid="button-continue-anyway"
-            >
-              Fortsätt ändå
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      )}
     </div>
   );
 }

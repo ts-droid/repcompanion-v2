@@ -13,25 +13,22 @@ interface RestTimerProps {
 export default function RestTimer({ restTime, onComplete, onSkip }: RestTimerProps) {
   const [timeRemaining, setTimeRemaining] = useState(restTime);
   const [isRunning, setIsRunning] = useState(true);
+  const [hasCompleted, setHasCompleted] = useState(false);
 
   useEffect(() => {
     setTimeRemaining(restTime);
     setIsRunning(true);
+    setHasCompleted(false);
   }, [restTime]);
 
   useEffect(() => {
-    if (!isRunning) return;
-
-    if (timeRemaining <= 0) {
-      onComplete?.();
-      setIsRunning(false);
-      return;
-    }
+    if (!isRunning || hasCompleted) return;
 
     const interval = setInterval(() => {
       setTimeRemaining((prev) => {
         if (prev <= 1) {
           setIsRunning(false);
+          setHasCompleted(true);
           onComplete?.();
           return 0;
         }
@@ -40,7 +37,7 @@ export default function RestTimer({ restTime, onComplete, onSkip }: RestTimerPro
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [timeRemaining, isRunning, onComplete]);
+  }, [isRunning, hasCompleted, onComplete]);
 
   const handleSkip = useCallback(() => {
     setIsRunning(false);
@@ -53,7 +50,8 @@ export default function RestTimer({ restTime, onComplete, onSkip }: RestTimerPro
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  const progressPercentage = ((restTime - timeRemaining) / restTime) * 100;
+  const safeRestTime = restTime > 0 ? restTime : 1;
+  const progressPercentage = ((safeRestTime - timeRemaining) / safeRestTime) * 100;
 
   return (
     <Card className="w-full" data-testid="card-rest-timer">

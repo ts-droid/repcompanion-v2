@@ -275,6 +275,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // ========== PROGRAM TEMPLATE ROUTES ==========
 
+  app.get("/api/program/:id", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const templateId = req.params.id;
+      
+      const template = await storage.getProgramTemplate(templateId);
+      if (!template) {
+        return res.status(404).json({ message: "Template not found" });
+      }
+      
+      if (template.userId !== userId) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      const exercises = await storage.getTemplateExercises(templateId);
+      
+      res.json({ ...template, exercises });
+    } catch (error) {
+      console.error("Error getting template:", error);
+      res.status(500).json({ message: "Failed to get template" });
+    }
+  });
+
   app.get("/api/program/next", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
@@ -297,21 +320,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const profile = await storage.getUserProfile(userId);
       
       if (!profile) {
+        console.log("[MIGRATE] Profile not found for user:", userId);
         return res.status(404).json({ message: "User profile not found" });
       }
       
       if (!profile.hasAiProgram || !profile.aiProgramData) {
+        console.log("[MIGRATE] No AI program data:", { hasAiProgram: profile.hasAiProgram, hasData: !!profile.aiProgramData });
         return res.status(400).json({ message: "No AI program data to migrate" });
       }
       
       const existingTemplates = await storage.getUserProgramTemplates(userId);
       if (existingTemplates.length > 0) {
+        console.log("[MIGRATE] Templates already exist, count:", existingTemplates.length);
         return res.json({ success: true, message: "Templates already exist", alreadyMigrated: true });
       }
       
+      console.log("[MIGRATE] Starting migration for user:", userId);
+      console.log("[MIGRATE] AI Program Data structure:", JSON.stringify(profile.aiProgramData).substring(0, 500));
+      
       await storage.createProgramTemplatesFromAI(userId, profile.aiProgramData);
       
-      res.json({ success: true, message: "Program templates created successfully" });
+      const newTemplates = await storage.getUserProgramTemplates(userId);
+      console.log("[MIGRATE] Created templates, count:", newTemplates.length);
+      
+      res.json({ success: true, message: "Program templates created successfully", templatesCreated: newTemplates.length });
     } catch (error) {
       console.error("Error migrating program:", error);
       res.status(500).json({ message: "Failed to migrate program" });
