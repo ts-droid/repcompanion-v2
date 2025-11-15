@@ -13,7 +13,7 @@ export default function AdjustTraining() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [step, setStep] = useState(1);
-  const totalSteps = 3;
+  const totalSteps = 4;
 
   const [motivation, setMotivation] = useState<string>("");
   const [goalStrength, setGoalStrength] = useState(50);
@@ -22,6 +22,13 @@ export default function AdjustTraining() {
   const [goalCardio, setGoalCardio] = useState(50);
   const [sessionsPerWeek, setSessionsPerWeek] = useState(3);
   const [sessionDuration, setSessionDuration] = useState(60);
+  
+  // 1RM values
+  const [oneRmBench, setOneRmBench] = useState<number>(0);
+  const [oneRmOhp, setOneRmOhp] = useState<number>(0);
+  const [oneRmDeadlift, setOneRmDeadlift] = useState<number>(0);
+  const [oneRmSquat, setOneRmSquat] = useState<number>(0);
+  const [oneRmLatpull, setOneRmLatpull] = useState<number>(0);
 
   const { data: profile, isLoading } = useQuery<UserProfile>({
     queryKey: ["/api/profile"],
@@ -37,6 +44,11 @@ export default function AdjustTraining() {
       setGoalCardio(profile.goalCardio || 50);
       setSessionsPerWeek(profile.sessionsPerWeek || 3);
       setSessionDuration(profile.sessionDuration || 60);
+      setOneRmBench(profile.oneRmBench || 0);
+      setOneRmOhp(profile.oneRmOhp || 0);
+      setOneRmDeadlift(profile.oneRmDeadlift || 0);
+      setOneRmSquat(profile.oneRmSquat || 0);
+      setOneRmLatpull(profile.oneRmLatpull || 0);
     }
   }, [profile]);
 
@@ -56,6 +68,11 @@ export default function AdjustTraining() {
         goalCardio: Math.max(0, Math.min(100, goalCardio)),
         sessionsPerWeek: Math.max(1, Math.min(7, sessionsPerWeek)),
         sessionDuration: Math.max(15, Math.min(180, sessionDuration)),
+        oneRmBench: oneRmBench > 0 ? oneRmBench : undefined,
+        oneRmOhp: oneRmOhp > 0 ? oneRmOhp : undefined,
+        oneRmDeadlift: oneRmDeadlift > 0 ? oneRmDeadlift : undefined,
+        oneRmSquat: oneRmSquat > 0 ? oneRmSquat : undefined,
+        oneRmLatpull: oneRmLatpull > 0 ? oneRmLatpull : undefined,
       };
 
       return await apiRequest("PATCH", "/api/profile", payload);
@@ -329,6 +346,108 @@ export default function AdjustTraining() {
                 </div>
               </div>
             </div>
+
+            <Button
+              className="w-full h-12 text-base font-semibold mt-6"
+              onClick={() => setStep(4)}
+              data-testid="button-continue-schedule"
+            >
+              Fortsätt
+            </Button>
+          </div>
+        )}
+
+        {step === 4 && (
+          <div className="space-y-6">
+            <div className="mb-8">
+              <h1 className="text-2xl font-bold text-foreground mb-2">
+                1RM-värden (valfritt)
+              </h1>
+              <p className="text-muted-foreground text-sm">
+                Ange dina one-rep max för bättre viktförslag under träning
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <label className="text-foreground font-medium text-sm">
+                  Bänkpress (kg)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={oneRmBench || ""}
+                  onChange={(e) => setOneRmBench(parseInt(e.target.value) || 0)}
+                  placeholder="0"
+                  className="w-full h-12 px-4 text-foreground bg-card border border-card-border rounded-md"
+                  data-testid="input-1rm-bench"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-foreground font-medium text-sm">
+                  Axelpress (kg)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={oneRmOhp || ""}
+                  onChange={(e) => setOneRmOhp(parseInt(e.target.value) || 0)}
+                  placeholder="0"
+                  className="w-full h-12 px-4 text-foreground bg-card border border-card-border rounded-md"
+                  data-testid="input-1rm-ohp"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-foreground font-medium text-sm">
+                  Marklyft (kg)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={oneRmDeadlift || ""}
+                  onChange={(e) => setOneRmDeadlift(parseInt(e.target.value) || 0)}
+                  placeholder="0"
+                  className="w-full h-12 px-4 text-foreground bg-card border border-card-border rounded-md"
+                  data-testid="input-1rm-deadlift"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-foreground font-medium text-sm">
+                  Knäböj (kg)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={oneRmSquat || ""}
+                  onChange={(e) => setOneRmSquat(parseInt(e.target.value) || 0)}
+                  placeholder="0"
+                  className="w-full h-12 px-4 text-foreground bg-card border border-card-border rounded-md"
+                  data-testid="input-1rm-squat"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-foreground font-medium text-sm">
+                  Latsdrag (kg)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={oneRmLatpull || ""}
+                  onChange={(e) => setOneRmLatpull(parseInt(e.target.value) || 0)}
+                  placeholder="0"
+                  className="w-full h-12 px-4 text-foreground bg-card border border-card-border rounded-md"
+                  data-testid="input-1rm-latpull"
+                />
+              </div>
+            </div>
+
+            <p className="text-xs text-muted-foreground italic">
+              💡 Vet du inte ditt 1RM? Lämna tomt så får du AI-baserade förslag istället.
+            </p>
 
             <Button
               className="w-full h-12 text-base font-semibold mt-6"

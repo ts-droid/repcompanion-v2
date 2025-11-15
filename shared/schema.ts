@@ -305,6 +305,11 @@ export const updateUserProfileSchema = z.object({
   goalCardio: z.number().min(0).max(100).optional(),
   sessionsPerWeek: z.number().min(1).max(7).optional(),
   sessionDuration: z.number().min(15).max(180).optional(),
+  oneRmBench: z.number().min(0).optional(),
+  oneRmOhp: z.number().min(0).optional(),
+  oneRmDeadlift: z.number().min(0).optional(),
+  oneRmSquat: z.number().min(0).optional(),
+  oneRmLatpull: z.number().min(0).optional(),
 }).strict();
 
 export const insertGymSchema = createInsertSchema(gyms).omit({

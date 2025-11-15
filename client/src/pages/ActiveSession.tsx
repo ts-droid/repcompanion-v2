@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { ChevronLeft, Clock, Dumbbell, Target } from "lucide-react";
+import { ChevronLeft, Clock, Dumbbell, Target, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import RestTimer from "@/components/RestTimer";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { calculateWeight } from "@shared/weight-calculator";
 import type { UserProfile, ProgramTemplateExercise } from "@shared/schema";
 
 interface SetProgress {
@@ -32,6 +33,122 @@ function parseReps(reps: number | string | null | undefined): string {
   
   const parsed = parseInt(repsStr);
   return isNaN(parsed) ? "" : parsed.toString();
+}
+
+function getOneRMForExercise(exerciseName: string, profile: UserProfile | undefined): number | null {
+  if (!profile) return null;
+  
+  // Normalize exercise name: lowercase, remove punctuation, remove parentheses
+  // Handles: "Barbell Bench Press (Medium Grip)" → "barbell bench press"
+  //          "Lat Pulldown - Wide Grip" → "lat pulldown wide grip"
+  //          "Squat, Back" → "squat back"
+  const normalizedName = exerciseName
+    .toLowerCase()
+    .trim()
+    .replace(/\([^)]*\)/g, '')  // Remove parentheses and content
+    .replace(/[-,;:]/g, ' ')     // Replace punctuation with space
+    .replace(/\s+/g, ' ')        // Normalize whitespace
+    .trim();
+  
+  // Exact mapping of exercise names to 1RM fields
+  // This prevents false matches (e.g., "bench dips" shouldn't match bench press)
+  const exerciseMap: Record<string, keyof Pick<UserProfile, 'oneRmBench' | 'oneRmOhp' | 'oneRmDeadlift' | 'oneRmSquat' | 'oneRmLatpull'>> = {
+    // Bench press variations (Swedish)
+    'bänkpress': 'oneRmBench',
+    'bänkpress med skivstång': 'oneRmBench',
+    'platt bänkpress': 'oneRmBench',
+    'lutande bänkpress': 'oneRmBench',
+    'sned bänkpress': 'oneRmBench',
+    // Bench press variations (English)
+    'bench press': 'oneRmBench',
+    'barbell bench press': 'oneRmBench',
+    'flat bench press': 'oneRmBench',
+    'incline bench press': 'oneRmBench',
+    'decline bench press': 'oneRmBench',
+    'bb bench press': 'oneRmBench',
+    'bench press close grip': 'oneRmBench',
+    'bench press wide grip': 'oneRmBench',
+    
+    // Overhead press variations (Swedish)
+    'axelpress': 'oneRmOhp',
+    'stående axelpress': 'oneRmOhp',
+    'axelpress med skivstång': 'oneRmOhp',
+    'militärpress': 'oneRmOhp',
+    // Overhead press variations (English)
+    'overhead press': 'oneRmOhp',
+    'shoulder press': 'oneRmOhp',
+    'military press': 'oneRmOhp',
+    'standing overhead press': 'oneRmOhp',
+    'barbell overhead press': 'oneRmOhp',
+    'ohp': 'oneRmOhp',
+    
+    // Deadlift variations (Swedish)
+    'marklyft': 'oneRmDeadlift',
+    'marklyft med skivstång': 'oneRmDeadlift',
+    'konventionell marklyft': 'oneRmDeadlift',
+    'rumänsk marklyft': 'oneRmDeadlift',
+    'sumo marklyft': 'oneRmDeadlift',
+    // Deadlift variations (English)
+    'deadlift': 'oneRmDeadlift',
+    'barbell deadlift': 'oneRmDeadlift',
+    'conventional deadlift': 'oneRmDeadlift',
+    'romanian deadlift': 'oneRmDeadlift',
+    'sumo deadlift': 'oneRmDeadlift',
+    'deficit deadlift': 'oneRmDeadlift',
+    
+    // Squat variations (Swedish)
+    'knäböj': 'oneRmSquat',
+    'knäböj med skivstång': 'oneRmSquat',
+    'höga knäböj': 'oneRmSquat',
+    'låga knäböj': 'oneRmSquat',
+    'front knäböj': 'oneRmSquat',
+    'främre knäböj': 'oneRmSquat',
+    // Squat variations (English)
+    'squat': 'oneRmSquat',
+    'barbell squat': 'oneRmSquat',
+    'back squat': 'oneRmSquat',
+    'high bar squat': 'oneRmSquat',
+    'low bar squat': 'oneRmSquat',
+    'front squat': 'oneRmSquat',
+    'pause squat': 'oneRmSquat',
+    
+    // Lat pulldown variations (Swedish)
+    'latsdrag': 'oneRmLatpull',
+    'latsdrag bred': 'oneRmLatpull',
+    'latsdrag smal': 'oneRmLatpull',
+    'latsdrag bred grepp': 'oneRmLatpull',
+    'latsdrag smalt grepp': 'oneRmLatpull',
+    // Lat pulldown variations (English)
+    'lat pulldown': 'oneRmLatpull',
+    'wide grip lat pulldown': 'oneRmLatpull',
+    'close grip lat pulldown': 'oneRmLatpull',
+    'lat pull down': 'oneRmLatpull',
+    'lat pulldown wide grip': 'oneRmLatpull',
+    'lat pulldown close grip': 'oneRmLatpull',
+    'lat pulldown wide': 'oneRmLatpull',
+    'lat pulldown narrow': 'oneRmLatpull',
+  };
+  
+  // Try exact match first
+  let oneRmField = exerciseMap[normalizedName];
+  
+  // Fallback: check if normalized name starts with a known compound lift
+  // This handles cases like "bench press medium grip" → "bench press"
+  if (!oneRmField) {
+    if (normalizedName.startsWith('bänkpress') || normalizedName.startsWith('bench press') || normalizedName.startsWith('barbell bench')) {
+      oneRmField = 'oneRmBench';
+    } else if (normalizedName.startsWith('axelpress') || normalizedName.startsWith('overhead press') || normalizedName.startsWith('shoulder press') || normalizedName.startsWith('military press')) {
+      oneRmField = 'oneRmOhp';
+    } else if (normalizedName.startsWith('marklyft') || normalizedName.startsWith('deadlift') || normalizedName.startsWith('barbell deadlift')) {
+      oneRmField = 'oneRmDeadlift';
+    } else if (normalizedName.startsWith('knäböj') || (normalizedName.startsWith('squat') && !normalizedName.includes('dip'))) {
+      oneRmField = 'oneRmSquat';
+    } else if (normalizedName.startsWith('latsdrag') || normalizedName.startsWith('lat pull')) {
+      oneRmField = 'oneRmLatpull';
+    }
+  }
+  
+  return oneRmField ? (profile[oneRmField] || null) : null;
 }
 
 export default function ActiveSession() {
@@ -283,17 +400,53 @@ export default function ActiveSession() {
                 Mål
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-2">
+            <CardContent className="space-y-3">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Repetitioner:</span>
                 <span className="font-medium">{currentExercise.targetReps || "8-12"}</span>
               </div>
-              {currentExercise.targetWeight && (
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Föreslagen vikt:</span>
-                  <span className="font-medium">{currentExercise.targetWeight} kg</span>
-                </div>
-              )}
+              
+              {(() => {
+                const oneRM = getOneRMForExercise(currentExercise.exerciseName, profile);
+                const targetRepsNum = typeof currentExercise.targetReps === 'string' 
+                  ? parseInt(parseReps(currentExercise.targetReps))
+                  : (currentExercise.targetReps || 8);
+                
+                if (oneRM && oneRM > 0 && targetRepsNum > 0) {
+                  // Calculate weight suggestions based on 1RM
+                  const suggestedWeight = calculateWeight(oneRM, targetRepsNum, 2);
+                  
+                  return (
+                    <div className="space-y-2 pt-2 border-t border-border">
+                      <div className="flex items-center gap-2 text-sm text-primary">
+                        <TrendingUp className="w-4 h-4" />
+                        <span className="font-medium">Baserat på ditt 1RM ({oneRM}kg)</span>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Rekommenderad vikt:</span>
+                        <span className="font-bold text-primary" data-testid="text-1rm-suggestion">
+                          {suggestedWeight} kg
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground italic">
+                        Med ~2 reps kvar i reserv
+                      </p>
+                    </div>
+                  );
+                }
+                
+                // Fallback to AI suggestion if no 1RM
+                if (currentExercise.targetWeight) {
+                  return (
+                    <div className="flex justify-between text-sm pt-2 border-t border-border">
+                      <span className="text-muted-foreground">AI-förslag:</span>
+                      <span className="font-medium">{currentExercise.targetWeight} kg</span>
+                    </div>
+                  );
+                }
+                
+                return null;
+              })()}
             </CardContent>
           </Card>
 
