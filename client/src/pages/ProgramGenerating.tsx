@@ -70,7 +70,7 @@ export default function ProgramGenerating() {
                 title: "Träningsprogram klart! 🎉",
                 description: `${templates.length} träningspass har skapats åt dig.`,
               });
-              setLocation("/");
+              setLocation("/?tab=programs");
             }, 1500);
           }
         }
