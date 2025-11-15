@@ -68,6 +68,12 @@ function getOneRMForExercise(exerciseName: string, profile: UserProfile | undefi
     'bb bench press': 'oneRmBench',
     'bench press close grip': 'oneRmBench',
     'bench press wide grip': 'oneRmBench',
+    'dumbbell bench press': 'oneRmBench',
+    'db bench press': 'oneRmBench',
+    'machine bench press': 'oneRmBench',
+    'resistance band bench press': 'oneRmBench',
+    'chest press': 'oneRmBench',
+    'machine chest press': 'oneRmBench',
     
     // Overhead press variations (Swedish)
     'axelpress': 'oneRmOhp',
@@ -81,6 +87,12 @@ function getOneRMForExercise(exerciseName: string, profile: UserProfile | undefi
     'standing overhead press': 'oneRmOhp',
     'barbell overhead press': 'oneRmOhp',
     'ohp': 'oneRmOhp',
+    'dumbbell shoulder press': 'oneRmOhp',
+    'db shoulder press': 'oneRmOhp',
+    'machine shoulder press': 'oneRmOhp',
+    'resistance band shoulder press': 'oneRmOhp',
+    'seated shoulder press': 'oneRmOhp',
+    'seated overhead press': 'oneRmOhp',
     
     // Deadlift variations (Swedish)
     'marklyft': 'oneRmDeadlift',
@@ -111,6 +123,12 @@ function getOneRMForExercise(exerciseName: string, profile: UserProfile | undefi
     'low bar squat': 'oneRmSquat',
     'front squat': 'oneRmSquat',
     'pause squat': 'oneRmSquat',
+    'goblet squat': 'oneRmSquat',
+    'dumbbell squat': 'oneRmSquat',
+    'resistance band squat': 'oneRmSquat',
+    'machine squat': 'oneRmSquat',
+    'hack squat': 'oneRmSquat',
+    'leg press': 'oneRmSquat',
     
     // Lat pulldown variations (Swedish)
     'latsdrag': 'oneRmLatpull',
@@ -118,6 +136,8 @@ function getOneRMForExercise(exerciseName: string, profile: UserProfile | undefi
     'latsdrag smal': 'oneRmLatpull',
     'latsdrag bred grepp': 'oneRmLatpull',
     'latsdrag smalt grepp': 'oneRmLatpull',
+    'maskin latsdrag': 'oneRmLatpull',
+    'kabel latsdrag': 'oneRmLatpull',
     // Lat pulldown variations (English)
     'lat pulldown': 'oneRmLatpull',
     'wide grip lat pulldown': 'oneRmLatpull',
@@ -127,6 +147,14 @@ function getOneRMForExercise(exerciseName: string, profile: UserProfile | undefi
     'lat pulldown close grip': 'oneRmLatpull',
     'lat pulldown wide': 'oneRmLatpull',
     'lat pulldown narrow': 'oneRmLatpull',
+    'cable lat pulldown': 'oneRmLatpull',
+    'machine lat pulldown': 'oneRmLatpull',
+    'lat pulldown machine': 'oneRmLatpull',
+    'resistance band lat pulldown': 'oneRmLatpull',
+    'banded lat pulldown': 'oneRmLatpull',
+    'assisted pull up': 'oneRmLatpull',
+    'pull down': 'oneRmLatpull',
+    'cable pull down': 'oneRmLatpull',
   };
   
   // Try exact match first
