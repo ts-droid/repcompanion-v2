@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { Progress } from "@/components/ui/progress";
-import { Loader2, Dumbbell, Zap, Target } from "lucide-react";
+import { Loader2, Dumbbell, Zap, Target, AlertCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 const generationSteps = [
@@ -20,11 +20,16 @@ export default function ProgramGenerating() {
   const { toast } = useToast();
   const [currentStep, setCurrentStep] = useState(0);
   const [isComplete, setIsComplete] = useState(false);
+  const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
+    let interval: NodeJS.Timeout;
+    let pollInterval: NodeJS.Timeout;
+    let timeoutTimer: NodeJS.Timeout;
+    
     // Simulate progress through steps
     const stepDuration = 30000; // 30 seconds per step (total ~4 minutes for 8 steps)
-    const interval = setInterval(() => {
+    interval = setInterval(() => {
       setCurrentStep((prev) => {
         if (prev < generationSteps.length - 1) {
           return prev + 1;
@@ -33,16 +38,30 @@ export default function ProgramGenerating() {
       });
     }, stepDuration);
 
+    // Timeout after 6 minutes (360000ms) - this is a one-time timer
+    timeoutTimer = setTimeout(() => {
+      clearInterval(interval);
+      clearInterval(pollInterval);
+      setHasError(true);
+      toast({
+        title: "Timeout",
+        description: "Programgenereringen tog för lång tid. Försök igen senare.",
+        variant: "destructive",
+      });
+      setTimeout(() => setLocation("/profile"), 3000);
+    }, 360000);
+
     // Poll for completion - check if program generation is done
-    const pollInterval = setInterval(async () => {
+    pollInterval = setInterval(async () => {
       try {
         const response = await fetch("/api/program/templates");
         if (response.ok) {
           const templates = await response.json();
-          // If we have templates and we're past 50% progress, consider it done
-          if (templates && templates.length > 0 && currentStep >= 4) {
+          // If we have templates, consider it done (no artificial delay)
+          if (templates && templates.length > 0) {
             clearInterval(interval);
             clearInterval(pollInterval);
+            clearTimeout(timeoutTimer);
             setCurrentStep(generationSteps.length - 1);
             setIsComplete(true);
             
@@ -63,8 +82,9 @@ export default function ProgramGenerating() {
     return () => {
       clearInterval(interval);
       clearInterval(pollInterval);
+      clearTimeout(timeoutTimer);
     };
-  }, [currentStep, setLocation, toast]);
+  }, [setLocation, toast]);
 
   const currentProgress = generationSteps[currentStep]?.progress || 0;
   const currentMessage = generationSteps[currentStep]?.message || "Bearbetar...";
@@ -75,9 +95,11 @@ export default function ProgramGenerating() {
         {/* Icon animation */}
         <div className="flex justify-center">
           <div className="relative">
-            <div className="absolute inset-0 bg-primary/20 rounded-full animate-ping" />
-            <div className="relative bg-primary/10 p-8 rounded-full">
-              {isComplete ? (
+            {!hasError && <div className="absolute inset-0 bg-primary/20 rounded-full animate-ping" />}
+            <div className={`relative p-8 rounded-full ${hasError ? 'bg-destructive/10' : 'bg-primary/10'}`}>
+              {hasError ? (
+                <AlertCircle className="w-16 h-16 text-destructive" />
+              ) : isComplete ? (
                 <Target className="w-16 h-16 text-primary" />
               ) : (
                 <Loader2 className="w-16 h-16 text-primary animate-spin" />
@@ -89,10 +111,13 @@ export default function ProgramGenerating() {
         {/* Title */}
         <div className="text-center space-y-2">
           <h1 className="text-3xl font-bold" data-testid="text-generating-title">
-            {isComplete ? "Program klart!" : "Bygger ditt träningsprogram"}
+            {hasError ? "Timeout" : isComplete ? "Program klart!" : "Bygger ditt träningsprogram"}
           </h1>
           <p className="text-muted-foreground">
-            Detta tar vanligtvis 3-5 minuter
+            {hasError 
+              ? "Programgenereringen tog för lång tid. Omdirigerar snart..."
+              : "Detta tar vanligtvis 3-5 minuter"
+            }
           </p>
         </div>
 
