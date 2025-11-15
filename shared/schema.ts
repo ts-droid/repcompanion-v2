@@ -305,7 +305,7 @@ export const updateUserProfileSchema = z.object({
   motivationType: z.enum(["fitness", "rehabilitering", "hälsa_livsstil", "sport"]).optional(),
   trainingGoals: z.string().optional(),
   trainingLevel: z.enum(["nybörjare", "van", "mycket_van", "elit"]).optional(),
-  specificSport: z.string().optional(),
+  specificSport: z.string().nullable().optional(),
   goalStrength: z.number().min(0).max(100).optional(),
   goalVolume: z.number().min(0).max(100).optional(),
   goalEndurance: z.number().min(0).max(100).optional(),

@@ -63,6 +63,11 @@ export default function AdjustTraining() {
       if (!motivationType || !trainingLevel || sessionsPerWeek < 1 || sessionsPerWeek > 7 || sessionDuration < 15) {
         throw new Error("Vänligen fyll i alla fält korrekt");
       }
+      
+      // Validate that specificSport is selected when motivation is sport
+      if (motivationType === "sport" && !specificSport) {
+        throw new Error("Vänligen välj en sport");
+      }
 
       const payload: any = {
         motivationType,
@@ -82,6 +87,9 @@ export default function AdjustTraining() {
 
       if (motivationType === "sport" && specificSport) {
         payload.specificSport = specificSport;
+      } else {
+        // Clear specificSport when motivation is not sport
+        payload.specificSport = null;
       }
 
       return await apiRequest("PATCH", "/api/profile", payload);
