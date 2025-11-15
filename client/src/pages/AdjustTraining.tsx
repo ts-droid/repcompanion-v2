@@ -122,6 +122,26 @@ export default function AdjustTraining() {
   const totalSteps = motivationType === "sport" ? 6 : 5;
   const progressPercentage = (step / totalSteps) * 100;
 
+  const generateProgramMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", "/api/programs/generate", { force: true });
+    },
+    onSuccess: (data: any) => {
+      toast({
+        title: "Nya programförslag genererade!",
+        description: `${data.templatesCreated} träningspass skapade baserat på dina nya inställningar`,
+      });
+    },
+    onError: (error: any) => {
+      console.error("Failed to generate program:", error);
+      toast({
+        title: "Observera",
+        description: "Inställningarna sparades men programgenerering misslyckades. Försök generera ett nytt program manuellt.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const updateMutation = useMutation({
     mutationFn: async () => {
       if (!motivationType || !trainingLevel || sessionsPerWeek < 1 || sessionsPerWeek > 7 || sessionDuration < 15) {
@@ -158,12 +178,16 @@ export default function AdjustTraining() {
 
       return await apiRequest("PATCH", "/api/profile", payload);
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ["/api/profile"] });
       toast({
         title: "Uppdaterat",
-        description: "Dina träningsinställningar har uppdaterats",
+        description: "Dina träningsinställningar har uppdaterats. Genererar nya programförslag...",
       });
+      
+      // Generate new workout program with updated settings
+      await generateProgramMutation.mutateAsync();
+      
       setLocation("/profile");
     },
     onError: (error: any) => {
