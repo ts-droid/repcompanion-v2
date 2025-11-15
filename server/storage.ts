@@ -107,6 +107,8 @@ export interface IStorage {
   getTemplateExercises(templateId: string): Promise<ProgramTemplateExercise[]>;
   getNextTemplate(userId: string): Promise<{ template: ProgramTemplate; exercises: ProgramTemplateExercise[] } | null>;
   createProgramTemplatesFromAI(userId: string, aiProgramData: any): Promise<void>;
+  createProgramTemplatesFromDeepSeek(userId: string, program: import("./ai-service").DeepSeekWorkoutProgram): Promise<void>;
+  clearUserProgramTemplates(userId: string): Promise<void>;
   updateLastCompletedTemplate(userId: string, templateId: string): Promise<void>;
   getTemplatesWithMetadata(userId: string): Promise<Array<{ template: ProgramTemplate; exerciseCount: number; isNext: boolean }>>;
 }
@@ -593,6 +595,92 @@ export class DatabaseStorage implements IStorage {
     }
     
     console.log("[STORAGE] Template creation complete");
+  }
+
+  async createProgramTemplatesFromDeepSeek(userId: string, program: import("./ai-service").DeepSeekWorkoutProgram): Promise<void> {
+    console.log("[STORAGE] createProgramTemplatesFromDeepSeek called for userId:", userId);
+    console.log("[STORAGE] Program overview:", program.program_overview.week_focus_summary);
+    
+    const weeklySessions = program.weekly_sessions || [];
+    console.log("[STORAGE] Number of weekly sessions:", weeklySessions.length);
+    
+    if (weeklySessions.length === 0) {
+      throw new Error("No weekly sessions found in generated program");
+    }
+    
+    const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+    
+    for (let i = 0; i < weeklySessions.length; i++) {
+      const session = weeklySessions[i];
+      const templateName = `Pass ${letters[i] || i + 1}`;
+      
+      console.log(`[STORAGE] Creating template ${i + 1}/${weeklySessions.length}: ${templateName} - ${session.session_name}`);
+      
+      const [template] = await db
+        .insert(programTemplates)
+        .values({
+          userId,
+          templateName,
+          dayOfWeek: null,
+        })
+        .returning();
+      
+      const mainWorkExercises = session.main_work || [];
+      console.log(`[STORAGE] Template ${templateName} has ${mainWorkExercises.length} main exercises`);
+      
+      if (mainWorkExercises.length === 0) {
+        console.warn(`[STORAGE] WARNING: Template ${templateName} has no main exercises!`);
+      }
+      
+      for (let j = 0; j < mainWorkExercises.length; j++) {
+        const exercise = mainWorkExercises[j];
+        const exerciseName = exercise.exercise_name || 'Unknown';
+        const exerciseKey = exerciseName.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
+        
+        console.log(`[STORAGE] Adding exercise ${j + 1}: ${exerciseName}`);
+        
+        await db.insert(programTemplateExercises).values({
+          templateId: template.id,
+          exerciseKey: exerciseKey,
+          exerciseName: exerciseName,
+          orderIndex: j,
+          targetSets: exercise.sets || 3,
+          targetReps: exercise.reps || '8-12',
+          targetWeight: exercise.suggested_weight_kg ? Math.round(exercise.suggested_weight_kg) : null,
+          requiredEquipment: exercise.required_equipment || [],
+          muscles: exercise.target_muscles || [],
+          notes: [
+            exercise.technique_cues?.join('. '),
+            exercise.suggested_weight_notes,
+            `Tempo: ${exercise.tempo}`,
+            `Vila: ${exercise.rest_seconds}s`
+          ].filter(Boolean).join('\n'),
+        });
+      }
+    }
+    
+    console.log("[STORAGE] DeepSeek template creation complete");
+  }
+
+  async clearUserProgramTemplates(userId: string): Promise<void> {
+    console.log("[STORAGE] Clearing all program templates for userId:", userId);
+    
+    const templates = await db
+      .select({ id: programTemplates.id })
+      .from(programTemplates)
+      .where(eq(programTemplates.userId, userId));
+    
+    for (const template of templates) {
+      await db
+        .delete(programTemplateExercises)
+        .where(eq(programTemplateExercises.templateId, template.id));
+    }
+    
+    await db
+      .delete(programTemplates)
+      .where(eq(programTemplates.userId, userId));
+    
+    console.log("[STORAGE] Cleared", templates.length, "program templates");
   }
 
   async updateLastCompletedTemplate(userId: string, templateId: string): Promise<void> {

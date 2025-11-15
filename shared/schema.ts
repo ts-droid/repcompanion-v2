@@ -54,6 +54,7 @@ export const userProfiles = pgTable("user_profiles", {
   
   // Training preferences
   trainingGoals: varchar("training_goals", { length: 50 }),
+  trainingLevel: varchar("training_level", { length: 20 }),
   goalStrength: integer("goal_strength").default(50),
   goalVolume: integer("goal_volume").default(50),
   goalEndurance: integer("goal_endurance").default(50),
@@ -172,6 +173,37 @@ export const exerciseStats = pgTable("exercise_stats", {
   userExerciseUnique: unique().on(table.userId, table.exerciseKey),
 }));
 
+// ========== EXERCISE & EQUIPMENT CATALOG ==========
+
+// Exercise catalog - master list of all exercises with metadata
+export const exercises = pgTable("exercises", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 200 }).notNull().unique(),
+  nameEn: varchar("name_en", { length: 200 }),
+  description: text("description"),
+  category: varchar("category", { length: 50 }).notNull(),
+  difficulty: varchar("difficulty", { length: 20 }).notNull(),
+  primaryMuscles: text("primary_muscles").array().notNull(),
+  secondaryMuscles: text("secondary_muscles").array(),
+  requiredEquipment: text("required_equipment").array().notNull(),
+  movementPattern: varchar("movement_pattern", { length: 50 }),
+  isCompound: boolean("is_compound").default(false).notNull(),
+  youtubeUrl: text("youtube_url"),
+  instructions: text("instructions"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Equipment catalog - master list of all equipment types
+export const equipmentCatalog = pgTable("equipment_catalog", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 200 }).notNull().unique(),
+  nameEn: varchar("name_en", { length: 200 }),
+  category: varchar("category", { length: 50 }).notNull(),
+  type: varchar("type", { length: 50 }).notNull(),
+  description: text("description"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // ========== MONETIZATION TABLES ==========
 
 // Promo content - stores ad/affiliate campaigns
@@ -266,6 +298,7 @@ export const insertUserProfileSchema = createInsertSchema(userProfiles).omit({
 
 export const updateUserProfileSchema = z.object({
   trainingGoals: z.string().optional(),
+  trainingLevel: z.enum(["Nybörjare", "Mellannivå", "Avancerad"]).optional(),
   goalStrength: z.number().min(0).max(100).optional(),
   goalVolume: z.number().min(0).max(100).optional(),
   goalEndurance: z.number().min(0).max(100).optional(),
@@ -353,6 +386,16 @@ export const insertExerciseStatsSchema = createInsertSchema(exerciseStats).omit(
   updatedAt: true,
 });
 
+export const insertExerciseSchema = createInsertSchema(exercises).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertEquipmentCatalogSchema = createInsertSchema(equipmentCatalog).omit({
+  id: true,
+  createdAt: true,
+});
+
 export type UserProfile = typeof userProfiles.$inferSelect;
 export type InsertUserProfile = z.infer<typeof insertUserProfileSchema>;
 export type UpdateUserProfile = z.infer<typeof updateUserProfileSchema>;
@@ -398,6 +441,12 @@ export type InsertProgramTemplateExercise = z.infer<typeof insertProgramTemplate
 export type ExerciseStats = typeof exerciseStats.$inferSelect;
 export type InsertExerciseStats = z.infer<typeof insertExerciseStatsSchema>;
 
+export type Exercise = typeof exercises.$inferSelect;
+export type InsertExercise = z.infer<typeof insertExerciseSchema>;
+
+export type EquipmentCatalog = typeof equipmentCatalog.$inferSelect;
+export type InsertEquipmentCatalog = z.infer<typeof insertEquipmentCatalogSchema>;
+
 // AI Alternative Exercise Suggestion
 export const suggestAlternativeRequestSchema = z.object({
   originalExercise: z.object({
@@ -426,6 +475,13 @@ export const suggestAlternativeResponseSchema = z.object({
 export type SuggestAlternativeRequest = z.infer<typeof suggestAlternativeRequestSchema>;
 export type AlternativeExercise = z.infer<typeof alternativeExerciseSchema>;
 export type SuggestAlternativeResponse = z.infer<typeof suggestAlternativeResponseSchema>;
+
+// Program generation request schema
+export const generateProgramRequestSchema = z.object({
+  force: z.boolean().optional(),
+}).strict();
+
+export type GenerateProgramRequest = z.infer<typeof generateProgramRequestSchema>;
 
 // Promo tracking schemas
 export const trackPromoImpressionSchema = z.object({

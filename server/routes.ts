@@ -3,11 +3,12 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { isAuthenticatedOrDev } from "./devAuth";
-import { insertUserProfileSchema, updateUserProfileSchema, insertGymSchema, updateGymSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema, updateExerciseLogSchema, suggestAlternativeRequestSchema, suggestAlternativeResponseSchema, trackPromoImpressionSchema, insertNotificationPreferencesSchema, promoIdParamSchema, promoPlacementParamSchema } from "@shared/schema";
+import { insertUserProfileSchema, updateUserProfileSchema, insertGymSchema, updateGymSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema, updateExerciseLogSchema, suggestAlternativeRequestSchema, suggestAlternativeResponseSchema, trackPromoImpressionSchema, insertNotificationPreferencesSchema, promoIdParamSchema, promoPlacementParamSchema, generateProgramRequestSchema } from "@shared/schema";
 import { ZodError } from "zod";
-import { generateWorkoutProgram } from "./ai-service";
+import { generateWorkoutProgram, generateWorkoutProgramWithReasoner } from "./ai-service";
 import { recognizeEquipmentFromImage } from "./roboflow-service";
 import { promoService } from "./promo-service";
+import { workoutGenerationService } from "./workout-generation-service";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication
@@ -448,6 +449,73 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Error generating workout program:", error);
       res.status(500).json({ 
         message: "Failed to generate workout program",
+        error: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
+  // New DeepSeek Reasoner workout generation
+  app.post("/api/programs/generate", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      // Validate request body
+      const validatedRequest = generateProgramRequestSchema.parse(req.body);
+      const { force = false } = validatedRequest;
+      
+      // Check if user has a recent program (within last 24 hours)
+      const hasRecent = await workoutGenerationService.hasRecentProgram(userId);
+      if (hasRecent && !force) {
+        return res.status(429).json({ 
+          message: "Du har redan genererat ett program idag. Försök igen imorgon.",
+          canRetry: false,
+        });
+      }
+      
+      // Get user workout data
+      const workoutData = await workoutGenerationService.getUserWorkoutData(userId);
+      if (!workoutData) {
+        return res.status(400).json({ message: "Användarprofil saknas eller ofullständig" });
+      }
+      
+      // Build prompts
+      const systemPrompt = workoutGenerationService.getSystemPrompt();
+      const userPrompt = workoutGenerationService.buildUserPrompt(workoutData);
+      
+      console.log("[PROGRAM GENERATION] Starting DeepSeek Reasoner generation for user:", userId);
+      
+      // Call DeepSeek API
+      const program = await generateWorkoutProgramWithReasoner(systemPrompt, userPrompt);
+      
+      console.log("[PROGRAM GENERATION] Received program with", program.weekly_sessions?.length, "sessions");
+      
+      // Clear existing templates
+      await storage.clearUserProgramTemplates(userId);
+      
+      // Save new templates to database
+      await storage.createProgramTemplatesFromDeepSeek(userId, program);
+      
+      // Get created templates for response
+      const templates = await storage.getUserProgramTemplates(userId);
+      
+      console.log("[PROGRAM GENERATION] Successfully created", templates.length, "program templates");
+      
+      res.json({ 
+        success: true, 
+        message: "Träningsprogram genererat",
+        templatesCreated: templates.length,
+        programOverview: program.program_overview,
+      });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ 
+          message: "Ogiltig förfrågan", 
+          errors: error.errors 
+        });
+      }
+      console.error("Error generating program with DeepSeek Reasoner:", error);
+      res.status(500).json({ 
+        message: "Kunde inte generera träningsprogram",
         error: error instanceof Error ? error.message : "Unknown error"
       });
     }
