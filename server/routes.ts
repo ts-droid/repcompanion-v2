@@ -63,6 +63,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.user.claims.sub;
       const validatedData = updateUserProfileSchema.parse(req.body);
       const profile = await storage.updateUserProfile(userId, validatedData);
+      
+      // Check if training settings were updated
+      const trainingSettingsChanged = !!(
+        validatedData.trainingLevel ||
+        validatedData.trainingGoals ||
+        validatedData.goalStrength !== undefined ||
+        validatedData.goalVolume !== undefined ||
+        validatedData.goalEndurance !== undefined ||
+        validatedData.goalCardio !== undefined ||
+        validatedData.sessionsPerWeek ||
+        validatedData.sessionDuration
+      );
+      
+      // Regenerate program if training settings changed and rate limit allows
+      if (trainingSettingsChanged) {
+        const hasRecent = await workoutGenerationService.hasRecentProgram(userId);
+        if (!hasRecent) {
+          try {
+            console.log("[PROFILE UPDATE] Regenerating workout program due to training settings change");
+            
+            const workoutData = await workoutGenerationService.getUserWorkoutData(userId);
+            if (workoutData) {
+              const systemPrompt = workoutGenerationService.getSystemPrompt();
+              const userPrompt = workoutGenerationService.buildUserPrompt(workoutData);
+              
+              const program = await generateWorkoutProgramWithReasoner(systemPrompt, userPrompt);
+              await storage.clearUserProgramTemplates(userId);
+              await storage.createProgramTemplatesFromDeepSeek(userId, program);
+              
+              console.log("[PROFILE UPDATE] Successfully regenerated", program.weekly_sessions.length, "workout templates");
+            }
+          } catch (programError) {
+            console.error("[PROFILE UPDATE] Failed to regenerate workout program:", programError);
+          }
+        } else {
+          console.log("[PROFILE UPDATE] Skipping program regeneration due to rate limit");
+        }
+      }
+      
       res.json(profile);
     } catch (error) {
       if (error instanceof ZodError) {
@@ -135,6 +174,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         onboardingCompleted: true,
         equipmentRegistered,
       });
+
+      // Generate workout program automatically after onboarding
+      try {
+        console.log("[ONBOARDING] Generating workout program for new user:", userId);
+        
+        const workoutData = await workoutGenerationService.getUserWorkoutData(userId);
+        if (workoutData) {
+          const systemPrompt = workoutGenerationService.getSystemPrompt();
+          const userPrompt = workoutGenerationService.buildUserPrompt(workoutData);
+          
+          const program = await generateWorkoutProgramWithReasoner(systemPrompt, userPrompt);
+          await storage.createProgramTemplatesFromDeepSeek(userId, program);
+          
+          console.log("[ONBOARDING] Successfully generated", program.weekly_sessions.length, "workout templates");
+        }
+      } catch (programError) {
+        // Log error but don't fail onboarding if program generation fails
+        console.error("[ONBOARDING] Failed to generate workout program:", programError);
+      }
 
       res.json({ success: true, profile: finalProfile, gym: firstGym });
     } catch (error) {
