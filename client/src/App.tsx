@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import Landing from "@/pages/Landing";
 import Dashboard from "@/pages/Dashboard";
 import Profile from "@/pages/Profile";
+import AdjustTraining from "@/pages/AdjustTraining";
 import Gyms from "@/pages/Gyms";
 import Alternatives from "@/pages/Alternatives";
 import WorkoutDetail from "@/pages/WorkoutDetail";
@@ -40,6 +41,7 @@ function Router() {
           <Route path="/" component={Dashboard} />
           <Route path="/dashboard" component={Dashboard} />
           <Route path="/profile" component={Profile} />
+          <Route path="/adjust-training" component={AdjustTraining} />
           <Route path="/gyms" component={Gyms} />
           <Route path="/alternatives" component={Alternatives} />
           <Route path="/workout/:id" component={WorkoutDetail} />

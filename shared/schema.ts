@@ -264,6 +264,16 @@ export const insertUserProfileSchema = createInsertSchema(userProfiles).omit({
   updatedAt: true,
 });
 
+export const updateUserProfileSchema = z.object({
+  trainingGoals: z.string().optional(),
+  goalStrength: z.number().min(0).max(100).optional(),
+  goalVolume: z.number().min(0).max(100).optional(),
+  goalEndurance: z.number().min(0).max(100).optional(),
+  goalCardio: z.number().min(0).max(100).optional(),
+  sessionsPerWeek: z.number().min(1).max(7).optional(),
+  sessionDuration: z.number().min(15).max(180).optional(),
+});
+
 export const insertGymSchema = createInsertSchema(gyms).omit({
   id: true,
   createdAt: true,

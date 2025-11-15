@@ -54,6 +54,7 @@ export interface IStorage {
   // User profile operations
   getUserProfile(userId: string): Promise<UserProfile | undefined>;
   upsertUserProfile(profile: InsertUserProfile): Promise<UserProfile>;
+  updateUserProfile(userId: string, data: Partial<InsertUserProfile>): Promise<UserProfile>;
   
   // Gym operations
   createGym(gym: InsertGym): Promise<Gym>;
@@ -154,6 +155,23 @@ export class DatabaseStorage implements IStorage {
         },
       })
       .returning();
+    return profile;
+  }
+
+  async updateUserProfile(userId: string, data: Partial<InsertUserProfile>): Promise<UserProfile> {
+    const [profile] = await db
+      .update(userProfiles)
+      .set({
+        ...data,
+        updatedAt: new Date(),
+      })
+      .where(eq(userProfiles.userId, userId))
+      .returning();
+    
+    if (!profile) {
+      throw new Error("Profile not found");
+    }
+    
     return profile;
   }
 

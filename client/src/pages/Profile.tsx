@@ -213,6 +213,7 @@ export default function Profile() {
           <Button
             className="w-full h-12"
             variant="outline"
+            onClick={() => setLocation("/adjust-training")}
             data-testid="button-adjust-training"
           >
             <Settings className="w-5 h-5 mr-2" />
