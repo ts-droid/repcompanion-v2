@@ -13,9 +13,10 @@ export default function AdjustTraining() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [step, setStep] = useState(1);
-  const totalSteps = 4;
-
-  const [motivation, setMotivation] = useState<string>("");
+  
+  const [motivationType, setMotivationType] = useState<string>("");
+  const [trainingLevel, setTrainingLevel] = useState<string>("");
+  const [specificSport, setSpecificSport] = useState<string>("");
   const [goalStrength, setGoalStrength] = useState(50);
   const [goalVolume, setGoalVolume] = useState(50);
   const [goalEndurance, setGoalEndurance] = useState(50);
@@ -37,7 +38,9 @@ export default function AdjustTraining() {
   // Förifyll befintliga värden när profilen laddas
   useEffect(() => {
     if (profile) {
-      setMotivation(profile.trainingGoals || "");
+      setMotivationType(profile.motivationType || "");
+      setTrainingLevel(profile.trainingLevel || "");
+      setSpecificSport(profile.specificSport || "");
       setGoalStrength(profile.goalStrength || 50);
       setGoalVolume(profile.goalVolume || 50);
       setGoalEndurance(profile.goalEndurance || 50);
@@ -52,16 +55,18 @@ export default function AdjustTraining() {
     }
   }, [profile]);
 
+  const totalSteps = motivationType === "sport" ? 6 : 5;
   const progressPercentage = (step / totalSteps) * 100;
 
   const updateMutation = useMutation({
     mutationFn: async () => {
-      if (!motivation || sessionsPerWeek < 1 || sessionsPerWeek > 7 || sessionDuration < 15) {
+      if (!motivationType || !trainingLevel || sessionsPerWeek < 1 || sessionsPerWeek > 7 || sessionDuration < 15) {
         throw new Error("Vänligen fyll i alla fält korrekt");
       }
 
-      const payload = {
-        trainingGoals: motivation,
+      const payload: any = {
+        motivationType,
+        trainingLevel,
         goalStrength: Math.max(0, Math.min(100, goalStrength)),
         goalVolume: Math.max(0, Math.min(100, goalVolume)),
         goalEndurance: Math.max(0, Math.min(100, goalEndurance)),
@@ -74,6 +79,10 @@ export default function AdjustTraining() {
         oneRmSquat: oneRmSquat > 0 ? oneRmSquat : undefined,
         oneRmLatpull: oneRmLatpull > 0 ? oneRmLatpull : undefined,
       };
+
+      if (motivationType === "sport" && specificSport) {
+        payload.specificSport = specificSport;
+      }
 
       return await apiRequest("PATCH", "/api/profile", payload);
     },
@@ -143,15 +152,16 @@ export default function AdjustTraining() {
             <div className="space-y-4">
               {[
                 { value: "fitness", title: "Fitness", desc: "Komma i form och må bättre" },
-                { value: "sport", title: "Sport", desc: "Förbättra prestationen i din sport" },
-                { value: "health", title: "Hälsa & Livsstil", desc: "Träna med ett program som passar din situation" }
+                { value: "rehabilitering", title: "Rehabilitering", desc: "Återhämta och stärka efter skada" },
+                { value: "hälsa_livsstil", title: "Hälsa & Livsstil", desc: "Träna med ett program som passar din situation" },
+                { value: "sport", title: "Sport", desc: "Förbättra prestationen i din sport" }
               ].map((option) => (
                 <Card
                   key={option.value}
                   className={`p-6 cursor-pointer hover-elevate active-elevate-2 transition-all ${
-                    motivation === option.value ? "border-primary border-2" : ""
+                    motivationType === option.value ? "border-primary border-2" : ""
                   }`}
-                  onClick={() => setMotivation(option.value)}
+                  onClick={() => setMotivationType(option.value)}
                   data-testid={`option-motivation-${option.value}`}
                 >
                   <h3 className="font-semibold text-foreground mb-1">{option.title}</h3>
@@ -163,7 +173,7 @@ export default function AdjustTraining() {
             <Button
               className="w-full h-12 text-base font-semibold mt-6"
               onClick={() => setStep(2)}
-              disabled={!motivation}
+              disabled={!motivationType}
               data-testid="button-continue-motivation"
             >
               Fortsätt
@@ -171,7 +181,144 @@ export default function AdjustTraining() {
           </div>
         )}
 
-        {step === 2 && (
+        {step === 2 && motivationType === "sport" && (
+          <div className="space-y-6">
+            <div className="text-center mb-8">
+              <div className="text-4xl mb-4">⚽</div>
+              <h1 className="text-2xl font-bold text-foreground mb-2">
+                Vilken sport tränar du?
+              </h1>
+              <p className="text-muted-foreground">
+                Välj din huvudsport
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              {[
+                "Fotboll", 
+                "Innebandy", 
+                "Golf", 
+                "Ishockey", 
+                "Längdskidåkning", 
+                "Tennis", 
+                "Simning", 
+                "Basket", 
+                "Handboll", 
+                "Kampsport"
+              ].map((sport) => (
+                <Card
+                  key={sport}
+                  className={`p-4 cursor-pointer hover-elevate active-elevate-2 transition-all ${
+                    specificSport === sport ? "border-primary border-2" : ""
+                  }`}
+                  onClick={() => setSpecificSport(sport)}
+                  data-testid={`option-sport-${sport.toLowerCase()}`}
+                >
+                  <h3 className="font-medium text-foreground">{sport}</h3>
+                </Card>
+              ))}
+            </div>
+
+            <Button
+              className="w-full h-12 text-base font-semibold mt-6"
+              onClick={() => setStep(3)}
+              disabled={!specificSport}
+              data-testid="button-continue-sport"
+            >
+              Fortsätt
+            </Button>
+          </div>
+        )}
+
+        {step === 2 && motivationType !== "sport" && (
+          <div className="space-y-6">
+            <div className="text-center mb-8">
+              <div className="text-4xl mb-4">📊</div>
+              <h1 className="text-2xl font-bold text-foreground mb-2">
+                Vilken är din träningsnivå?
+              </h1>
+              <p className="text-muted-foreground">
+                Detta hjälper oss att anpassa programmet
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              {[
+                { value: "nybörjare", title: "Nybörjare", desc: "Ny till träning eller återkommer efter lång paus" },
+                { value: "van", title: "Van", desc: "Tränat regelbundet i 6+ månader" },
+                { value: "mycket_van", title: "Mycket van", desc: "Tränat konsekvent i 2+ år" },
+                { value: "elit", title: "Elit", desc: "Professionell eller tävlingsidrottare" }
+              ].map((option) => (
+                <Card
+                  key={option.value}
+                  className={`p-6 cursor-pointer hover-elevate active-elevate-2 transition-all ${
+                    trainingLevel === option.value ? "border-primary border-2" : ""
+                  }`}
+                  onClick={() => setTrainingLevel(option.value)}
+                  data-testid={`option-level-${option.value}`}
+                >
+                  <h3 className="font-semibold text-foreground mb-1">{option.title}</h3>
+                  <p className="text-sm text-muted-foreground">{option.desc}</p>
+                </Card>
+              ))}
+            </div>
+
+            <Button
+              className="w-full h-12 text-base font-semibold mt-6"
+              onClick={() => setStep(3)}
+              disabled={!trainingLevel}
+              data-testid="button-continue-level"
+            >
+              Fortsätt
+            </Button>
+          </div>
+        )}
+
+        {step === 3 && motivationType === "sport" && (
+          <div className="space-y-6">
+            <div className="text-center mb-8">
+              <div className="text-4xl mb-4">📊</div>
+              <h1 className="text-2xl font-bold text-foreground mb-2">
+                Vilken är din träningsnivå?
+              </h1>
+              <p className="text-muted-foreground">
+                Hur erfaren är du inom {specificSport}?
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              {[
+                { value: "nybörjare", title: "Nybörjare", desc: "Ny till sporten eller återkommer efter lång paus" },
+                { value: "van", title: "Van", desc: "Tränat regelbundet i 6+ månader" },
+                { value: "mycket_van", title: "Mycket van", desc: "Tränat konsekvent i 2+ år" },
+                { value: "elit", title: "Elit", desc: "Professionell eller tävlingsidrottare" }
+              ].map((option) => (
+                <Card
+                  key={option.value}
+                  className={`p-6 cursor-pointer hover-elevate active-elevate-2 transition-all ${
+                    trainingLevel === option.value ? "border-primary border-2" : ""
+                  }`}
+                  onClick={() => setTrainingLevel(option.value)}
+                  data-testid={`option-level-${option.value}`}
+                >
+                  <h3 className="font-semibold text-foreground mb-1">{option.title}</h3>
+                  <p className="text-sm text-muted-foreground">{option.desc}</p>
+                </Card>
+              ))}
+            </div>
+
+            <Button
+              className="w-full h-12 text-base font-semibold mt-6"
+              onClick={() => setStep(4)}
+              disabled={!trainingLevel}
+              data-testid="button-continue-sport-level"
+            >
+              Fortsätt
+            </Button>
+          </div>
+        )}
+
+        {step === 3 && motivationType !== "sport" && (
           <div className="space-y-6">
             <div className="mb-8">
               <h1 className="text-2xl font-bold text-foreground mb-2">
@@ -185,19 +332,8 @@ export default function AdjustTraining() {
             <div className="space-y-6">
               <div className="space-y-3">
                 <div className="flex justify-between items-center">
-                  <label className="text-foreground font-medium">
-                    Styrka
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="5"
-                    value={goalStrength}
-                    onChange={(e) => setGoalStrength(Math.max(0, Math.min(100, parseInt(e.target.value) || 0)))}
-                    className="w-16 h-8 px-2 text-sm text-foreground bg-card border border-card-border rounded-md text-center"
-                    data-testid="input-goal-strength"
-                  />
+                  <label className="text-foreground font-medium">Styrka</label>
+                  <span className="text-muted-foreground">{goalStrength}%</span>
                 </div>
                 <Slider
                   value={[goalStrength]}
@@ -211,16 +347,7 @@ export default function AdjustTraining() {
               <div className="space-y-3">
                 <div className="flex justify-between items-center">
                   <label className="text-foreground font-medium">Volym</label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="5"
-                    value={goalVolume}
-                    onChange={(e) => setGoalVolume(Math.max(0, Math.min(100, parseInt(e.target.value) || 0)))}
-                    className="w-16 h-8 px-2 text-sm text-foreground bg-card border border-card-border rounded-md text-center"
-                    data-testid="input-goal-volume"
-                  />
+                  <span className="text-muted-foreground">{goalVolume}%</span>
                 </div>
                 <Slider
                   value={[goalVolume]}
@@ -233,19 +360,8 @@ export default function AdjustTraining() {
 
               <div className="space-y-3">
                 <div className="flex justify-between items-center">
-                  <label className="text-foreground font-medium">
-                    Uthållighet
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="5"
-                    value={goalEndurance}
-                    onChange={(e) => setGoalEndurance(Math.max(0, Math.min(100, parseInt(e.target.value) || 0)))}
-                    className="w-16 h-8 px-2 text-sm text-foreground bg-card border border-card-border rounded-md text-center"
-                    data-testid="input-goal-endurance"
-                  />
+                  <label className="text-foreground font-medium">Uthållighet</label>
+                  <span className="text-muted-foreground">{goalEndurance}%</span>
                 </div>
                 <Slider
                   value={[goalEndurance]}
@@ -258,17 +374,8 @@ export default function AdjustTraining() {
 
               <div className="space-y-3">
                 <div className="flex justify-between items-center">
-                  <label className="text-foreground font-medium">Cardio</label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="5"
-                    value={goalCardio}
-                    onChange={(e) => setGoalCardio(Math.max(0, Math.min(100, parseInt(e.target.value) || 0)))}
-                    className="w-16 h-8 px-2 text-sm text-foreground bg-card border border-card-border rounded-md text-center"
-                    data-testid="input-goal-cardio"
-                  />
+                  <label className="text-foreground font-medium">Kondition</label>
+                  <span className="text-muted-foreground">{goalCardio}%</span>
                 </div>
                 <Slider
                   value={[goalCardio]}
@@ -282,7 +389,7 @@ export default function AdjustTraining() {
 
             <Button
               className="w-full h-12 text-base font-semibold mt-6"
-              onClick={() => setStep(3)}
+              onClick={() => setStep(4)}
               data-testid="button-continue-goals"
             >
               Fortsätt
@@ -290,7 +397,86 @@ export default function AdjustTraining() {
           </div>
         )}
 
-        {step === 3 && (
+        {step === 4 && motivationType === "sport" && (
+          <div className="space-y-6">
+            <div className="mb-8">
+              <h1 className="text-2xl font-bold text-foreground mb-2">
+                Träningsmål
+              </h1>
+              <p className="text-muted-foreground text-sm">
+                Justera reglagen för att ställa in ditt träningsfokus
+              </p>
+            </div>
+
+            <div className="space-y-6">
+              <div className="space-y-3">
+                <div className="flex justify-between items-center">
+                  <label className="text-foreground font-medium">Styrka</label>
+                  <span className="text-muted-foreground">{goalStrength}%</span>
+                </div>
+                <Slider
+                  value={[goalStrength]}
+                  onValueChange={(value) => setGoalStrength(value[0])}
+                  max={100}
+                  step={5}
+                  data-testid="slider-strength"
+                />
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex justify-between items-center">
+                  <label className="text-foreground font-medium">Volym</label>
+                  <span className="text-muted-foreground">{goalVolume}%</span>
+                </div>
+                <Slider
+                  value={[goalVolume]}
+                  onValueChange={(value) => setGoalVolume(value[0])}
+                  max={100}
+                  step={5}
+                  data-testid="slider-volume"
+                />
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex justify-between items-center">
+                  <label className="text-foreground font-medium">Uthållighet</label>
+                  <span className="text-muted-foreground">{goalEndurance}%</span>
+                </div>
+                <Slider
+                  value={[goalEndurance]}
+                  onValueChange={(value) => setGoalEndurance(value[0])}
+                  max={100}
+                  step={5}
+                  data-testid="slider-endurance"
+                />
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex justify-between items-center">
+                  <label className="text-foreground font-medium">Kondition</label>
+                  <span className="text-muted-foreground">{goalCardio}%</span>
+                </div>
+                <Slider
+                  value={[goalCardio]}
+                  onValueChange={(value) => setGoalCardio(value[0])}
+                  max={100}
+                  step={5}
+                  data-testid="slider-cardio"
+                />
+              </div>
+            </div>
+
+            <Button
+              className="w-full h-12 text-base font-semibold mt-6"
+              onClick={() => setStep(5)}
+              data-testid="button-continue-sport-goals"
+            >
+              Fortsätt
+            </Button>
+          </div>
+        )}
+
+        {step === 4 && motivationType !== "sport" && (
           <div className="space-y-6">
             <div className="mb-8">
               <h1 className="text-2xl font-bold text-foreground mb-2">
@@ -349,7 +535,7 @@ export default function AdjustTraining() {
 
             <Button
               className="w-full h-12 text-base font-semibold mt-6"
-              onClick={() => setStep(4)}
+              onClick={() => setStep(5)}
               data-testid="button-continue-schedule"
             >
               Fortsätt
@@ -357,7 +543,177 @@ export default function AdjustTraining() {
           </div>
         )}
 
-        {step === 4 && (
+        {step === 5 && motivationType === "sport" && (
+          <div className="space-y-6">
+            <div className="mb-8">
+              <h1 className="text-2xl font-bold text-foreground mb-2">
+                Träningsschema
+              </h1>
+              <p className="text-muted-foreground text-sm">
+                Hur ofta och hur länge vill du träna?
+              </p>
+            </div>
+
+            <div className="space-y-6">
+              <div className="space-y-3">
+                <label className="text-foreground font-medium">
+                  Pass per vecka
+                </label>
+                <div className="grid grid-cols-7 gap-2">
+                  {[1, 2, 3, 4, 5, 6, 7].map((num) => (
+                    <button
+                      key={num}
+                      onClick={() => setSessionsPerWeek(num)}
+                      className={`h-12 rounded-md border transition-all hover-elevate active-elevate-2 ${
+                        sessionsPerWeek === num
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-card border-card-border text-foreground"
+                      }`}
+                      data-testid={`button-sessions-${num}`}
+                    >
+                      {num}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <label className="text-foreground font-medium">
+                  Passlängd (minuter)
+                </label>
+                <div className="grid grid-cols-4 gap-2">
+                  {[30, 45, 60, 90].map((duration) => (
+                    <button
+                      key={duration}
+                      onClick={() => setSessionDuration(duration)}
+                      className={`h-12 rounded-md border transition-all hover-elevate active-elevate-2 ${
+                        sessionDuration === duration
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-card border-card-border text-foreground"
+                      }`}
+                      data-testid={`button-duration-${duration}`}
+                    >
+                      {duration}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <Button
+              className="w-full h-12 text-base font-semibold mt-6"
+              onClick={() => setStep(6)}
+              data-testid="button-continue-sport-schedule"
+            >
+              Fortsätt
+            </Button>
+          </div>
+        )}
+
+        {step === 5 && motivationType !== "sport" && (
+          <div className="space-y-6">
+            <div className="mb-8">
+              <h1 className="text-2xl font-bold text-foreground mb-2">
+                1RM-värden (valfritt)
+              </h1>
+              <p className="text-muted-foreground text-sm">
+                Ange dina one-rep max för bättre viktförslag under träning
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <label className="text-foreground font-medium text-sm">
+                  Bänkpress (kg)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={oneRmBench || ""}
+                  onChange={(e) => setOneRmBench(parseInt(e.target.value) || 0)}
+                  placeholder="0"
+                  className="w-full h-12 px-4 text-foreground bg-card border border-card-border rounded-md"
+                  data-testid="input-1rm-bench"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-foreground font-medium text-sm">
+                  Axelpress (kg)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={oneRmOhp || ""}
+                  onChange={(e) => setOneRmOhp(parseInt(e.target.value) || 0)}
+                  placeholder="0"
+                  className="w-full h-12 px-4 text-foreground bg-card border border-card-border rounded-md"
+                  data-testid="input-1rm-ohp"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-foreground font-medium text-sm">
+                  Marklyft (kg)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={oneRmDeadlift || ""}
+                  onChange={(e) => setOneRmDeadlift(parseInt(e.target.value) || 0)}
+                  placeholder="0"
+                  className="w-full h-12 px-4 text-foreground bg-card border border-card-border rounded-md"
+                  data-testid="input-1rm-deadlift"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-foreground font-medium text-sm">
+                  Knäböj (kg)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={oneRmSquat || ""}
+                  onChange={(e) => setOneRmSquat(parseInt(e.target.value) || 0)}
+                  placeholder="0"
+                  className="w-full h-12 px-4 text-foreground bg-card border border-card-border rounded-md"
+                  data-testid="input-1rm-squat"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-foreground font-medium text-sm">
+                  Latsdrag (kg)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={oneRmLatpull || ""}
+                  onChange={(e) => setOneRmLatpull(parseInt(e.target.value) || 0)}
+                  placeholder="0"
+                  className="w-full h-12 px-4 text-foreground bg-card border border-card-border rounded-md"
+                  data-testid="input-1rm-latpull"
+                />
+              </div>
+            </div>
+
+            <p className="text-xs text-muted-foreground italic">
+              💡 Vet du inte ditt 1RM? Lämna tomt så får du AI-baserade förslag istället.
+            </p>
+
+            <Button
+              className="w-full h-12 text-base font-semibold mt-6"
+              onClick={() => updateMutation.mutate()}
+              disabled={updateMutation.isPending}
+              data-testid="button-save-training"
+            >
+              {updateMutation.isPending ? "Sparar..." : "Spara ändringar"}
+            </Button>
+          </div>
+        )}
+
+        {step === 6 && motivationType === "sport" && (
           <div className="space-y-6">
             <div className="mb-8">
               <h1 className="text-2xl font-bold text-foreground mb-2">

@@ -296,6 +296,9 @@ export const insertUserProfileSchema = createInsertSchema(userProfiles).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
+}).extend({
+  motivationType: z.enum(["fitness", "rehabilitering", "hälsa_livsstil", "sport"]).optional(),
+  trainingLevel: z.enum(["nybörjare", "van", "mycket_van", "elit"]).optional(),
 });
 
 export const updateUserProfileSchema = z.object({

@@ -66,7 +66,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Check if training settings were updated
       const trainingSettingsChanged = !!(
+        validatedData.motivationType ||
         validatedData.trainingLevel ||
+        validatedData.specificSport ||
         validatedData.trainingGoals ||
         validatedData.goalStrength !== undefined ||
         validatedData.goalVolume !== undefined ||
@@ -120,7 +122,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.user.claims.sub;
       const { profile, equipment } = req.body;
 
-      if (!profile?.trainingGoals || !profile?.sessionsPerWeek || !profile?.sessionDuration) {
+      if (!profile?.motivationType || !profile?.trainingLevel || !profile?.sessionsPerWeek || !profile?.sessionDuration) {
         return res.status(400).json({ message: "Missing required profile fields" });
       }
 

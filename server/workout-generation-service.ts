@@ -20,6 +20,8 @@ export interface WorkoutGenerationInput {
   height_cm: number;
   training_level: string;
   main_goal: string;
+  motivation_type?: string;
+  specific_sport?: string;
   distribution: {
     strength_percent: number;
     hypertrophy_percent: number;
@@ -75,23 +77,36 @@ export class WorkoutGenerationService {
     };
     const gender = genderMap[profile.sex?.toLowerCase() || ''] || 'Annat';
 
-    // Map training goals to main_goal
+    // Map motivation type to main_goal (backwards compatible with old trainingGoals)
     const goalMap: Record<string, string> = {
-      'hälsa': 'Generell fitness',
+      'fitness': 'Generell fitness',
+      'rehabilitering': 'Rehabilitering',
+      'hälsa_livsstil': 'Hälsa och livsstil',
       'sport': 'Sportprestation',
+      // Old values for backwards compatibility
+      'hälsa': 'Generell fitness',
       'styrka': 'Muskelökning',
       'estetik': 'Muskelökning',
     };
-    const main_goal = goalMap[profile.trainingGoals?.toLowerCase() || ''] || 'Generell fitness';
+    const motivation_type = profile.motivationType || profile.trainingGoals || 'fitness';
+    const main_goal = goalMap[motivation_type.toLowerCase()] || 'Generell fitness';
 
-    // Determine training level based on available data
-    // If trainingLevel is set, use it; otherwise derive from experience
-    let training_level = profile.trainingLevel || 'Mellannivå';
+    // Map training level from Swedish to display format
+    const levelMap: Record<string, string> = {
+      'nybörjare': 'Nybörjare',
+      'van': 'Van',
+      'mycket_van': 'Mycket van',
+      'elit': 'Elit',
+      // Old values for backwards compatibility
+      'mellannivå': 'Van',
+      'avancerad': 'Mycket van',
+    };
+    let training_level = levelMap[profile.trainingLevel?.toLowerCase() || ''] || 'Van';
     
     // If no explicit training level and user has 1RM data, we can estimate
     if (!profile.trainingLevel && profile.oneRmBench) {
       // Basic heuristic: if they track 1RM, they're likely intermediate+
-      training_level = 'Mellannivå';
+      training_level = 'Van';
     }
 
     return {
@@ -101,6 +116,8 @@ export class WorkoutGenerationService {
       height_cm: profile.height || 175,
       training_level,
       main_goal,
+      motivation_type,
+      specific_sport: profile.specificSport || undefined,
       distribution: {
         strength_percent: profile.goalStrength || 50,
         hypertrophy_percent: profile.goalVolume || 50,
@@ -130,7 +147,7 @@ export class WorkoutGenerationService {
       .map(e => `"${e}"`)
       .join(',\n    ');
 
-    return JSON.stringify({
+    const promptData: any = {
       gender: data.gender,
       age: data.age,
       weight_kg: data.weight_kg,
@@ -146,7 +163,15 @@ export class WorkoutGenerationService {
       sessions_per_week: data.sessions_per_week,
       session_length_minutes: data.session_length_minutes,
       available_equipment: data.available_equipment,
-    }, null, 2) + '\n\nSkapa nu träningsprogrammet enligt schemat i systemmeddelandet ovan och returnera ENDAST JSON-objektet.';
+    };
+
+    // Add sport-specific information if available
+    if (data.motivation_type === "sport" && data.specific_sport) {
+      promptData.specific_sport = data.specific_sport;
+      promptData.sport_note = `Användaren tränar ${data.specific_sport} och behöver ett program som stödjer denna sport.`;
+    }
+
+    return JSON.stringify(promptData, null, 2) + '\n\nSkapa nu träningsprogrammet enligt schemat i systemmeddelandet ovan och returnera ENDAST JSON-objektet.';
   }
 
   /**
