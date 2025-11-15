@@ -180,15 +180,12 @@ export default function AdjustTraining() {
     },
     onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ["/api/profile"] });
-      toast({
-        title: "Uppdaterat",
-        description: "Dina träningsinställningar har uppdaterats. Genererar nya programförslag...",
-      });
       
-      // Generate new workout program with updated settings
-      await generateProgramMutation.mutateAsync();
+      // Start program generation in background (don't wait for it)
+      generateProgramMutation.mutate();
       
-      setLocation("/profile");
+      // Redirect to loading screen immediately
+      setLocation("/generating-program");
     },
     onError: (error: any) => {
       toast({
