@@ -5,6 +5,17 @@ export interface TrainingTip {
   category: "recovery" | "progression" | "safety" | "hydration" | "nutrition" | "motivation";
   message: string;
   icon: string;
+  /**
+   * Placement key for related promotional content/affiliate offers
+   * This allows showing context-relevant ads/products with each tip
+   * Example placements:
+   * - "tip-nutrition" -> Protein powder, supplements
+   * - "tip-recovery" -> Sleep trackers, foam rollers, massage guns
+   * - "tip-hydration" -> Water bottles, electrolytes
+   * - "tip-progression" -> Gym equipment, workout gear
+   * - "tip-safety" -> Protective gear, form guides
+   */
+  relatedPromoPlacement?: string;
 }
 
 /**
@@ -25,6 +36,7 @@ export function getPersonalizedTips(profile: UserProfile | undefined): TrainingT
       category: "recovery",
       message: `Som ${age}-åring är återhämtning avgörande. Se till att sova 7-8 timmar per natt och ät tillräckligt med protein (ca 1.6-2g per kg kroppsvikt) för att stödja muskelåterhämtning och bibehållen styrka.`,
       icon: "😴",
+      relatedPromoPlacement: "tip-recovery",
     });
   } else if (age >= 40) {
     tips.push({
@@ -32,6 +44,7 @@ export function getPersonalizedTips(profile: UserProfile | undefined): TrainingT
       category: "recovery",
       message: "Återhämtning blir viktigare med åldern. Sträva efter 7-9 timmars sömn och överväg aktiv återhämtning som lätt yoga eller promenader mellan intensiva pass.",
       icon: "😴",
+      relatedPromoPlacement: "tip-recovery",
     });
   } else {
     tips.push({
@@ -39,6 +52,7 @@ export function getPersonalizedTips(profile: UserProfile | undefined): TrainingT
       category: "recovery",
       message: "Optimera din återhämtning med tillräcklig sömn (7-9 timmar) och rätt näring. Din kropp bygger muskler när du vilar, inte när du tränar!",
       icon: "😴",
+      relatedPromoPlacement: "tip-recovery",
     });
   }
 
@@ -53,6 +67,7 @@ export function getPersonalizedTips(profile: UserProfile | undefined): TrainingT
       category: "progression",
       message: "För styrkeframsteg: Försök att successivt öka vikten eller antalet repetitioner varje vecka. Progressive overload är nyckeln till att bygga styrka över tid.",
       icon: "💪",
+      relatedPromoPlacement: "tip-progression",
     });
   }
 
@@ -62,6 +77,7 @@ export function getPersonalizedTips(profile: UserProfile | undefined): TrainingT
       category: "progression",
       message: "För ökad uthållighet: Öka gradvis tiden eller intensiteten i dina cardiopass. Försök att lägga till 5-10% volym per vecka.",
       icon: "🏃",
+      relatedPromoPlacement: "tip-progression",
     });
   }
 
@@ -71,6 +87,7 @@ export function getPersonalizedTips(profile: UserProfile | undefined): TrainingT
       category: "progression",
       message: "För muskelvolym: Fokusera på tid under spänning (8-12 reps) och se till att äta i ett litet kalorioverskott med tillräckligt protein.",
       icon: "🔥",
+      relatedPromoPlacement: "tip-progression",
     });
   }
 
@@ -81,6 +98,7 @@ export function getPersonalizedTips(profile: UserProfile | undefined): TrainingT
       category: "safety",
       message: "Lyssna noga på din kropp under rehabilitering. Om du känner smärta (inte bara obehag), stoppa övningen. Det är bättre att ta en extra vilodag än att riskera en skada.",
       icon: "⚠️",
+      relatedPromoPlacement: "tip-safety",
     });
   } else {
     tips.push({
@@ -88,6 +106,7 @@ export function getPersonalizedTips(profile: UserProfile | undefined): TrainingT
       category: "safety",
       message: "Skillnaden mellan produktiv ansträngning och smärta är viktig. Stoppa vid skarp smärta och konsultera en professionell om det upprepas.",
       icon: "⚠️",
+      relatedPromoPlacement: "tip-safety",
     });
   }
 
@@ -98,6 +117,7 @@ export function getPersonalizedTips(profile: UserProfile | undefined): TrainingT
       category: "hydration",
       message: "Hydrering påverkar prestanda mer än du tror. Drick vatten under och mellan passen. Mål: minst 2-3 liter per dag, mer vid intensiv träning.",
       icon: "💧",
+      relatedPromoPlacement: "tip-hydration",
     },
     {
       id: "nutrition-protein",
@@ -106,18 +126,21 @@ export function getPersonalizedTips(profile: UserProfile | undefined): TrainingT
         ? `Med ${profile.sessionsPerWeek} pass per vecka behöver din kropp tillräckligt bränsle. Prioritera protein efter träning och sprid ut intaget över dagen för bästa resultat.`
         : "Din kropp behöver tillräckligt bränsle för att bygga muskler. Prioritera protein efter träning och sprid ut intaget över dagen för bästa resultat.",
       icon: "🍗",
+      relatedPromoPlacement: "tip-nutrition",
     },
     {
       id: "consistency",
       category: "motivation",
       message: "Konsistens slår perfekt träning varje gång. Det är bättre med ett bra pass per vecka i ett år än perfekta pass i en månad.",
       icon: "🎯",
+      relatedPromoPlacement: "tip-motivation",
     },
     {
       id: "warmup",
       category: "safety",
       message: "Hoppa aldrig över uppvärmningen! 5-10 minuter kan förhindra skador och förbättra din prestation under passet.",
       icon: "🔥",
+      relatedPromoPlacement: "tip-safety",
     }
   );
 
@@ -128,6 +151,7 @@ export function getPersonalizedTips(profile: UserProfile | undefined): TrainingT
       category: "motivation",
       message: `Din träning är anpassad för ${profile.specificSport}. Kom ihåg att sportspecifik träning kompletterar, men inte ersätter, grundläggande styrka och kondition.`,
       icon: "⚽",
+      relatedPromoPlacement: "tip-sport-specific",
     });
   }
 
@@ -141,12 +165,14 @@ function getDefaultTips(): TrainingTip[] {
       category: "motivation",
       message: "Träningsdag! Mät effekten av din aktivitet genom att ansluta din pulsmätare.",
       icon: "💪",
+      relatedPromoPlacement: "tip-motivation",
     },
     {
       id: "default-hydration",
       category: "hydration",
       message: "Glöm inte att dricka vatten! Hydrering är avgörande för prestanda och återhämtning.",
       icon: "💧",
+      relatedPromoPlacement: "tip-hydration",
     },
   ];
 }

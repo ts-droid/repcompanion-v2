@@ -498,6 +498,11 @@ export type GenerateProgramRequest = z.infer<typeof generateProgramRequestSchema
 // Promo tracking schemas
 export const trackPromoImpressionSchema = z.object({
   placement: z.string().min(1),
+  metadata: z.record(z.unknown()).optional(),
+});
+
+export const trackAffiliateClickSchema = z.object({
+  metadata: z.record(z.unknown()).optional(),
 });
 
 export const promoIdParamSchema = z.object({
@@ -509,5 +514,6 @@ export const promoPlacementParamSchema = z.object({
 });
 
 export type TrackPromoImpression = z.infer<typeof trackPromoImpressionSchema>;
+export type TrackAffiliateClick = z.infer<typeof trackAffiliateClickSchema>;
 export type PromoIdParam = z.infer<typeof promoIdParamSchema>;
 export type PromoPlacementParam = z.infer<typeof promoPlacementParamSchema>;

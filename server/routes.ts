@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { isAuthenticatedOrDev } from "./devAuth";
-import { insertUserProfileSchema, updateUserProfileSchema, insertGymSchema, updateGymSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema, updateExerciseLogSchema, suggestAlternativeRequestSchema, suggestAlternativeResponseSchema, trackPromoImpressionSchema, insertNotificationPreferencesSchema, promoIdParamSchema, promoPlacementParamSchema, generateProgramRequestSchema } from "@shared/schema";
+import { insertUserProfileSchema, updateUserProfileSchema, insertGymSchema, updateGymSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema, updateExerciseLogSchema, suggestAlternativeRequestSchema, suggestAlternativeResponseSchema, trackPromoImpressionSchema, trackAffiliateClickSchema, insertNotificationPreferencesSchema, promoIdParamSchema, promoPlacementParamSchema, generateProgramRequestSchema } from "@shared/schema";
 import { ZodError } from "zod";
 import { generateWorkoutProgram, generateWorkoutProgramWithReasoner } from "./ai-service";
 import { recognizeEquipmentFromImage } from "./roboflow-service";
@@ -868,7 +868,7 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
         return res.status(404).json({ message: "Promo not found" });
       }
       
-      await promoService.trackImpression(userId, validatedParams.id, validatedBody.placement);
+      await promoService.trackImpression(userId, validatedParams.id, validatedBody.placement, validatedBody.metadata);
       res.json({ success: true });
     } catch (error) {
       if (error instanceof ZodError) {
@@ -883,13 +883,14 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
     try {
       const userId = req.user.claims.sub;
       const validatedParams = promoIdParamSchema.parse(req.params);
+      const validatedBody = trackAffiliateClickSchema.parse(req.body);
       
       const promo = await storage.getPromo(validatedParams.id);
       if (!promo || !promo.ctaUrl) {
         return res.status(404).json({ message: "Promo not found or has no URL" });
       }
       
-      await promoService.trackClick(userId, validatedParams.id, promo.ctaUrl);
+      await promoService.trackClick(userId, validatedParams.id, promo.ctaUrl, validatedBody.metadata);
       
       res.json({ redirectUrl: promo.ctaUrl });
     } catch (error) {

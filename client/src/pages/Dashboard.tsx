@@ -192,12 +192,22 @@ export default function Dashboard() {
           </div>
 
           {showNotification && currentTip && (
-            <div className="px-4 mt-6">
+            <div className="px-4 mt-6 space-y-3">
               <NotificationBanner
                 message={currentTip.message}
                 icon={currentTip.icon}
                 onDismiss={handleDismissTip}
               />
+              {/* Show related promo/affiliate content if available */}
+              {currentTip.relatedPromoPlacement && (
+                <PromoCard 
+                  placement={currentTip.relatedPromoPlacement}
+                  metadata={{ 
+                    tipId: currentTip.id,
+                    tipCategory: currentTip.category
+                  }}
+                />
+              )}
             </div>
           )}
 

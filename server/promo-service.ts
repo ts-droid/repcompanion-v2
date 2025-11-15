@@ -55,21 +55,21 @@ export class PromoService {
     return recentImpressions.length === 0;
   }
 
-  async trackImpression(userId: string, promoId: string, placement: string): Promise<void> {
+  async trackImpression(userId: string, promoId: string, placement: string, metadata?: Record<string, unknown>): Promise<void> {
     await storage.trackPromoImpression({
       userId,
       promoId,
       placement,
-      metadata: null,
+      metadata: metadata || null,
     });
   }
 
-  async trackClick(userId: string, promoId: string, clickedUrl: string): Promise<void> {
+  async trackClick(userId: string, promoId: string, clickedUrl: string, metadata?: Record<string, unknown>): Promise<void> {
     await storage.trackAffiliateClick({
       userId,
       promoId,
       clickedUrl,
-      metadata: null,
+      metadata: metadata || null,
     });
   }
 }

@@ -9,9 +9,10 @@ import type { PromoContent } from "@shared/schema";
 interface PromoCardProps {
   placement: string;
   className?: string;
+  metadata?: Record<string, unknown>;
 }
 
-export function PromoCard({ placement, className }: PromoCardProps) {
+export function PromoCard({ placement, className, metadata }: PromoCardProps) {
   const { data: promo, isLoading } = useQuery<PromoContent | null>({
     queryKey: ["/api/promos", placement],
     queryFn: async () => {
@@ -22,7 +23,10 @@ export function PromoCard({ placement, className }: PromoCardProps) {
 
   const trackImpressionMutation = useMutation({
     mutationFn: async (promoId: string) => {
-      return apiRequest("POST", `/api/promos/${promoId}/impression`, { placement });
+      return apiRequest("POST", `/api/promos/${promoId}/impression`, { 
+        placement,
+        metadata: metadata || {}
+      });
     },
   });
 
@@ -34,7 +38,9 @@ export function PromoCard({ placement, className }: PromoCardProps) {
 
   const trackClickMutation = useMutation({
     mutationFn: async (promoId: string) => {
-      return apiRequest("POST", `/api/affiliate/click/${promoId}`);
+      return apiRequest("POST", `/api/affiliate/click/${promoId}`, {
+        metadata: metadata || {}
+      });
     },
     onSuccess: async (response) => {
       const data = await response.json();
