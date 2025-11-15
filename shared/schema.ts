@@ -53,8 +53,10 @@ export const userProfiles = pgTable("user_profiles", {
   oneRmLatpull: integer("one_rm_latpull"),
   
   // Training preferences
+  motivationType: varchar("motivation_type", { length: 50 }),
   trainingGoals: varchar("training_goals", { length: 50 }),
   trainingLevel: varchar("training_level", { length: 20 }),
+  specificSport: varchar("specific_sport", { length: 100 }),
   goalStrength: integer("goal_strength").default(50),
   goalVolume: integer("goal_volume").default(50),
   goalEndurance: integer("goal_endurance").default(50),
@@ -297,8 +299,10 @@ export const insertUserProfileSchema = createInsertSchema(userProfiles).omit({
 });
 
 export const updateUserProfileSchema = z.object({
+  motivationType: z.enum(["fitness", "rehabilitering", "hälsa_livsstil", "sport"]).optional(),
   trainingGoals: z.string().optional(),
-  trainingLevel: z.enum(["Nybörjare", "Mellannivå", "Avancerad"]).optional(),
+  trainingLevel: z.enum(["nybörjare", "van", "mycket_van", "elit"]).optional(),
+  specificSport: z.string().optional(),
   goalStrength: z.number().min(0).max(100).optional(),
   goalVolume: z.number().min(0).max(100).optional(),
   goalEndurance: z.number().min(0).max(100).optional(),

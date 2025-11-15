@@ -14,9 +14,10 @@ export default function Onboarding() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [step, setStep] = useState(1);
-  const totalSteps = 5;
-
-  const [motivation, setMotivation] = useState<string>("");
+  
+  const [motivationType, setMotivationType] = useState<string>("");
+  const [specificSport, setSpecificSport] = useState<string>("");
+  const [trainingLevel, setTrainingLevel] = useState<string>("");
   const [appleHealthConnected, setAppleHealthConnected] = useState(false);
   const [goalStrength, setGoalStrength] = useState(50);
   const [goalVolume, setGoalVolume] = useState(50);
@@ -24,31 +25,50 @@ export default function Onboarding() {
   const [goalCardio, setGoalCardio] = useState(50);
   const [sessionsPerWeek, setSessionsPerWeek] = useState(3);
   const [sessionDuration, setSessionDuration] = useState(60);
+  const [oneRmBench, setOneRmBench] = useState<number | undefined>();
+  const [oneRmOhp, setOneRmOhp] = useState<number | undefined>();
+  const [oneRmDeadlift, setOneRmDeadlift] = useState<number | undefined>();
+  const [oneRmSquat, setOneRmSquat] = useState<number | undefined>();
+  const [oneRmLatpull, setOneRmLatpull] = useState<number | undefined>();
   const [selectedEquipment, setSelectedEquipment] = useState<string[]>([]);
   const [scannerOpen, setScannerOpen] = useState(false);
 
+  const totalSteps = motivationType === "sport" ? 7 : 6;
   const progressPercentage = (step / totalSteps) * 100;
 
   const completeMutation = useMutation({
     mutationFn: async () => {
-      if (!motivation || sessionsPerWeek < 1 || sessionsPerWeek > 7 || sessionDuration < 15) {
+      if (!motivationType || !trainingLevel || sessionsPerWeek < 1 || sessionsPerWeek > 7 || sessionDuration < 15) {
         throw new Error("Please complete all required fields correctly");
       }
 
+      const profile: any = {
+        motivationType,
+        trainingLevel,
+        goalStrength: Math.max(0, Math.min(100, goalStrength)),
+        goalVolume: Math.max(0, Math.min(100, goalVolume)),
+        goalEndurance: Math.max(0, Math.min(100, goalEndurance)),
+        goalCardio: Math.max(0, Math.min(100, goalCardio)),
+        sessionsPerWeek: Math.max(1, Math.min(7, sessionsPerWeek)),
+        sessionDuration: Math.max(15, Math.min(180, sessionDuration)),
+        restTime: 60,
+        onboardingCompleted: true,
+        appleHealthConnected,
+        equipmentRegistered: selectedEquipment.length > 0,
+      };
+
+      if (motivationType === "sport" && specificSport) {
+        profile.specificSport = specificSport;
+      }
+
+      if (oneRmBench) profile.oneRmBench = oneRmBench;
+      if (oneRmOhp) profile.oneRmOhp = oneRmOhp;
+      if (oneRmDeadlift) profile.oneRmDeadlift = oneRmDeadlift;
+      if (oneRmSquat) profile.oneRmSquat = oneRmSquat;
+      if (oneRmLatpull) profile.oneRmLatpull = oneRmLatpull;
+
       const payload = {
-        profile: {
-          trainingGoals: motivation,
-          goalStrength: Math.max(0, Math.min(100, goalStrength)),
-          goalVolume: Math.max(0, Math.min(100, goalVolume)),
-          goalEndurance: Math.max(0, Math.min(100, goalEndurance)),
-          goalCardio: Math.max(0, Math.min(100, goalCardio)),
-          sessionsPerWeek: Math.max(1, Math.min(7, sessionsPerWeek)),
-          sessionDuration: Math.max(15, Math.min(180, sessionDuration)),
-          restTime: 60,
-          onboardingCompleted: true,
-          appleHealthConnected,
-          equipmentRegistered: selectedEquipment.length > 0,
-        },
+        profile,
         equipment: selectedEquipment,
       };
 
@@ -117,25 +137,26 @@ export default function Onboarding() {
             <div className="text-center mb-8">
               <div className="text-4xl mb-4">💪</div>
               <h1 className="text-2xl font-bold text-foreground mb-2">
-                What motivates you to move?
+                Vad motiverar dig att träna?
               </h1>
               <p className="text-muted-foreground">
-                Choose your primary fitness goal
+                Välj ditt primära träningsmål
               </p>
             </div>
 
             <div className="space-y-4">
               {[
-                { value: "fitness", title: "Fitness", desc: "Get in shape and feel better" },
-                { value: "sport", title: "Sport", desc: "Improve performance in your favorite sport" },
-                { value: "health", title: "Health & Lifestyle", desc: "Train with a program that fits your medical condition" }
+                { value: "fitness", title: "Fitness", desc: "Komma i form och må bättre" },
+                { value: "rehabilitering", title: "Rehabilitering", desc: "Återhämta och stärka efter skada" },
+                { value: "hälsa_livsstil", title: "Hälsa & Livsstil", desc: "Träna med ett program som passar din situation" },
+                { value: "sport", title: "Sport", desc: "Förbättra prestationen i din sport" }
               ].map((option) => (
                 <Card
                   key={option.value}
                   className={`p-6 cursor-pointer hover-elevate active-elevate-2 transition-all ${
-                    motivation === option.value ? "border-primary border-2" : ""
+                    motivationType === option.value ? "border-primary border-2" : ""
                   }`}
-                  onClick={() => setMotivation(option.value)}
+                  onClick={() => setMotivationType(option.value)}
                   data-testid={`option-motivation-${option.value}`}
                 >
                   <h3 className="font-semibold text-foreground mb-1">{option.title}</h3>
@@ -147,16 +168,153 @@ export default function Onboarding() {
             <Button
               className="w-full h-12 text-base font-semibold mt-6"
               onClick={() => setStep(2)}
-              disabled={!motivation}
+              disabled={!motivationType}
               data-testid="button-continue-motivation"
             >
-              Continue
+              Fortsätt
             </Button>
 
           </div>
         )}
 
-        {step === 2 && (
+        {step === 2 && motivationType === "sport" && (
+          <div className="space-y-6">
+            <div className="text-center mb-8">
+              <div className="text-4xl mb-4">⚽</div>
+              <h1 className="text-2xl font-bold text-foreground mb-2">
+                Vilken sport tränar du?
+              </h1>
+              <p className="text-muted-foreground">
+                Välj din huvudsport
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              {[
+                "Fotboll", 
+                "Innebandy", 
+                "Golf", 
+                "Ishockey", 
+                "Längdskidåkning", 
+                "Tennis", 
+                "Simning", 
+                "Basket", 
+                "Handboll", 
+                "Kampsport"
+              ].map((sport) => (
+                <Card
+                  key={sport}
+                  className={`p-4 cursor-pointer hover-elevate active-elevate-2 transition-all ${
+                    specificSport === sport ? "border-primary border-2" : ""
+                  }`}
+                  onClick={() => setSpecificSport(sport)}
+                  data-testid={`option-sport-${sport.toLowerCase()}`}
+                >
+                  <h3 className="font-medium text-foreground">{sport}</h3>
+                </Card>
+              ))}
+            </div>
+
+            <Button
+              className="w-full h-12 text-base font-semibold mt-6"
+              onClick={() => setStep(3)}
+              disabled={!specificSport}
+              data-testid="button-continue-sport"
+            >
+              Fortsätt
+            </Button>
+          </div>
+        )}
+
+        {step === 2 && motivationType !== "sport" && (
+          <div className="space-y-6">
+            <div className="text-center mb-8">
+              <div className="text-4xl mb-4">📊</div>
+              <h1 className="text-2xl font-bold text-foreground mb-2">
+                Vilken är din träningsnivå?
+              </h1>
+              <p className="text-muted-foreground">
+                Detta hjälper oss att anpassa programmet
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              {[
+                { value: "nybörjare", title: "Nybörjare", desc: "Ny till träning eller återkommer efter lång paus" },
+                { value: "van", title: "Van", desc: "Tränat regelbundet i 6+ månader" },
+                { value: "mycket_van", title: "Mycket van", desc: "Tränat konsekvent i 2+ år" },
+                { value: "elit", title: "Elit", desc: "Professionell eller tävlingsidrottare" }
+              ].map((option) => (
+                <Card
+                  key={option.value}
+                  className={`p-6 cursor-pointer hover-elevate active-elevate-2 transition-all ${
+                    trainingLevel === option.value ? "border-primary border-2" : ""
+                  }`}
+                  onClick={() => setTrainingLevel(option.value)}
+                  data-testid={`option-level-${option.value}`}
+                >
+                  <h3 className="font-semibold text-foreground mb-1">{option.title}</h3>
+                  <p className="text-sm text-muted-foreground">{option.desc}</p>
+                </Card>
+              ))}
+            </div>
+
+            <Button
+              className="w-full h-12 text-base font-semibold mt-6"
+              onClick={() => setStep(3)}
+              disabled={!trainingLevel}
+              data-testid="button-continue-level"
+            >
+              Fortsätt
+            </Button>
+          </div>
+        )}
+
+        {step === 3 && motivationType === "sport" && (
+          <div className="space-y-6">
+            <div className="text-center mb-8">
+              <div className="text-4xl mb-4">📊</div>
+              <h1 className="text-2xl font-bold text-foreground mb-2">
+                Vilken är din träningsnivå?
+              </h1>
+              <p className="text-muted-foreground">
+                Hur erfaren är du inom {specificSport}?
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              {[
+                { value: "nybörjare", title: "Nybörjare", desc: "Ny till sporten eller återkommer efter lång paus" },
+                { value: "van", title: "Van", desc: "Tränat regelbundet i 6+ månader" },
+                { value: "mycket_van", title: "Mycket van", desc: "Tränat konsekvent i 2+ år" },
+                { value: "elit", title: "Elit", desc: "Professionell eller tävlingsidrottare" }
+              ].map((option) => (
+                <Card
+                  key={option.value}
+                  className={`p-6 cursor-pointer hover-elevate active-elevate-2 transition-all ${
+                    trainingLevel === option.value ? "border-primary border-2" : ""
+                  }`}
+                  onClick={() => setTrainingLevel(option.value)}
+                  data-testid={`option-level-${option.value}`}
+                >
+                  <h3 className="font-semibold text-foreground mb-1">{option.title}</h3>
+                  <p className="text-sm text-muted-foreground">{option.desc}</p>
+                </Card>
+              ))}
+            </div>
+
+            <Button
+              className="w-full h-12 text-base font-semibold mt-6"
+              onClick={() => setStep(4)}
+              disabled={!trainingLevel}
+              data-testid="button-continue-sport-level"
+            >
+              Fortsätt
+            </Button>
+          </div>
+        )}
+
+        {step === 3 && motivationType !== "sport" && (
           <div className="min-h-[80vh] flex flex-col">
             <div className="flex-1 flex flex-col items-center justify-center text-center">
               <div className="w-20 h-20 bg-card rounded-3xl flex items-center justify-center mb-6">
@@ -203,7 +361,7 @@ export default function Onboarding() {
                 className="w-full h-12 text-base font-semibold"
                 onClick={() => {
                   setAppleHealthConnected(true);
-                  setStep(3);
+                  setStep(4);
                 }}
                 data-testid="button-allow-health"
               >
@@ -214,7 +372,7 @@ export default function Onboarding() {
                 className="w-full h-12 text-base font-semibold"
                 onClick={() => {
                   setAppleHealthConnected(false);
-                  setStep(3);
+                  setStep(4);
                 }}
                 data-testid="button-deny-health"
               >
@@ -224,14 +382,82 @@ export default function Onboarding() {
           </div>
         )}
 
-        {step === 3 && (
+        {step === 4 && motivationType === "sport" && (
+          <div className="min-h-[80vh] flex flex-col">
+            <div className="flex-1 flex flex-col items-center justify-center text-center">
+              <div className="w-20 h-20 bg-card rounded-3xl flex items-center justify-center mb-6">
+                <Heart className="w-10 h-10 text-destructive fill-destructive" />
+              </div>
+
+              <h1 className="text-2xl font-bold text-foreground mb-2">
+                Health Access
+              </h1>
+              <p className="text-muted-foreground mb-8 max-w-sm">
+                Connect to Apple Health to track your fitness metrics
+              </p>
+
+              <div className="w-full space-y-3 mb-8">
+                <div className="flex items-center gap-3 text-left">
+                  <Flame className="w-5 h-5 text-primary flex-shrink-0" />
+                  <span className="text-sm text-foreground">
+                    Active Energy Burned
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 text-left">
+                  <Activity className="w-5 h-5 text-primary flex-shrink-0" />
+                  <span className="text-sm text-foreground">
+                    Walking & Running Distance
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 text-left">
+                  <TrendingUp className="w-5 h-5 text-primary flex-shrink-0" />
+                  <span className="text-sm text-foreground">Steps</span>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-2 text-xs text-muted-foreground max-w-sm">
+                <Lock className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                <p className="text-left">
+                  Your health data is encrypted and never shared with third
+                  parties
+                </p>
+              </div>
+            </div>
+
+            <div className="w-full space-y-3">
+              <Button
+                className="w-full h-12 text-base font-semibold"
+                onClick={() => {
+                  setAppleHealthConnected(true);
+                  setStep(5);
+                }}
+                data-testid="button-allow-health"
+              >
+                Allow
+              </Button>
+              <Button
+                variant="ghost"
+                className="w-full h-12 text-base font-semibold"
+                onClick={() => {
+                  setAppleHealthConnected(false);
+                  setStep(5);
+                }}
+                data-testid="button-deny-health"
+              >
+                Skip for now
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {step === 4 && motivationType !== "sport" && (
           <div className="space-y-6">
             <div className="mb-8">
               <h1 className="text-2xl font-bold text-foreground mb-2">
-                Training Goals
+                Träningsmål
               </h1>
               <p className="text-muted-foreground text-sm">
-                Adjust the sliders to set your training focus
+                Justera reglagen för att ställa in ditt träningsfokus
               </p>
             </div>
 
@@ -301,29 +527,108 @@ export default function Onboarding() {
 
             <Button
               className="w-full h-12 text-base font-semibold mt-6"
-              onClick={() => setStep(4)}
+              onClick={() => setStep(5)}
               data-testid="button-continue-goals"
             >
-              Continue
+              Fortsätt
             </Button>
           </div>
         )}
 
-        {step === 4 && (
+        {step === 5 && motivationType === "sport" && (
           <div className="space-y-6">
             <div className="mb-8">
               <h1 className="text-2xl font-bold text-foreground mb-2">
-                Training Schedule
+                Träningsmål
               </h1>
               <p className="text-muted-foreground text-sm">
-                How often and how long do you want to train?
+                Justera reglagen för att ställa in ditt träningsfokus
+              </p>
+            </div>
+
+            <div className="space-y-6">
+              <div className="space-y-3">
+                <div className="flex justify-between items-center">
+                  <label className="text-foreground font-medium">Styrka</label>
+                  <span className="text-muted-foreground">{goalStrength}%</span>
+                </div>
+                <Slider
+                  value={[goalStrength]}
+                  onValueChange={(value) => setGoalStrength(value[0])}
+                  max={100}
+                  step={5}
+                  data-testid="slider-strength"
+                />
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex justify-between items-center">
+                  <label className="text-foreground font-medium">Volym</label>
+                  <span className="text-muted-foreground">{goalVolume}%</span>
+                </div>
+                <Slider
+                  value={[goalVolume]}
+                  onValueChange={(value) => setGoalVolume(value[0])}
+                  max={100}
+                  step={5}
+                  data-testid="slider-volume"
+                />
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex justify-between items-center">
+                  <label className="text-foreground font-medium">Uthållighet</label>
+                  <span className="text-muted-foreground">{goalEndurance}%</span>
+                </div>
+                <Slider
+                  value={[goalEndurance]}
+                  onValueChange={(value) => setGoalEndurance(value[0])}
+                  max={100}
+                  step={5}
+                  data-testid="slider-endurance"
+                />
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex justify-between items-center">
+                  <label className="text-foreground font-medium">Kondition</label>
+                  <span className="text-muted-foreground">{goalCardio}%</span>
+                </div>
+                <Slider
+                  value={[goalCardio]}
+                  onValueChange={(value) => setGoalCardio(value[0])}
+                  max={100}
+                  step={5}
+                  data-testid="slider-cardio"
+                />
+              </div>
+            </div>
+
+            <Button
+              className="w-full h-12 text-base font-semibold mt-6"
+              onClick={() => setStep(6)}
+              data-testid="button-continue-sport-goals"
+            >
+              Fortsätt
+            </Button>
+          </div>
+        )}
+
+        {step === 5 && motivationType !== "sport" && (
+          <div className="space-y-6">
+            <div className="mb-8">
+              <h1 className="text-2xl font-bold text-foreground mb-2">
+                Träningsschema
+              </h1>
+              <p className="text-muted-foreground text-sm">
+                Hur ofta och hur länge vill du träna?
               </p>
             </div>
 
             <div className="space-y-6">
               <div className="space-y-3">
                 <label className="text-foreground font-medium">
-                  Sessions per week
+                  Pass per vecka
                 </label>
                 <div className="grid grid-cols-7 gap-2">
                   {[1, 2, 3, 4, 5, 6, 7].map((num) => (
@@ -345,7 +650,7 @@ export default function Onboarding() {
 
               <div className="space-y-3">
                 <label className="text-foreground font-medium">
-                  Session duration (minutes)
+                  Passlängd (minuter)
                 </label>
                 <div className="grid grid-cols-4 gap-2">
                   {[30, 45, 60, 90].map((duration) => (
@@ -368,22 +673,89 @@ export default function Onboarding() {
 
             <Button
               className="w-full h-12 text-base font-semibold mt-6"
-              onClick={() => setStep(5)}
+              onClick={() => setStep(6)}
               data-testid="button-continue-schedule"
             >
-              Continue
+              Fortsätt
             </Button>
           </div>
         )}
 
-        {step === 5 && (
+        {step === 6 && motivationType === "sport" && (
+          <div className="space-y-6">
+            <div className="mb-8">
+              <h1 className="text-2xl font-bold text-foreground mb-2">
+                Träningsschema
+              </h1>
+              <p className="text-muted-foreground text-sm">
+                Hur ofta och hur länge vill du träna?
+              </p>
+            </div>
+
+            <div className="space-y-6">
+              <div className="space-y-3">
+                <label className="text-foreground font-medium">
+                  Pass per vecka
+                </label>
+                <div className="grid grid-cols-7 gap-2">
+                  {[1, 2, 3, 4, 5, 6, 7].map((num) => (
+                    <button
+                      key={num}
+                      onClick={() => setSessionsPerWeek(num)}
+                      className={`h-12 rounded-md border transition-all hover-elevate active-elevate-2 ${
+                        sessionsPerWeek === num
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-card border-card-border text-foreground"
+                      }`}
+                      data-testid={`button-sessions-${num}`}
+                    >
+                      {num}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <label className="text-foreground font-medium">
+                  Passlängd (minuter)
+                </label>
+                <div className="grid grid-cols-4 gap-2">
+                  {[30, 45, 60, 90].map((duration) => (
+                    <button
+                      key={duration}
+                      onClick={() => setSessionDuration(duration)}
+                      className={`h-12 rounded-md border transition-all hover-elevate active-elevate-2 ${
+                        sessionDuration === duration
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-card border-card-border text-foreground"
+                      }`}
+                      data-testid={`button-duration-${duration}`}
+                    >
+                      {duration}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <Button
+              className="w-full h-12 text-base font-semibold mt-6"
+              onClick={() => setStep(7)}
+              data-testid="button-continue-sport-schedule"
+            >
+              Fortsätt
+            </Button>
+          </div>
+        )}
+
+        {step === 6 && motivationType !== "sport" && (
           <div className="space-y-6">
             <div className="mb-6">
               <h1 className="text-2xl font-bold text-foreground mb-2">
-                Available Equipment
+                Tillgänglig utrustning
               </h1>
               <p className="text-muted-foreground text-sm">
-                Scan equipment with your camera or select manually
+                Skanna utrustning med kamera eller välj manuellt
               </p>
             </div>
 
@@ -450,7 +822,86 @@ export default function Onboarding() {
               disabled={completeMutation.isPending}
               data-testid="button-complete-onboarding"
             >
-              {completeMutation.isPending ? "Setting up..." : "Complete Setup"}
+              {completeMutation.isPending ? "Konfigurerar..." : "Slutför"}
+            </Button>
+          </div>
+        )}
+
+        {step === 7 && motivationType === "sport" && (
+          <div className="space-y-6">
+            <div className="mb-6">
+              <h1 className="text-2xl font-bold text-foreground mb-2">
+                Tillgänglig utrustning
+              </h1>
+              <p className="text-muted-foreground text-sm">
+                Skanna utrustning med kamera eller välj manuellt
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              <div className="bg-primary/5 border border-primary/20 rounded-lg p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <Sparkles className="w-5 h-5 text-primary" />
+                  <span className="text-sm font-semibold text-foreground">Rekommenderad metod</span>
+                </div>
+                <p className="text-xs text-muted-foreground mb-4">
+                  Använd AI för att automatiskt känna igen utrustning genom att ta ett foto
+                </p>
+                <Button
+                  onClick={() => setScannerOpen(true)}
+                  className="w-full h-12 text-base font-semibold"
+                  data-testid="button-scan-equipment"
+                >
+                  <Scan className="w-5 h-5 mr-2" />
+                  Skanna med kamera
+                </Button>
+              </div>
+
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-border"></div>
+                </div>
+                <div className="relative flex justify-center text-xs">
+                  <span className="bg-background px-2 text-muted-foreground">Eller välj manuellt</span>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <Grid3x3 className="w-4 h-4 text-muted-foreground" />
+                  <span className="text-sm text-muted-foreground">Bläddra bland all utrustning</span>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  {equipmentOptions.map((equipment) => (
+                    <button
+                      key={equipment}
+                      onClick={() => toggleEquipment(equipment)}
+                      className={`p-4 rounded-lg border text-left transition-all hover-elevate active-elevate-2 relative ${
+                        selectedEquipment.includes(equipment)
+                          ? "bg-primary/10 border-primary"
+                          : "bg-card border-card-border"
+                      }`}
+                      data-testid={`equipment-${equipment.toLowerCase().replace(/\s+/g, "-")}`}
+                    >
+                      <span className="text-foreground font-medium text-sm">
+                        {equipment}
+                      </span>
+                      {selectedEquipment.includes(equipment) && (
+                        <Check className="w-4 h-4 text-primary absolute top-2 right-2" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <Button
+              className="w-full h-12 text-base font-semibold mt-6"
+              onClick={() => completeMutation.mutate()}
+              disabled={completeMutation.isPending}
+              data-testid="button-complete-onboarding"
+            >
+              {completeMutation.isPending ? "Konfigurerar..." : "Slutför"}
             </Button>
           </div>
         )}
