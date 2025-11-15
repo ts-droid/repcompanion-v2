@@ -17,10 +17,10 @@ export default function AdjustTraining() {
   const [motivationType, setMotivationType] = useState<string>("");
   const [trainingLevel, setTrainingLevel] = useState<string>("");
   const [specificSport, setSpecificSport] = useState<string>("");
-  const [goalStrength, setGoalStrength] = useState(50);
-  const [goalVolume, setGoalVolume] = useState(50);
-  const [goalEndurance, setGoalEndurance] = useState(50);
-  const [goalCardio, setGoalCardio] = useState(50);
+  const [goalStrength, setGoalStrength] = useState(25);
+  const [goalVolume, setGoalVolume] = useState(25);
+  const [goalEndurance, setGoalEndurance] = useState(25);
+  const [goalCardio, setGoalCardio] = useState(25);
   const [sessionsPerWeek, setSessionsPerWeek] = useState(3);
   const [sessionDuration, setSessionDuration] = useState(60);
   
