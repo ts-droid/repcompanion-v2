@@ -171,7 +171,16 @@ export default function AdjustTraining() {
                   <label className="text-foreground font-medium">
                     Styrka
                   </label>
-                  <span className="text-muted-foreground">{goalStrength}%</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="5"
+                    value={goalStrength}
+                    onChange={(e) => setGoalStrength(Math.max(0, Math.min(100, parseInt(e.target.value) || 0)))}
+                    className="w-16 h-8 px-2 text-sm text-foreground bg-card border border-card-border rounded-md text-center"
+                    data-testid="input-goal-strength"
+                  />
                 </div>
                 <Slider
                   value={[goalStrength]}
@@ -185,7 +194,16 @@ export default function AdjustTraining() {
               <div className="space-y-3">
                 <div className="flex justify-between items-center">
                   <label className="text-foreground font-medium">Volym</label>
-                  <span className="text-muted-foreground">{goalVolume}%</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="5"
+                    value={goalVolume}
+                    onChange={(e) => setGoalVolume(Math.max(0, Math.min(100, parseInt(e.target.value) || 0)))}
+                    className="w-16 h-8 px-2 text-sm text-foreground bg-card border border-card-border rounded-md text-center"
+                    data-testid="input-goal-volume"
+                  />
                 </div>
                 <Slider
                   value={[goalVolume]}
@@ -201,9 +219,16 @@ export default function AdjustTraining() {
                   <label className="text-foreground font-medium">
                     Uthållighet
                   </label>
-                  <span className="text-muted-foreground">
-                    {goalEndurance}%
-                  </span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="5"
+                    value={goalEndurance}
+                    onChange={(e) => setGoalEndurance(Math.max(0, Math.min(100, parseInt(e.target.value) || 0)))}
+                    className="w-16 h-8 px-2 text-sm text-foreground bg-card border border-card-border rounded-md text-center"
+                    data-testid="input-goal-endurance"
+                  />
                 </div>
                 <Slider
                   value={[goalEndurance]}
@@ -217,7 +242,16 @@ export default function AdjustTraining() {
               <div className="space-y-3">
                 <div className="flex justify-between items-center">
                   <label className="text-foreground font-medium">Cardio</label>
-                  <span className="text-muted-foreground">{goalCardio}%</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="5"
+                    value={goalCardio}
+                    onChange={(e) => setGoalCardio(Math.max(0, Math.min(100, parseInt(e.target.value) || 0)))}
+                    className="w-16 h-8 px-2 text-sm text-foreground bg-card border border-card-border rounded-md text-center"
+                    data-testid="input-goal-cardio"
+                  />
                 </div>
                 <Slider
                   value={[goalCardio]}
