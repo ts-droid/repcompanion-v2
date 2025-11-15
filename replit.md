@@ -36,16 +36,18 @@ The application is built as a Progressive Web App (PWA) with a mobile-first desi
     - OAuth authentication (Apple, Google, Email).
     - Multi-gym support with equipment linked to specific gyms.
     - Gym editing: Clickable gym cards open edit dialog for updating gym name, location, and managing equipment (add/remove).
+    - Training settings adjustment: Users can modify their training preferences (motivation, goals, schedule) via "Justera Träning" button on Profile page at any time.
     - AI-generated personalized workout programs based on user goals, schedule, and available equipment.
     - Robust workout session tracking with set-by-set logging, smart rest timers, and alternative exercise suggestions for missing equipment.
     - Equipment recognition via Roboflow AI (image recognition) and QR code scanning.
     - Foundational implementation for a freemium model including promotional content, affiliate tracking, and notification preferences.
 
 ### System Design Choices
-- **Security**: All protected routes enforce resource ownership checks (`userId` validation). Session cookies are environment-aware. Input validation is handled via Zod schemas, returning 400 errors for invalid data. Immutable fields are protected from updates.
+- **Security**: All protected routes enforce resource ownership checks (`userId` validation). Session cookies are environment-aware. Input validation is handled via Zod schemas with `.strict()` validation to reject unknown fields, returning 400 errors for invalid data. Immutable fields (userId, id, createdAt, updatedAt) are protected from updates through dedicated update schemas (e.g., `UpdateUserProfile` type).
 - **Database Schema**: Key tables include `user_profiles`, `gyms`, `user_equipment`, `workout_sessions`, and `exercise_logs`, with careful consideration for relationships and constraints (e.g., `gymId` NOT NULL for `user_equipment`).
 - **Development Mode**: A `/dev-onboarding` route allows testing features without full authentication, automatically creating a dev-user.
 - **Monetization Foundation**: Includes schema and API endpoints for managing `promo_content`, `promo_impressions`, `affiliate_clicks`, `notification_preferences`, and `user_subscriptions`, supporting a free and premium model.
+- **Training Settings**: Users can adjust training preferences at any time via `/adjust-training` route. PATCH `/api/profile` endpoint validates and updates only allowed fields (trainingGoals, goalStrength, goalVolume, goalEndurance, goalCardio, sessionsPerWeek, sessionDuration) using strict schema validation.
 
 ## External Dependencies
 - **Replit Auth**: For OAuth authentication (Apple, Google, Email).

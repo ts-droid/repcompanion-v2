@@ -3,6 +3,7 @@ import {
   type UpsertUser,
   type UserProfile,
   type InsertUserProfile,
+  type UpdateUserProfile,
   type Gym,
   type InsertGym,
   type UserEquipment,
@@ -54,7 +55,7 @@ export interface IStorage {
   // User profile operations
   getUserProfile(userId: string): Promise<UserProfile | undefined>;
   upsertUserProfile(profile: InsertUserProfile): Promise<UserProfile>;
-  updateUserProfile(userId: string, data: Partial<InsertUserProfile>): Promise<UserProfile>;
+  updateUserProfile(userId: string, data: UpdateUserProfile): Promise<UserProfile>;
   
   // Gym operations
   createGym(gym: InsertGym): Promise<Gym>;
@@ -158,7 +159,7 @@ export class DatabaseStorage implements IStorage {
     return profile;
   }
 
-  async updateUserProfile(userId: string, data: Partial<InsertUserProfile>): Promise<UserProfile> {
+  async updateUserProfile(userId: string, data: UpdateUserProfile): Promise<UserProfile> {
     const [profile] = await db
       .update(userProfiles)
       .set({

@@ -272,7 +272,7 @@ export const updateUserProfileSchema = z.object({
   goalCardio: z.number().min(0).max(100).optional(),
   sessionsPerWeek: z.number().min(1).max(7).optional(),
   sessionDuration: z.number().min(15).max(180).optional(),
-});
+}).strict();
 
 export const insertGymSchema = createInsertSchema(gyms).omit({
   id: true,
@@ -355,6 +355,7 @@ export const insertExerciseStatsSchema = createInsertSchema(exerciseStats).omit(
 
 export type UserProfile = typeof userProfiles.$inferSelect;
 export type InsertUserProfile = z.infer<typeof insertUserProfileSchema>;
+export type UpdateUserProfile = z.infer<typeof updateUserProfileSchema>;
 
 export type Gym = typeof gyms.$inferSelect;
 export type InsertGym = z.infer<typeof insertGymSchema>;
