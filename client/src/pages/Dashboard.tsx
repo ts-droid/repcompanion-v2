@@ -14,6 +14,7 @@ import { PromoCard } from "@/components/PromoCard";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { UserProfile, WorkoutSession, ProgramTemplate } from "@shared/schema";
+import { getPersonalizedTips, getRandomTip, getDismissedTips, dismissTip, type TrainingTip } from "@/lib/trainingTips";
 
 export default function Dashboard() {
   // Read tab from URL query parameter
@@ -24,6 +25,7 @@ export default function Dashboard() {
   const [showNotification, setShowNotification] = useState(true);
   const [showWarningDialog, setShowWarningDialog] = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
+  const [currentTip, setCurrentTip] = useState<TrainingTip | null>(null);
   const [, setLocation] = useLocation();
   const { toast } = useToast();
 
@@ -95,6 +97,34 @@ export default function Dashboard() {
     }
   }, [profile, isLoading, setLocation]);
 
+  // Load personalized tip when profile is available
+  useEffect(() => {
+    if (profile && !currentTip) {
+      const allTips = getPersonalizedTips(profile);
+      const dismissedTipIds = getDismissedTips();
+      const tip = getRandomTip(allTips, dismissedTipIds);
+      setCurrentTip(tip);
+    }
+  }, [profile, currentTip]);
+
+  const handleDismissTip = () => {
+    if (currentTip) {
+      dismissTip(currentTip.id);
+      setShowNotification(false);
+      
+      // Load next tip after dismissing
+      setTimeout(() => {
+        const allTips = getPersonalizedTips(profile);
+        const dismissedTipIds = getDismissedTips();
+        const nextTip = getRandomTip(allTips, dismissedTipIds);
+        setCurrentTip(nextTip);
+        if (nextTip) {
+          setShowNotification(true);
+        }
+      }, 100);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -161,12 +191,12 @@ export default function Dashboard() {
             <MovergyGauge value={170} maxValue={500} />
           </div>
 
-          {showNotification && (
+          {showNotification && currentTip && (
             <div className="px-4 mt-6">
               <NotificationBanner
-                message="Träningsdag! Mät effekten av din aktivitet genom att ansluta din pulsmätare."
-                icon="💪"
-                onDismiss={() => setShowNotification(false)}
+                message={currentTip.message}
+                icon={currentTip.icon}
+                onDismiss={handleDismissTip}
               />
             </div>
           )}
