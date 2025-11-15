@@ -36,6 +36,54 @@ export default function Onboarding() {
   const totalSteps = motivationType === "sport" ? 7 : 6;
   const progressPercentage = (step / totalSteps) * 100;
 
+  // Helper function to distribute values to sum to 100%
+  const distributeGoals = (
+    changedGoal: 'strength' | 'volume' | 'endurance' | 'cardio',
+    newValue: number
+  ) => {
+    const current = {
+      strength: goalStrength,
+      volume: goalVolume,
+      endurance: goalEndurance,
+      cardio: goalCardio,
+    };
+    
+    // Calculate how much we need to distribute among the other three
+    const remaining = 100 - newValue;
+    
+    // Get the current values of the other three goals
+    const otherGoals = Object.entries(current).filter(([key]) => key !== changedGoal);
+    const otherTotal = otherGoals.reduce((sum, [, val]) => sum + val, 0);
+    
+    // Distribute proportionally among the other goals
+    const distributed: Record<string, number> = { [changedGoal]: newValue };
+    
+    if (otherTotal > 0) {
+      otherGoals.forEach(([key, val]) => {
+        distributed[key] = Math.round((val / otherTotal) * remaining);
+      });
+    } else {
+      // If other goals are all 0, distribute equally
+      const equalShare = Math.round(remaining / 3);
+      otherGoals.forEach(([key]) => {
+        distributed[key] = equalShare;
+      });
+    }
+    
+    // Adjust for rounding errors to ensure sum is exactly 100
+    const sum = Object.values(distributed).reduce((a, b) => a + b, 0);
+    if (sum !== 100) {
+      const diff = 100 - sum;
+      const firstOther = otherGoals[0][0];
+      distributed[firstOther] = (distributed[firstOther] || 0) + diff;
+    }
+    
+    setGoalStrength(distributed.strength);
+    setGoalVolume(distributed.volume);
+    setGoalEndurance(distributed.endurance);
+    setGoalCardio(distributed.cardio);
+  };
+
   const completeMutation = useMutation({
     mutationFn: async () => {
       if (!motivationType || !trainingLevel || sessionsPerWeek < 1 || sessionsPerWeek > 7 || sessionDuration < 15) {
@@ -471,7 +519,7 @@ export default function Onboarding() {
                 </div>
                 <Slider
                   value={[goalStrength]}
-                  onValueChange={(value) => setGoalStrength(value[0])}
+                  onValueChange={(value) => distributeGoals('strength', value[0])}
                   max={100}
                   step={5}
                   data-testid="slider-strength"
@@ -485,7 +533,7 @@ export default function Onboarding() {
                 </div>
                 <Slider
                   value={[goalVolume]}
-                  onValueChange={(value) => setGoalVolume(value[0])}
+                  onValueChange={(value) => distributeGoals('volume', value[0])}
                   max={100}
                   step={5}
                   data-testid="slider-volume"
@@ -503,7 +551,7 @@ export default function Onboarding() {
                 </div>
                 <Slider
                   value={[goalEndurance]}
-                  onValueChange={(value) => setGoalEndurance(value[0])}
+                  onValueChange={(value) => distributeGoals('endurance', value[0])}
                   max={100}
                   step={5}
                   data-testid="slider-endurance"
@@ -517,7 +565,7 @@ export default function Onboarding() {
                 </div>
                 <Slider
                   value={[goalCardio]}
-                  onValueChange={(value) => setGoalCardio(value[0])}
+                  onValueChange={(value) => distributeGoals('cardio', value[0])}
                   max={100}
                   step={5}
                   data-testid="slider-cardio"
@@ -554,7 +602,7 @@ export default function Onboarding() {
                 </div>
                 <Slider
                   value={[goalStrength]}
-                  onValueChange={(value) => setGoalStrength(value[0])}
+                  onValueChange={(value) => distributeGoals('strength', value[0])}
                   max={100}
                   step={5}
                   data-testid="slider-strength"
@@ -568,7 +616,7 @@ export default function Onboarding() {
                 </div>
                 <Slider
                   value={[goalVolume]}
-                  onValueChange={(value) => setGoalVolume(value[0])}
+                  onValueChange={(value) => distributeGoals('volume', value[0])}
                   max={100}
                   step={5}
                   data-testid="slider-volume"
@@ -582,7 +630,7 @@ export default function Onboarding() {
                 </div>
                 <Slider
                   value={[goalEndurance]}
-                  onValueChange={(value) => setGoalEndurance(value[0])}
+                  onValueChange={(value) => distributeGoals('endurance', value[0])}
                   max={100}
                   step={5}
                   data-testid="slider-endurance"
@@ -596,7 +644,7 @@ export default function Onboarding() {
                 </div>
                 <Slider
                   value={[goalCardio]}
-                  onValueChange={(value) => setGoalCardio(value[0])}
+                  onValueChange={(value) => distributeGoals('cardio', value[0])}
                   max={100}
                   step={5}
                   data-testid="slider-cardio"
