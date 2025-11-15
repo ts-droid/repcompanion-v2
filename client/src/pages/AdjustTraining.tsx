@@ -41,10 +41,26 @@ export default function AdjustTraining() {
       setMotivationType(profile.motivationType || "");
       setTrainingLevel(profile.trainingLevel || "");
       setSpecificSport(profile.specificSport || "");
-      setGoalStrength(profile.goalStrength || 50);
-      setGoalVolume(profile.goalVolume || 50);
-      setGoalEndurance(profile.goalEndurance || 50);
-      setGoalCardio(profile.goalCardio || 50);
+      
+      // Normalize goals to ensure they sum to 100%
+      const str = profile.goalStrength || 25;
+      const vol = profile.goalVolume || 25;
+      const end = profile.goalEndurance || 25;
+      const car = profile.goalCardio || 25;
+      const total = str + vol + end + car;
+      
+      if (total > 0) {
+        setGoalStrength(Math.round((str / total) * 100));
+        setGoalVolume(Math.round((vol / total) * 100));
+        setGoalEndurance(Math.round((end / total) * 100));
+        setGoalCardio(Math.round((car / total) * 100));
+      } else {
+        setGoalStrength(25);
+        setGoalVolume(25);
+        setGoalEndurance(25);
+        setGoalCardio(25);
+      }
+      
       setSessionsPerWeek(profile.sessionsPerWeek || 3);
       setSessionDuration(profile.sessionDuration || 60);
       setOneRmBench(profile.oneRmBench || 0);
@@ -54,6 +70,54 @@ export default function AdjustTraining() {
       setOneRmLatpull(profile.oneRmLatpull || 0);
     }
   }, [profile]);
+
+  // Helper function to distribute values to sum to 100%
+  const distributeGoals = (
+    changedGoal: 'strength' | 'volume' | 'endurance' | 'cardio',
+    newValue: number
+  ) => {
+    const current = {
+      strength: goalStrength,
+      volume: goalVolume,
+      endurance: goalEndurance,
+      cardio: goalCardio,
+    };
+    
+    // Calculate how much we need to distribute among the other three
+    const remaining = 100 - newValue;
+    
+    // Get the current values of the other three goals
+    const otherGoals = Object.entries(current).filter(([key]) => key !== changedGoal);
+    const otherTotal = otherGoals.reduce((sum, [, val]) => sum + val, 0);
+    
+    // Distribute proportionally among the other goals
+    const distributed: Record<string, number> = { [changedGoal]: newValue };
+    
+    if (otherTotal > 0) {
+      otherGoals.forEach(([key, val]) => {
+        distributed[key] = Math.round((val / otherTotal) * remaining);
+      });
+    } else {
+      // If other goals are all 0, distribute equally
+      const equalShare = Math.round(remaining / 3);
+      otherGoals.forEach(([key]) => {
+        distributed[key] = equalShare;
+      });
+    }
+    
+    // Adjust for rounding errors to ensure sum is exactly 100
+    const sum = Object.values(distributed).reduce((a, b) => a + b, 0);
+    if (sum !== 100) {
+      const diff = 100 - sum;
+      const firstOther = otherGoals[0][0];
+      distributed[firstOther] = (distributed[firstOther] || 0) + diff;
+    }
+    
+    setGoalStrength(distributed.strength);
+    setGoalVolume(distributed.volume);
+    setGoalEndurance(distributed.endurance);
+    setGoalCardio(distributed.cardio);
+  };
 
   const totalSteps = motivationType === "sport" ? 6 : 5;
   const progressPercentage = (step / totalSteps) * 100;
@@ -345,7 +409,7 @@ export default function AdjustTraining() {
                 </div>
                 <Slider
                   value={[goalStrength]}
-                  onValueChange={(value) => setGoalStrength(value[0])}
+                  onValueChange={(value) => distributeGoals('strength', value[0])}
                   max={100}
                   step={5}
                   data-testid="slider-strength"
@@ -359,7 +423,7 @@ export default function AdjustTraining() {
                 </div>
                 <Slider
                   value={[goalVolume]}
-                  onValueChange={(value) => setGoalVolume(value[0])}
+                  onValueChange={(value) => distributeGoals('volume', value[0])}
                   max={100}
                   step={5}
                   data-testid="slider-volume"
@@ -373,7 +437,7 @@ export default function AdjustTraining() {
                 </div>
                 <Slider
                   value={[goalEndurance]}
-                  onValueChange={(value) => setGoalEndurance(value[0])}
+                  onValueChange={(value) => distributeGoals('endurance', value[0])}
                   max={100}
                   step={5}
                   data-testid="slider-endurance"
@@ -387,7 +451,7 @@ export default function AdjustTraining() {
                 </div>
                 <Slider
                   value={[goalCardio]}
-                  onValueChange={(value) => setGoalCardio(value[0])}
+                  onValueChange={(value) => distributeGoals('cardio', value[0])}
                   max={100}
                   step={5}
                   data-testid="slider-cardio"
@@ -424,7 +488,7 @@ export default function AdjustTraining() {
                 </div>
                 <Slider
                   value={[goalStrength]}
-                  onValueChange={(value) => setGoalStrength(value[0])}
+                  onValueChange={(value) => distributeGoals('strength', value[0])}
                   max={100}
                   step={5}
                   data-testid="slider-strength"
@@ -438,7 +502,7 @@ export default function AdjustTraining() {
                 </div>
                 <Slider
                   value={[goalVolume]}
-                  onValueChange={(value) => setGoalVolume(value[0])}
+                  onValueChange={(value) => distributeGoals('volume', value[0])}
                   max={100}
                   step={5}
                   data-testid="slider-volume"
@@ -452,7 +516,7 @@ export default function AdjustTraining() {
                 </div>
                 <Slider
                   value={[goalEndurance]}
-                  onValueChange={(value) => setGoalEndurance(value[0])}
+                  onValueChange={(value) => distributeGoals('endurance', value[0])}
                   max={100}
                   step={5}
                   data-testid="slider-endurance"
@@ -466,7 +530,7 @@ export default function AdjustTraining() {
                 </div>
                 <Slider
                   value={[goalCardio]}
-                  onValueChange={(value) => setGoalCardio(value[0])}
+                  onValueChange={(value) => distributeGoals('cardio', value[0])}
                   max={100}
                   step={5}
                   data-testid="slider-cardio"
