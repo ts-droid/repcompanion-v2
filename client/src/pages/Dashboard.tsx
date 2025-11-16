@@ -184,35 +184,19 @@ export default function Dashboard() {
     <div className="min-h-screen bg-background pb-20">
       <div className="sticky top-0 z-20 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border">
         <div className="flex items-center justify-between p-4">
-          <div className="flex items-center gap-3">
-            <a 
-              href="https://www.RepCompanion.com" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="flex items-center"
-              data-testid="link-home"
-            >
-              <img 
-                src={logoUrl} 
-                alt="RepCompanion" 
-                className="h-8 w-auto"
-              />
-            </a>
-            <Button 
-              size="icon" 
-              variant="ghost" 
-              className="rounded-full" 
-              data-testid="button-menu"
-              onClick={() => {
-                window.location.href = "/api/auth/logout";
-              }}
-            >
-              <div className="w-5 h-5 flex flex-col justify-center gap-1">
-                <div className="w-full h-0.5 bg-foreground rounded" />
-                <div className="w-full h-0.5 bg-foreground rounded" />
-              </div>
-            </Button>
-          </div>
+          <a 
+            href="https://www.RepCompanion.com" 
+            target="_blank" 
+            rel="noopener noreferrer"
+            className="flex items-center"
+            data-testid="link-home"
+          >
+            <img 
+              src={logoUrl} 
+              alt="RepCompanion" 
+              className="h-12 w-auto"
+            />
+          </a>
           
           <Button 
             size="icon" 
@@ -221,7 +205,7 @@ export default function Dashboard() {
             data-testid="button-notifications"
             onClick={() => setShowNotification(!showNotification)}
           >
-            <Bell className="w-5 h-5" />
+            <Bell className="w-8 h-8" />
             {showNotification && (
               <div className="absolute top-2 right-2 w-2 h-2 bg-destructive rounded-full" />
             )}
