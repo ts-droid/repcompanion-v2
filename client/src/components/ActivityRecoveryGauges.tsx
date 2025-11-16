@@ -96,7 +96,7 @@ export default function ActivityRecoveryGauges({
             }}
           />
           
-          {/* Needle */}
+          {/* Needle - THICKER */}
           <g transform={`translate(${activityCenter.x}, ${activityCenter.y}) rotate(${activityAngle})`}>
             <line
               x1="0"
@@ -104,10 +104,10 @@ export default function ActivityRecoveryGauges({
               x2="0"
               y2={-activityRadius + 20}
               stroke="hsl(var(--foreground))"
-              strokeWidth="4"
+              strokeWidth="7"
               strokeLinecap="round"
             />
-            <circle cx="0" cy="0" r="7" fill="hsl(var(--foreground))" />
+            <circle cx="0" cy="0" r="9" fill="hsl(var(--foreground))" />
           </g>
           
           {/* Labels at arc endpoints */}
@@ -129,8 +129,8 @@ export default function ActivityRecoveryGauges({
         </svg>
       </div>
 
-      {/* Recovery Gauge - SMALLER but visible */}
-      <div className="relative flex flex-col items-center">
+      {/* Recovery Gauge - SMALLER but visible, OVERLAPPING */}
+      <div className="relative flex flex-col items-center -mt-16">
         <svg 
           width={recoveryViewBox.width} 
           height={recoveryViewBox.height} 
@@ -175,7 +175,7 @@ export default function ActivityRecoveryGauges({
             }}
           />
           
-          {/* Needle */}
+          {/* Needle - THICKER */}
           <g transform={`translate(${recoveryCenter.x}, ${recoveryCenter.y}) rotate(${recoveryAngle})`}>
             <line
               x1="0"
@@ -183,10 +183,10 @@ export default function ActivityRecoveryGauges({
               x2="0"
               y2={-recoveryRadius + 12}
               stroke="hsl(var(--foreground))"
-              strokeWidth="3"
+              strokeWidth="6"
               strokeLinecap="round"
             />
-            <circle cx="0" cy="0" r="5" fill="hsl(var(--foreground))" />
+            <circle cx="0" cy="0" r="7" fill="hsl(var(--foreground))" />
           </g>
           
           {/* Labels at arc endpoints (REVERSED) */}
