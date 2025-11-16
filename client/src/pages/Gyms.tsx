@@ -99,15 +99,22 @@ export default function Gyms() {
     }
 
     let hasEquipmentFields = false;
-    profile.aiProgramData.phases?.forEach((phase: any) => {
-      phase.sessions?.forEach((session: any) => {
-        session.exercises?.forEach((ex: any) => {
-          if (ex.equipment && Array.isArray(ex.equipment)) {
-            hasEquipmentFields = true;
-          }
-        });
+    const programData = profile.aiProgramData as any;
+    if (programData && typeof programData === 'object' && Array.isArray(programData.phases)) {
+      programData.phases.forEach((phase: any) => {
+        if (phase && Array.isArray(phase.sessions)) {
+          phase.sessions.forEach((session: any) => {
+            if (session && Array.isArray(session.exercises)) {
+              session.exercises.forEach((ex: any) => {
+                if (ex.equipment && Array.isArray(ex.equipment)) {
+                  hasEquipmentFields = true;
+                }
+              });
+            }
+          });
+        }
       });
-    });
+    }
 
     if (!hasEquipmentFields) {
       toast({
@@ -397,7 +404,7 @@ export default function Gyms() {
           gyms.map((gym) => (
             <Card 
               key={gym.id} 
-              className={`${gym.isActive ? "border-primary bg-primary/5" : ""} ${!gym.isActive ? "cursor-pointer" : ""}`}
+              className={`${gym.isActive ? "border-2 border-primary bg-primary/30 ring-2 ring-primary/50" : "border"} ${!gym.isActive ? "cursor-pointer" : ""}`}
               onClick={() => !gym.isActive && handleActivateGym(gym.id)}
               data-testid={`gym-card-${gym.id}`}
             >
