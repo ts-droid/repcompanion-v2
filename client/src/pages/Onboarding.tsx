@@ -3,16 +3,19 @@ import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Card } from "@/components/ui/card";
-import { ArrowLeft, Heart, Flame, Activity, TrendingUp, Lock, Check, Scan, Sparkles, Grid3x3 } from "lucide-react";
+import { ArrowLeft, Heart, Flame, Activity, TrendingUp, Lock, Check, Scan, Sparkles, Grid3x3, Palette } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { EquipmentScanner } from "@/components/EquipmentScanner";
 import { equipmentOptions } from "@shared/equipment-mapping";
+import ThemeSelector from "@/components/ThemeSelector";
+import { useTheme, type Theme } from "@/contexts/ThemeContext";
 
 export default function Onboarding() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const { theme } = useTheme();
   const [step, setStep] = useState(1);
   
   const [motivationType, setMotivationType] = useState<string>("");
@@ -33,7 +36,7 @@ export default function Onboarding() {
   const [selectedEquipment, setSelectedEquipment] = useState<string[]>([]);
   const [scannerOpen, setScannerOpen] = useState(false);
 
-  const totalSteps = motivationType === "sport" ? 7 : 6;
+  const totalSteps = motivationType === "sport" ? 8 : 7;
   const progressPercentage = (step / totalSteps) * 100;
 
   // Helper function to distribute values to sum to 100%
@@ -93,6 +96,7 @@ export default function Onboarding() {
       const profile: any = {
         motivationType,
         trainingLevel,
+        theme,
         goalStrength: Math.max(0, Math.min(100, goalStrength)),
         goalVolume: Math.max(0, Math.min(100, goalVolume)),
         goalEndurance: Math.max(0, Math.min(100, goalEndurance)),
@@ -799,6 +803,38 @@ export default function Onboarding() {
         {step === 6 && motivationType !== "sport" && (
           <div className="space-y-6">
             <div className="mb-6">
+              <div className="flex items-center gap-3 mb-3">
+                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                  <Palette className="w-5 h-5 text-primary" />
+                </div>
+                <div>
+                  <h1 className="text-2xl font-bold text-foreground">
+                    Välj ditt tema
+                  </h1>
+                </div>
+              </div>
+              <p className="text-muted-foreground text-sm">
+                Anpassa appens utseende med ditt favoritfärgschema
+              </p>
+            </div>
+
+            <Card className="p-6">
+              <ThemeSelector />
+            </Card>
+
+            <Button
+              className="w-full h-12 text-base font-semibold mt-6"
+              onClick={() => setStep(7)}
+              data-testid="button-continue-theme"
+            >
+              Fortsätt
+            </Button>
+          </div>
+        )}
+
+        {step === 7 && motivationType !== "sport" && (
+          <div className="space-y-6">
+            <div className="mb-6">
               <h1 className="text-2xl font-bold text-foreground mb-2">
                 Tillgänglig utrustning
               </h1>
@@ -876,6 +912,38 @@ export default function Onboarding() {
         )}
 
         {step === 7 && motivationType === "sport" && (
+          <div className="space-y-6">
+            <div className="mb-6">
+              <div className="flex items-center gap-3 mb-3">
+                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                  <Palette className="w-5 h-5 text-primary" />
+                </div>
+                <div>
+                  <h1 className="text-2xl font-bold text-foreground">
+                    Välj ditt tema
+                  </h1>
+                </div>
+              </div>
+              <p className="text-muted-foreground text-sm">
+                Anpassa appens utseende med ditt favoritfärgschema
+              </p>
+            </div>
+
+            <Card className="p-6">
+              <ThemeSelector />
+            </Card>
+
+            <Button
+              className="w-full h-12 text-base font-semibold mt-6"
+              onClick={() => setStep(8)}
+              data-testid="button-continue-theme"
+            >
+              Fortsätt
+            </Button>
+          </div>
+        )}
+
+        {step === 8 && motivationType === "sport" && (
           <div className="space-y-6">
             <div className="mb-6">
               <h1 className="text-2xl font-bold text-foreground mb-2">

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import ThemeSelector from "@/components/ThemeSelector";
 import type { UserProfile, Gym } from "@shared/schema";
 
 export default function Profile() {
@@ -164,6 +165,12 @@ export default function Profile() {
                 />
               </div>
             </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="pt-6">
+            <ThemeSelector />
           </CardContent>
         </Card>
 

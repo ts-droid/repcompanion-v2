@@ -60,16 +60,14 @@ export default function ActivityRecoveryGauges({
         >
           <defs>
             <linearGradient id="activityGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#ef4444" />
-              <stop offset="25%" stopColor="#fb923c" />
-              <stop offset="60%" stopColor="#eab308" />
-              <stop offset="100%" stopColor="#22c55e" />
+              <stop offset="0%" stopColor="hsl(var(--muted-foreground) / 0.4)" />
+              <stop offset="50%" stopColor="hsl(var(--primary))" />
+              <stop offset="100%" stopColor="hsl(var(--accent))" />
             </linearGradient>
             <linearGradient id="activityGradientDim" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#ef4444" stopOpacity="0.3" />
-              <stop offset="25%" stopColor="#fb923c" stopOpacity="0.3" />
-              <stop offset="60%" stopColor="#eab308" stopOpacity="0.3" />
-              <stop offset="100%" stopColor="#22c55e" stopOpacity="0.3" />
+              <stop offset="0%" stopColor="hsl(var(--muted-foreground) / 0.15)" />
+              <stop offset="50%" stopColor="hsl(var(--primary) / 0.3)" />
+              <stop offset="100%" stopColor="hsl(var(--accent) / 0.3)" />
             </linearGradient>
           </defs>
           
@@ -139,16 +137,14 @@ export default function ActivityRecoveryGauges({
         >
           <defs>
             <linearGradient id="recoveryGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#3b82f6" />
-              <stop offset="40%" stopColor="#06b6d4" />
-              <stop offset="75%" stopColor="#eab308" />
-              <stop offset="100%" stopColor="#fb923c" />
+              <stop offset="0%" stopColor="hsl(var(--accent))" />
+              <stop offset="50%" stopColor="hsl(var(--primary))" />
+              <stop offset="100%" stopColor="hsl(var(--muted-foreground) / 0.4)" />
             </linearGradient>
             <linearGradient id="recoveryGradientDim" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.3" />
-              <stop offset="40%" stopColor="#06b6d4" stopOpacity="0.3" />
-              <stop offset="75%" stopColor="#eab308" stopOpacity="0.3" />
-              <stop offset="100%" stopColor="#fb923c" stopOpacity="0.3" />
+              <stop offset="0%" stopColor="hsl(var(--accent) / 0.3)" />
+              <stop offset="50%" stopColor="hsl(var(--primary) / 0.3)" />
+              <stop offset="100%" stopColor="hsl(var(--muted-foreground) / 0.15)" />
             </linearGradient>
           </defs>
           

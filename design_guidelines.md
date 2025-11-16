@@ -1,8 +1,8 @@
-# Design Guidelines: iOS Fitness Training PWA
+# Design Guidelines: RepCompanion
 
 ## Design Approach
 
-**Hybrid Approach:** Apple Human Interface Guidelines foundation with strong reference to professional fitness apps (Strong, Nike Training Club, JEFIT). The design prioritizes information density, quick data entry, and workout tracking efficiency while maintaining iOS native feel.
+**Hybrid Approach:** Apple Human Interface Guidelines foundation with strong reference to professional fitness apps (Strong, Nike Training Club, JEFIT). RepCompanion features a customizable theme system with 8 distinct color schemes. The design prioritizes information density, quick data entry, and workout tracking efficiency while maintaining iOS native feel.
 
 ## Typography System
 

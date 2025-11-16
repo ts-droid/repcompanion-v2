@@ -66,6 +66,9 @@ export const userProfiles = pgTable("user_profiles", {
   sessionDuration: integer("session_duration").default(60),
   restTime: integer("rest_time").default(60),
   
+  // UI preferences
+  theme: varchar("theme", { length: 20 }).default("cyan"),
+  
   // Onboarding tracking
   onboardingCompleted: boolean("onboarding_completed").default(false),
   appleHealthConnected: boolean("apple_health_connected").default(false),
@@ -302,6 +305,7 @@ export const insertUserProfileSchema = createInsertSchema(userProfiles).omit({
 });
 
 export const updateUserProfileSchema = z.object({
+  theme: z.enum(["magenta", "purple", "cyan", "fire", "forest", "sunset", "rose", "slate"]).optional(),
   motivationType: z.enum(["fitness", "rehabilitering", "hälsa_livsstil", "sport"]).optional(),
   trainingGoals: z.string().optional(),
   trainingLevel: z.enum(["nybörjare", "van", "mycket_van", "elit"]).optional(),

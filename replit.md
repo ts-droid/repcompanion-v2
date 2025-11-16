@@ -1,7 +1,7 @@
-# Fitness Training PWA
+# RepCompanion
 
 ## Overview
-This Progressive Web App provides a mobile-first, dark-themed fitness experience. Its core purpose is to offer personalized fitness training through AI-generated workout programs, integrate with Apple Health for user metrics, and enable detailed session tracking. The project aims to deliver a professional fitness app aesthetic, supporting personalized workout planning, equipment management across multiple gyms, and a foundation for a freemium monetization model.
+RepCompanion is a Progressive Web App that provides a mobile-first, customizable fitness experience. Its core purpose is to offer personalized fitness training through AI-generated workout programs, integrate with Apple Health for user metrics, and enable detailed session tracking. The project aims to deliver a professional fitness app aesthetic, supporting personalized workout planning, equipment management across multiple gyms, and a foundation for a freemium monetization model.
 
 ## User Preferences
 - **Communication Style**: I prefer clear, concise, and direct explanations.
@@ -13,11 +13,11 @@ This Progressive Web App provides a mobile-first, dark-themed fitness experience
     - Implement Zod validation for all API inputs, providing meaningful error responses.
     - Prioritize security by validating resource ownership for all protected routes.
     - For development, ensure an easy way to test features without full authentication, such as a dev-user mode.
-    - Maintain a dark theme with green accents, adhering to an iOS-inspired mobile-first UI.
+    - Maintain a dark/light theme system with customizable color schemes (8 theme options: magenta, purple, cyan, fire, forest, sunset, rose, slate), adhering to an iOS-inspired mobile-first UI.
     - All database operations should leverage Drizzle ORM.
 
 ## System Architecture
-The application is built as a Progressive Web App (PWA) with a mobile-first design, featuring a dark theme and green accents inspired by professional fitness applications.
+RepCompanion is built as a Progressive Web App (PWA) with a mobile-first design, featuring customizable themes with gradient-based color schemes inspired by professional fitness applications. Users can choose from 8 distinct themes that adapt to both light and dark modes.
 
 ### Tech Stack
 - **Frontend**: React, Vite, TypeScript, TailwindCSS, Shadcn/UI
@@ -29,7 +29,7 @@ The application is built as a Progressive Web App (PWA) with a mobile-first desi
 - **Validation**: Zod, Drizzle-Zod
 
 ### UI/UX Decisions
-- **Theme**: Dark theme with green accents, iOS-inspired mobile-first interface.
+- **Theme System**: Customizable color themes (8 options: magenta, purple, cyan, fire, forest, sunset, rose, slate) with full light/dark mode support. Each theme features gradient-based primary colors that apply to buttons, navigation, gauges, and all UI elements. iOS-inspired mobile-first interface.
 - **Components**: Utilizes Shadcn/UI for consistent design, Lucide React for icons.
 - **User Flow**: Includes a multi-step onboarding process for user preferences and equipment setup.
 - **Key Features**:
