@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Bell, Sparkles, Calendar, Clock, CheckCircle2 } from "lucide-react";
 import logoUrl from "@/assets/logo.png";
+import textLogoUrl from "@/assets/text-logo.png";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -188,13 +189,18 @@ export default function Dashboard() {
             href="https://www.RepCompanion.com" 
             target="_blank" 
             rel="noopener noreferrer"
-            className="flex items-center"
+            className="flex items-center gap-3"
             data-testid="link-home"
           >
             <img 
               src={logoUrl} 
-              alt="RepCompanion" 
+              alt="RepCompanion Icon" 
               className="h-12 w-auto"
+            />
+            <img 
+              src={textLogoUrl} 
+              alt="RepCompanion" 
+              className="h-10 w-auto"
             />
           </a>
           
