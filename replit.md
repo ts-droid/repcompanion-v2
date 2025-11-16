@@ -1,7 +1,7 @@
 # RepCompanion
 
 ## Overview
-RepCompanion is a Progressive Web App that provides a mobile-first, customizable fitness experience. Its core purpose is to offer personalized fitness training through AI-generated workout programs, integrate with Apple Health for user metrics, and enable detailed session tracking. The project aims to deliver a professional fitness app aesthetic, supporting personalized workout planning, equipment management across multiple gyms, and a foundation for a freemium monetization model.
+RepCompanion is a Progressive Web App that provides a mobile-first, customizable fitness experience. Its core purpose is to offer personalized fitness training through AI-generated workout programs, integrate with Apple Health for user metrics, and enable detailed session tracking. The project aims to deliver a professional fitness app aesthetic, supporting personalized workout planning, equipment management across multiple gyms, a comprehensive 8-theme customization system, and a foundation for a freemium monetization model.
 
 ## User Preferences
 - **Communication Style**: I prefer clear, concise, and direct explanations.
@@ -29,7 +29,15 @@ RepCompanion is built as a Progressive Web App (PWA) with a mobile-first design,
 - **Validation**: Zod, Drizzle-Zod
 
 ### UI/UX Decisions
-- **Theme System**: Customizable color themes (8 options: magenta, purple, cyan, fire, forest, sunset, rose, slate) with full light/dark mode support. Each theme features gradient-based primary colors that apply to buttons, navigation, gauges, and all UI elements. iOS-inspired mobile-first interface.
+- **Theme System**: Comprehensive 8-theme customization system (magenta, purple, cyan, fire, forest, sunset, rose, slate) with full light/dark mode support. Each theme features gradient-based primary colors that apply to buttons, navigation, gauges (ActivityRecoveryGauges use theme colors), and all UI elements. Themes are:
+  - Selected during onboarding (new step 6/7 before equipment selection)
+  - Changeable anytime via Profile page ThemeSelector component
+  - Persisted to user_profiles.theme column in database
+  - Synced across sessions via localStorage + database
+  - Applied via data-theme attribute on document root
+  - Defined in index.css with CSS custom properties (--primary, --accent, --chart-* colors)
+  - Automatically inherited by all shadcn/ui components
+  iOS-inspired mobile-first interface with ThemeProvider context for global theme state management.
 - **Components**: Utilizes Shadcn/UI for consistent design, Lucide React for icons.
 - **User Flow**: Includes a multi-step onboarding process for user preferences and equipment setup.
 - **Key Features**:
