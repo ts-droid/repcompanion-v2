@@ -1,12 +1,22 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { ChevronLeft, Clock, Dumbbell, Target, TrendingUp } from "lucide-react";
+import { ChevronLeft, Clock, Dumbbell, Target, TrendingUp, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import RestTimer from "@/components/RestTimer";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -186,15 +196,17 @@ export default function ActiveSession() {
   const searchParams = new URLSearchParams(window.location.search);
   const templateId = searchParams.get("templateId");
   const warmupDone = searchParams.get("warmupDone") === "true";
+  const urlSessionId = searchParams.get("sessionId");
   
-  const [sessionStartTime] = useState(Date.now());
-  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [sessionId, setSessionId] = useState<string | null>(urlSessionId);
   const [exercises, setExercises] = useState<ProgramTemplateExercise[]>([]);
   const [currentExerciseIdx, setCurrentExerciseIdx] = useState(0);
   const [currentSetIdx, setCurrentSetIdx] = useState(0);
   const [currentPhase, setCurrentPhase] = useState<WorkoutPhase>("exercise");
   const [restType, setRestType] = useState<RestType>("set");
   const [setProgress, setSetProgress] = useState<SetProgress>({ weight: "", reps: "" });
+  const [showAddSetDialog, setShowAddSetDialog] = useState(false);
+  const [placeholderLogIds, setPlaceholderLogIds] = useState<Record<string, string>>({});
 
   const { data: profile } = useQuery<UserProfile>({
     queryKey: ["/api/profile"],
@@ -205,6 +217,16 @@ export default function ActiveSession() {
     enabled: !!templateId,
   });
 
+  const { data: session } = useQuery<any>({
+    queryKey: [`/api/sessions/${sessionId}`],
+    enabled: !!sessionId,
+  });
+
+  const { data: sessionLogs } = useQuery<any[]>({
+    queryKey: [`/api/sessions/${sessionId}/exercises`],
+    enabled: !!sessionId,
+  });
+
   const createSessionMutation = useMutation({
     mutationFn: async (sessionData: any) => {
       return apiRequest("POST", "/api/sessions", sessionData);
@@ -212,12 +234,31 @@ export default function ActiveSession() {
     onSuccess: async (response) => {
       const data = await response.json();
       setSessionId(data.id);
+      
+      // Uppdatera URL med sessionId för reload-support
+      const currentParams = new URLSearchParams(window.location.search);
+      currentParams.set("sessionId", data.id);
+      window.history.replaceState({}, "", `${window.location.pathname}?${currentParams.toString()}`);
     },
   });
 
   const createExerciseLogMutation = useMutation({
     mutationFn: async (exerciseData: any) => {
       return apiRequest("POST", "/api/exercises", exerciseData);
+    },
+    onSuccess: () => {
+      // Invalidera sessionLogs för att uppdatera progress
+      queryClient.invalidateQueries({ queryKey: [`/api/sessions/${sessionId}/exercises`] });
+    },
+  });
+
+  const updateExerciseLogMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: any }) => {
+      return apiRequest("PATCH", `/api/exercises/${id}`, data);
+    },
+    onSuccess: () => {
+      // Invalidera sessionLogs för att uppdatera progress
+      queryClient.invalidateQueries({ queryKey: [`/api/sessions/${sessionId}/exercises`] });
     },
   });
 
@@ -239,7 +280,73 @@ export default function ActiveSession() {
   }, [templateId, warmupDone]);
 
   useEffect(() => {
-    if (template?.exercises) {
+    if (template?.exercises && sessionLogs && sessionId) {
+      // Återställ exercises baserat på exercise logs från databasen
+      const exercisesWithAdjustedSets = template.exercises.map((exercise: ProgramTemplateExercise, idx: number) => {
+        // Hitta alla logs för denna övning
+        const logsForExercise = sessionLogs.filter(
+          (log: any) => log.exerciseTitle === exercise.exerciseName
+        );
+        
+        if (logsForExercise.length > 0) {
+          // Räkna max setNumber som faktiskt targetSets
+          const maxSetNumber = Math.max(...logsForExercise.map((log: any) => log.setNumber));
+          return {
+            ...exercise,
+            targetSets: Math.max(exercise.targetSets, maxSetNumber),
+          };
+        }
+        
+        return exercise;
+      });
+      
+      setExercises(exercisesWithAdjustedSets);
+      
+      // Återställ placeholderLogIds för incomplete logs
+      const placeholders: Record<string, string> = {};
+      sessionLogs.forEach((log: any) => {
+        if (!log.completed) {
+          const exerciseIdx = exercisesWithAdjustedSets.findIndex(
+            (ex: ProgramTemplateExercise) => ex.exerciseName === log.exerciseTitle
+          );
+          if (exerciseIdx >= 0) {
+            const key = `${exerciseIdx}-${log.setNumber}`;
+            placeholders[key] = log.id;
+          }
+        }
+      });
+      setPlaceholderLogIds(placeholders);
+      
+      // Återställ progress (currentExerciseIdx och currentSetIdx) från completed logs
+      // Hitta sista completed log för att fortsätta därifrån
+      const completedLogs = sessionLogs.filter((log: any) => log.completed);
+      if (completedLogs.length > 0) {
+        // Sortera efter createdAt för att hitta senaste
+        const sortedLogs = [...completedLogs].sort((a: any, b: any) => 
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+        const lastLog = sortedLogs[0];
+        
+        // Hitta övning baserat på exerciseTitle
+        const exerciseIdx = exercisesWithAdjustedSets.findIndex(
+          (ex: ProgramTemplateExercise) => ex.exerciseName === lastLog.exerciseTitle
+        );
+        
+        if (exerciseIdx >= 0) {
+          const exercise = exercisesWithAdjustedSets[exerciseIdx];
+          // Kolla om vi är klara med denna övning
+          if (lastLog.setNumber >= exercise.targetSets) {
+            // Gå till nästa övning
+            setCurrentExerciseIdx(Math.min(exerciseIdx + 1, exercisesWithAdjustedSets.length - 1));
+            setCurrentSetIdx(0);
+          } else {
+            // Fortsätt på nästa set i samma övning
+            setCurrentExerciseIdx(exerciseIdx);
+            setCurrentSetIdx(lastLog.setNumber);
+          }
+        }
+      }
+    } else if (template?.exercises && !sessionLogs) {
       setExercises(template.exercises);
       
       if (!sessionId) {
@@ -250,7 +357,7 @@ export default function ActiveSession() {
         });
       }
     }
-  }, [template, sessionId]);
+  }, [template, sessionLogs, sessionId]);
 
   useEffect(() => {
     const currentExercise = exercises[currentExerciseIdx];
@@ -287,15 +394,39 @@ export default function ActiveSession() {
     }
 
     try {
-      await createExerciseLogMutation.mutateAsync({
-        workoutSessionId: sessionId,
-        exerciseKey: `${currentExercise.exerciseName.toLowerCase().replace(/\s+/g, '-')}-${currentSetIdx}`,
-        exerciseTitle: currentExercise.exerciseName,
-        setNumber: currentSetIdx + 1,
-        reps,
-        weight,
-        completed: true,
-      });
+      const setNumber = currentSetIdx + 1;
+      const placeholderKey = `${currentExerciseIdx}-${setNumber}`;
+      const placeholderLogId = placeholderLogIds[placeholderKey];
+
+      if (placeholderLogId) {
+        // Uppdatera befintligt placeholder log
+        await updateExerciseLogMutation.mutateAsync({
+          id: placeholderLogId,
+          data: {
+            reps,
+            weight,
+            completed: true,
+          },
+        });
+        
+        // Ta bort placeholder ID från state
+        setPlaceholderLogIds(prev => {
+          const updated = { ...prev };
+          delete updated[placeholderKey];
+          return updated;
+        });
+      } else {
+        // Skapa nytt log som vanligt
+        await createExerciseLogMutation.mutateAsync({
+          workoutSessionId: sessionId,
+          exerciseKey: `${currentExercise.exerciseName.toLowerCase().replace(/\s+/g, '-')}-${currentSetIdx}`,
+          exerciseTitle: currentExercise.exerciseName,
+          setNumber,
+          reps,
+          weight,
+          completed: true,
+        });
+      }
 
       const isLastSet = currentSetIdx >= (currentExercise.targetSets - 1);
       const isLastExercise = currentExerciseIdx >= exercises.length - 1;
@@ -341,7 +472,63 @@ export default function ActiveSession() {
     setCurrentPhase("exercise");
   };
 
-  const elapsedMinutes = Math.floor((Date.now() - sessionStartTime) / 1000 / 60);
+  const handleAddExtraSet = async () => {
+    if (!sessionId) {
+      toast({
+        title: "Session saknas",
+        description: "Kunde inte hitta träningssessionen",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const currentExercise = exercises[currentExerciseIdx];
+    const newSetNumber = currentExercise.targetSets + 1;
+    
+    try {
+      // Skapa placeholder log för det extra settet
+      const response = await createExerciseLogMutation.mutateAsync({
+        workoutSessionId: sessionId,
+        exerciseKey: `${currentExercise.exerciseName.toLowerCase().replace(/\s+/g, '-')}-${newSetNumber}`,
+        exerciseTitle: currentExercise.exerciseName,
+        setNumber: newSetNumber,
+        reps: 0,
+        weight: 0,
+        completed: false,
+      });
+
+      const logData = await response.json();
+      
+      // Spara placeholder log ID för senare uppdatering
+      const placeholderKey = `${currentExerciseIdx}-${newSetNumber}`;
+      setPlaceholderLogIds(prev => ({
+        ...prev,
+        [placeholderKey]: logData.id,
+      }));
+
+      // Öka antalet sets för denna övning lokalt
+      const updatedExercises = [...exercises];
+      updatedExercises[currentExerciseIdx] = {
+        ...currentExercise,
+        targetSets: newSetNumber,
+      };
+      setExercises(updatedExercises);
+
+      toast({
+        title: "Extra set tillagt",
+        description: `Du har nu ${newSetNumber} sets för ${currentExercise.exerciseName}`,
+      });
+
+      setShowAddSetDialog(false);
+    } catch (error) {
+      toast({
+        title: "Fel",
+        description: "Kunde inte lägga till extra set. Försök igen.",
+        variant: "destructive",
+      });
+    }
+  };
+
   const currentExercise = exercises[currentExerciseIdx];
   
   if (!currentExercise) {
@@ -355,8 +542,14 @@ export default function ActiveSession() {
     );
   }
 
+  // Beräkna elapsed time från session.startedAt
+  const sessionStartTime = session?.startedAt ? new Date(session.startedAt).getTime() : Date.now();
+  const elapsedMinutes = Math.floor((Date.now() - sessionStartTime) / 1000 / 60);
+
+  // Räkna completedSets från faktiska completed logs
+  const completedLogsCount = sessionLogs?.filter((log: any) => log.completed).length || 0;
   const totalSets = exercises.reduce((sum, ex) => sum + ex.targetSets, 0);
-  const completedSets = exercises.slice(0, currentExerciseIdx).reduce((sum, ex) => sum + ex.targetSets, 0) + currentSetIdx;
+  const completedSets = completedLogsCount;
   const progressPercentage = (completedSets / totalSets) * 100;
 
   return (
@@ -512,15 +705,48 @@ export default function ActiveSession() {
             </CardContent>
           </Card>
 
-          <Button
-            className="w-full"
-            size="lg"
-            onClick={handleCompleteSet}
-            disabled={createExerciseLogMutation.isPending || !sessionId}
-            data-testid="button-complete-set"
-          >
-            {createExerciseLogMutation.isPending ? "Sparar..." : "Set avklarat"}
-          </Button>
+          <div className="flex gap-3">
+            <Button
+              className="flex-1"
+              size="lg"
+              onClick={handleCompleteSet}
+              disabled={createExerciseLogMutation.isPending || !sessionId}
+              data-testid="button-complete-set"
+            >
+              {createExerciseLogMutation.isPending ? "Sparar..." : "Set avklarat"}
+            </Button>
+            
+            <Button
+              size="lg"
+              variant="default"
+              className="bg-primary hover:bg-primary/90 shrink-0 w-14"
+              onClick={() => setShowAddSetDialog(true)}
+              disabled={createExerciseLogMutation.isPending || !sessionId}
+              data-testid="button-add-extra-set"
+            >
+              <Plus className="w-6 h-6" />
+            </Button>
+          </div>
+
+          <AlertDialog open={showAddSetDialog} onOpenChange={setShowAddSetDialog}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Lägg till extra set?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Vill du lägga till en till repetition av denna övning?
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel data-testid="button-cancel-extra-set">Nej</AlertDialogCancel>
+                <AlertDialogAction 
+                  onClick={handleAddExtraSet}
+                  data-testid="button-confirm-extra-set"
+                >
+                  Ja
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       )}
     </div>
