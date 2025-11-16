@@ -78,6 +78,9 @@ export const userProfiles = pgTable("user_profiles", {
   hasAiProgram: boolean("has_ai_program").default(false),
   aiProgramData: jsonb("ai_program_data"),
   
+  // Selected gym
+  selectedGymId: varchar("selected_gym_id").references(() => gyms.id, { onDelete: "set null" }),
+  
   // Program tracking
   lastCompletedTemplateId: varchar("last_completed_template_id"),
   lastSessionType: varchar("last_session_type", { length: 10 }),
@@ -92,7 +95,6 @@ export const gyms = pgTable("gyms", {
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   name: varchar("name", { length: 200 }).notNull(),
   location: varchar("location", { length: 300 }),
-  isActive: boolean("is_active").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -107,6 +109,18 @@ export const userEquipment = pgTable("user_equipment", {
   createdAt: timestamp("created_at").defaultNow(),
 }, (table) => ({
   userEquipmentUnique: unique().on(table.gymId, table.equipmentName),
+}));
+
+// Gym programs - AI-generated workout programs per gym
+export const gymPrograms = pgTable("gym_programs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  gymId: varchar("gym_id").notNull().references(() => gyms.id, { onDelete: "cascade" }),
+  programData: jsonb("program_data").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => ({
+  userGymUnique: unique().on(table.userId, table.gymId),
 }));
 
 // Workout sessions - tracks each training day
@@ -338,6 +352,12 @@ export const insertEquipmentSchema = createInsertSchema(userEquipment).omit({
   createdAt: true,
 });
 
+export const insertGymProgramSchema = createInsertSchema(gymPrograms).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 export const insertWorkoutSessionSchema = createInsertSchema(workoutSessions).omit({
   id: true,
   startedAt: true,
@@ -421,6 +441,9 @@ export type InsertGym = z.infer<typeof insertGymSchema>;
 
 export type UserEquipment = typeof userEquipment.$inferSelect;
 export type InsertUserEquipment = z.infer<typeof insertEquipmentSchema>;
+
+export type GymProgram = typeof gymPrograms.$inferSelect;
+export type InsertGymProgram = z.infer<typeof insertGymProgramSchema>;
 
 export type WorkoutSession = typeof workoutSessions.$inferSelect;
 export type InsertWorkoutSession = z.infer<typeof insertWorkoutSessionSchema>;

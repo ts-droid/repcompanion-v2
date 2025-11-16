@@ -8,6 +8,8 @@ import {
   type InsertGym,
   type UserEquipment,
   type InsertUserEquipment,
+  type GymProgram,
+  type InsertGymProgram,
   type WorkoutSession,
   type InsertWorkoutSession,
   type ExerciseLog,
@@ -33,6 +35,7 @@ import {
   userProfiles,
   gyms,
   userEquipment,
+  gymPrograms,
   workoutSessions,
   exerciseLogs,
   programTemplates,
@@ -61,8 +64,8 @@ export interface IStorage {
   createGym(gym: InsertGym): Promise<Gym>;
   getGym(id: string): Promise<Gym | undefined>;
   getUserGyms(userId: string): Promise<Gym[]>;
-  getActiveGym(userId: string): Promise<Gym | undefined>;
-  setActiveGym(userId: string, gymId: string): Promise<void>;
+  getSelectedGym(userId: string): Promise<Gym | undefined>;
+  setSelectedGym(userId: string, gymId: string): Promise<void>;
   updateGym(id: string, userId: string, data: { name: string; location?: string }): Promise<Gym>;
   deleteGym(id: string, userId: string): Promise<void>;
   
@@ -71,6 +74,12 @@ export interface IStorage {
   getGymEquipment(gymId: string): Promise<UserEquipment[]>;
   upsertEquipment(equipment: InsertUserEquipment): Promise<UserEquipment>;
   deleteEquipment(id: string): Promise<void>;
+  
+  // Gym program operations
+  createGymProgram(program: InsertGymProgram): Promise<GymProgram>;
+  getGymProgram(userId: string, gymId: string): Promise<GymProgram | undefined>;
+  upsertGymProgram(program: InsertGymProgram): Promise<GymProgram>;
+  clearUserGymPrograms(userId: string): Promise<void>;
   
   // Workout session operations
   createWorkoutSession(session: InsertWorkoutSession): Promise<WorkoutSession>;
@@ -204,29 +213,29 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(gyms.createdAt));
   }
 
-  async getActiveGym(userId: string): Promise<Gym | undefined> {
-    const [activeGym] = await db
+  async getSelectedGym(userId: string): Promise<Gym | undefined> {
+    const [profile] = await db
       .select()
-      .from(gyms)
-      .where(and(eq(gyms.userId, userId), eq(gyms.isActive, true)));
-    return activeGym;
+      .from(userProfiles)
+      .where(eq(userProfiles.userId, userId));
+    
+    if (!profile?.selectedGymId) {
+      return undefined;
+    }
+    
+    return await this.getGym(profile.selectedGymId);
   }
 
-  async setActiveGym(userId: string, gymId: string): Promise<void> {
+  async setSelectedGym(userId: string, gymId: string): Promise<void> {
     const targetGym = await this.getGym(gymId);
     if (!targetGym || targetGym.userId !== userId) {
       throw new Error("Gym not found or access denied");
     }
 
     await db
-      .update(gyms)
-      .set({ isActive: false })
-      .where(eq(gyms.userId, userId));
-    
-    await db
-      .update(gyms)
-      .set({ isActive: true })
-      .where(and(eq(gyms.id, gymId), eq(gyms.userId, userId)));
+      .update(userProfiles)
+      .set({ selectedGymId: gymId, updatedAt: new Date() })
+      .where(eq(userProfiles.userId, userId));
   }
 
   async updateGym(id: string, userId: string, data: { name: string; location?: string }): Promise<Gym> {
@@ -293,6 +302,43 @@ export class DatabaseStorage implements IStorage {
 
   async deleteEquipment(id: string): Promise<void> {
     await db.delete(userEquipment).where(eq(userEquipment.id, id));
+  }
+
+  // ========== Gym program operations ==========
+  
+  async createGymProgram(programData: InsertGymProgram): Promise<GymProgram> {
+    const [program] = await db
+      .insert(gymPrograms)
+      .values(programData)
+      .returning();
+    return program;
+  }
+
+  async getGymProgram(userId: string, gymId: string): Promise<GymProgram | undefined> {
+    const [program] = await db
+      .select()
+      .from(gymPrograms)
+      .where(and(eq(gymPrograms.userId, userId), eq(gymPrograms.gymId, gymId)));
+    return program;
+  }
+
+  async upsertGymProgram(programData: InsertGymProgram): Promise<GymProgram> {
+    const [program] = await db
+      .insert(gymPrograms)
+      .values(programData)
+      .onConflictDoUpdate({
+        target: [gymPrograms.userId, gymPrograms.gymId],
+        set: {
+          programData: programData.programData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return program;
+  }
+
+  async clearUserGymPrograms(userId: string): Promise<void> {
+    await db.delete(gymPrograms).where(eq(gymPrograms.userId, userId));
   }
 
   // ========== Workout session operations ==========

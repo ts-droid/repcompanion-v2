@@ -1,19 +1,17 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { ArrowLeft, Plus, MapPin, Check, Trash2, Dumbbell, AlertTriangle, Edit } from "lucide-react";
+import { ArrowLeft, Plus, MapPin, Check, Trash2, Dumbbell, Edit } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { EquipmentScanner } from "@/components/EquipmentScanner";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { equipmentOptions } from "@shared/equipment-mapping";
-import { detectMissingEquipment, type MissingEquipmentExercise } from "@/lib/equipmentCompatibility";
 import type { Gym, UserEquipment, UserProfile } from "@shared/schema";
 
 export default function Gyms() {
@@ -25,9 +23,6 @@ export default function Gyms() {
   const [newGymLocation, setNewGymLocation] = useState("");
   const [selectedEquipment, setSelectedEquipment] = useState<string[]>([]);
   const [pendingGymId, setPendingGymId] = useState<string | null>(null);
-  const [warningDialogOpen, setWarningDialogOpen] = useState(false);
-  const [missingEquipmentExercises, setMissingEquipmentExercises] = useState<MissingEquipmentExercise[]>([]);
-  const [pendingActivateGymId, setPendingActivateGymId] = useState<string | null>(null);
   
   const [editGymId, setEditGymId] = useState<string | null>(null);
   const [editGymName, setEditGymName] = useState("");
@@ -69,79 +64,29 @@ export default function Gyms() {
     },
   });
 
-  const activateGymMutation = useMutation({
+  const selectGymMutation = useMutation({
     mutationFn: async (gymId: string) => {
-      return apiRequest("PATCH", `/api/gyms/${gymId}/activate`);
+      return apiRequest("PATCH", `/api/gyms/${gymId}/select`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/gyms"] });
       queryClient.invalidateQueries({ queryKey: ["/api/profile"] });
-      setPendingActivateGymId(null);
-      setWarningDialogOpen(false);
       toast({
-        title: "Gym aktiverat",
-        description: "Gymmet är nu aktivt",
+        title: "Gym valt",
+        description: "Gymmet är nu valt för träning",
       });
     },
     onError: () => {
       toast({
         title: "Ett fel uppstod",
-        description: "Kunde inte aktivera gym",
+        description: "Kunde inte välja gym",
         variant: "destructive",
       });
     },
   });
 
-  const handleActivateGym = (gymId: string) => {
-    if (!profile?.aiProgramData || !equipment) {
-      activateGymMutation.mutate(gymId);
-      return;
-    }
-
-    let hasEquipmentFields = false;
-    const programData = profile.aiProgramData as any;
-    if (programData && typeof programData === 'object' && Array.isArray(programData.phases)) {
-      programData.phases.forEach((phase: any) => {
-        if (phase && Array.isArray(phase.sessions)) {
-          phase.sessions.forEach((session: any) => {
-            if (session && Array.isArray(session.exercises)) {
-              session.exercises.forEach((ex: any) => {
-                if (ex.equipment && Array.isArray(ex.equipment)) {
-                  hasEquipmentFields = true;
-                }
-              });
-            }
-          });
-        }
-      });
-    }
-
-    if (!hasEquipmentFields) {
-      toast({
-        title: "AI Program saknar utrustningsinformation",
-        description: "Regenerera ditt träningsprogram för att aktivera utrustningskontroll",
-        variant: "destructive",
-      });
-      activateGymMutation.mutate(gymId);
-      return;
-    }
-
-    const gymEquipment = equipment.filter(e => e.gymId === gymId);
-    const missing = detectMissingEquipment(profile.aiProgramData, gymEquipment);
-
-    if (missing.length > 0) {
-      setPendingActivateGymId(gymId);
-      setMissingEquipmentExercises(missing);
-      setWarningDialogOpen(true);
-    } else {
-      activateGymMutation.mutate(gymId);
-    }
-  };
-
-  const handleConfirmActivate = () => {
-    if (pendingActivateGymId) {
-      activateGymMutation.mutate(pendingActivateGymId);
-    }
+  const handleSelectGym = (gymId: string) => {
+    selectGymMutation.mutate(gymId);
   };
 
   const deleteGymMutation = useMutation({
@@ -401,58 +346,61 @@ export default function Gyms() {
 
       <div className="p-4 space-y-4">
         {gyms && gyms.length > 0 ? (
-          gyms.map((gym) => (
-            <Card 
-              key={gym.id} 
-              className={`${gym.isActive ? "border-2 border-primary bg-primary/30 ring-2 ring-primary/50" : "border"} ${!gym.isActive ? "cursor-pointer" : ""}`}
-              onClick={() => !gym.isActive && handleActivateGym(gym.id)}
-              data-testid={`gym-card-${gym.id}`}
-            >
-              <CardHeader>
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <CardTitle className="flex items-center gap-2">
-                      <MapPin className="w-5 h-5" />
-                      {gym.name}
-                      {gym.isActive && (
-                        <Badge variant="default" className="ml-2">Aktivt</Badge>
+          gyms.map((gym) => {
+            const isSelected = gym.id === profile?.selectedGymId;
+            return (
+              <Card 
+                key={gym.id} 
+                className={`${isSelected ? "border-2 border-primary bg-primary/30 ring-2 ring-primary/50" : "border"} ${!isSelected ? "cursor-pointer" : ""}`}
+                onClick={() => !isSelected && handleSelectGym(gym.id)}
+                data-testid={`gym-card-${gym.id}`}
+              >
+                <CardHeader>
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <CardTitle className="flex items-center gap-2">
+                        <MapPin className="w-5 h-5" />
+                        {gym.name}
+                        {isSelected && (
+                          <Badge variant="default" className="ml-2">Valt Gym</Badge>
+                        )}
+                      </CardTitle>
+                      {gym.location && (
+                        <p className="text-sm text-muted-foreground mt-1">{gym.location}</p>
                       )}
-                    </CardTitle>
-                    {gym.location && (
-                      <p className="text-sm text-muted-foreground mt-1">{gym.location}</p>
-                    )}
+                    </div>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleEditGym(gym);
+                      }}
+                      data-testid={`button-edit-gym-${gym.id}`}
+                    >
+                      <Edit className="w-4 h-4" />
+                    </Button>
                   </div>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleEditGym(gym);
-                    }}
-                    data-testid={`button-edit-gym-${gym.id}`}
-                  >
-                    <Edit className="w-4 h-4" />
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="bg-muted/30 rounded-lg p-3">
-                  <div className="flex items-center gap-2">
-                    <Dumbbell className="w-4 h-4 text-primary" />
-                    <span className="text-sm text-foreground">
-                      {getGymEquipmentCount(gym.id)} utrustning
-                    </span>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="bg-muted/30 rounded-lg p-3">
+                    <div className="flex items-center gap-2">
+                      <Dumbbell className="w-4 h-4 text-primary" />
+                      <span className="text-sm text-foreground">
+                        {getGymEquipmentCount(gym.id)} utrustning
+                      </span>
+                    </div>
                   </div>
-                </div>
 
-                {!gym.isActive && (
-                  <div className="text-sm text-muted-foreground text-center py-2">
-                    Klicka för att aktivera detta gym
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          ))
+                  {!isSelected && (
+                    <div className="text-sm text-muted-foreground text-center py-2">
+                      Klicka för att välja detta gym
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })
         ) : (
           <Card>
             <CardContent className="pt-6 text-center">
@@ -577,75 +525,6 @@ export default function Gyms() {
         onClose={() => setScannerOpen(false)}
         onEquipmentDetected={handleEquipmentDetected}
       />
-
-      <Dialog open={warningDialogOpen} onOpenChange={setWarningDialogOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="w-5 h-5 text-yellow-500" />
-              Saknad Utrustning
-            </DialogTitle>
-            <DialogDescription>
-              Det nya gymmet saknar utrustning som används i ditt AI-program
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4">
-            <Alert>
-              <AlertDescription>
-                <p className="font-semibold mb-2">Påverkade övningar ({missingEquipmentExercises.length}):</p>
-                <ul className="space-y-2">
-                  {missingEquipmentExercises.slice(0, 5).map((ex, idx) => (
-                    <li key={idx} className="text-sm">
-                      <span className="font-medium">{ex.exerciseTitle}</span>
-                      <span className="text-muted-foreground"> - saknar: {ex.requiredEquipment.join(", ")}</span>
-                    </li>
-                  ))}
-                  {missingEquipmentExercises.length > 5 && (
-                    <li className="text-sm text-muted-foreground">
-                      ...och {missingEquipmentExercises.length - 5} fler övningar
-                    </li>
-                  )}
-                </ul>
-              </AlertDescription>
-            </Alert>
-
-            <p className="text-sm text-muted-foreground">
-              Du kan aktivera gymmet ändå, eller begära AI-alternativ för de påverkade övningarna.
-            </p>
-
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                className="flex-1"
-                onClick={() => setWarningDialogOpen(false)}
-                data-testid="button-cancel-activate"
-              >
-                Avbryt
-              </Button>
-              <Button
-                variant="outline"
-                className="flex-1"
-                onClick={() => {
-                  setWarningDialogOpen(false);
-                  setLocation(`/alternatives?exercises=${missingEquipmentExercises.map(e => e.exerciseKey).join(',')}`);
-                }}
-                data-testid="button-get-alternatives"
-              >
-                Få AI-Alternativ
-              </Button>
-              <Button
-                className="flex-1"
-                onClick={handleConfirmActivate}
-                disabled={activateGymMutation.isPending}
-                data-testid="button-confirm-activate"
-              >
-                Aktivera Ändå
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={!!editGymId} onOpenChange={(open) => !open && setEditGymId(null)}>
         <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">

@@ -155,7 +155,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         firstGym = await storage.createGym({
           userId,
           name: "Mitt Gym",
-          isActive: true,
         });
 
         const uniqueEquipment = Array.from(new Set(equipment));
@@ -175,6 +174,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ...preliminaryProfile,
         onboardingCompleted: true,
         equipmentRegistered,
+        selectedGymId: firstGym?.id || null,
       });
 
       // Generate workout program automatically after onboarding
@@ -255,17 +255,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/gyms/:id/activate", isAuthenticatedOrDev, async (req: any, res) => {
+  app.patch("/api/gyms/:id/select", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      await storage.setActiveGym(userId, req.params.id);
+      await storage.setSelectedGym(userId, req.params.id);
       res.json({ success: true });
     } catch (error) {
       if (error instanceof Error && error.message.includes("access denied")) {
         return res.status(403).json({ message: "Forbidden" });
       }
-      console.error("Error activating gym:", error);
-      res.status(500).json({ message: "Failed to activate gym" });
+      console.error("Error selecting gym:", error);
+      res.status(500).json({ message: "Failed to select gym" });
     }
   });
 
@@ -367,6 +367,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(500).json({ message: "Equipment recognition service not configured" });
       }
       res.status(500).json({ message: "Failed to recognize equipment" });
+    }
+  });
+
+  // ========== GYM PROGRAM ROUTES ==========
+  
+  app.get("/api/gym-programs/:gymId", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { gymId } = req.params;
+      
+      const gym = await storage.getGym(gymId);
+      if (!gym || gym.userId !== userId) {
+        return res.status(403).json({ message: "Forbidden: Gym does not belong to user" });
+      }
+      
+      const program = await storage.getGymProgram(userId, gymId);
+      if (!program) {
+        return res.status(404).json({ message: "No program found for this gym" });
+      }
+      
+      res.json(program);
+    } catch (error) {
+      console.error("Error fetching gym program:", error);
+      res.status(500).json({ message: "Failed to fetch gym program" });
     }
   });
 
@@ -554,6 +578,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Save new templates to database
       await storage.createProgramTemplatesFromDeepSeek(userId, program);
+      
+      // Also save program to gym_programs for selected gym
+      const profile = await storage.getUserProfile(userId);
+      if (profile?.selectedGymId) {
+        await storage.upsertGymProgram({
+          userId,
+          gymId: profile.selectedGymId,
+          programData: program,
+        });
+        console.log("[PROGRAM GENERATION] Saved program to gym_programs for selectedGym:", profile.selectedGymId);
+      }
       
       // Get created templates for response
       const templates = await storage.getUserProgramTemplates(userId);
