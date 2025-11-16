@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Bell, QrCode, Sparkles, Calendar, Clock, CheckCircle2 } from "lucide-react";
+import { Bell, Sparkles, Calendar, Clock, CheckCircle2 } from "lucide-react";
+import logoUrl from "@/assets/logo.png";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -183,44 +184,48 @@ export default function Dashboard() {
     <div className="min-h-screen bg-background pb-20">
       <div className="sticky top-0 z-20 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border">
         <div className="flex items-center justify-between p-4">
-          <Button 
-            size="icon" 
-            variant="ghost" 
-            className="rounded-full" 
-            data-testid="button-menu"
-            onClick={() => {
-              window.location.href = "/api/auth/logout";
-            }}
-          >
-            <div className="w-5 h-5 flex flex-col justify-center gap-1">
-              <div className="w-full h-0.5 bg-foreground rounded" />
-              <div className="w-full h-0.5 bg-foreground rounded" />
-            </div>
-          </Button>
-          
-          <div className="flex items-center gap-2">
-            <Button 
-              size="icon" 
-              variant="ghost" 
-              className="rounded-full relative" 
-              data-testid="button-notifications"
-              onClick={() => setShowNotification(!showNotification)}
+          <div className="flex items-center gap-3">
+            <a 
+              href="https://www.RepCompanion.com" 
+              target="_blank" 
+              rel="noopener noreferrer"
+              className="flex items-center"
+              data-testid="link-home"
             >
-              <Bell className="w-5 h-5" />
-              {showNotification && (
-                <div className="absolute top-2 right-2 w-2 h-2 bg-destructive rounded-full" />
-              )}
-            </Button>
+              <img 
+                src={logoUrl} 
+                alt="RepCompanion" 
+                className="h-8 w-auto"
+              />
+            </a>
             <Button 
               size="icon" 
               variant="ghost" 
               className="rounded-full" 
-              data-testid="button-scan"
-              onClick={() => toast({ title: "QR Scanner", description: "QR scanning kommer snart!" })}
+              data-testid="button-menu"
+              onClick={() => {
+                window.location.href = "/api/auth/logout";
+              }}
             >
-              <QrCode className="w-5 h-5" />
+              <div className="w-5 h-5 flex flex-col justify-center gap-1">
+                <div className="w-full h-0.5 bg-foreground rounded" />
+                <div className="w-full h-0.5 bg-foreground rounded" />
+              </div>
             </Button>
           </div>
+          
+          <Button 
+            size="icon" 
+            variant="ghost" 
+            className="rounded-full relative" 
+            data-testid="button-notifications"
+            onClick={() => setShowNotification(!showNotification)}
+          >
+            <Bell className="w-5 h-5" />
+            {showNotification && (
+              <div className="absolute top-2 right-2 w-2 h-2 bg-destructive rounded-full" />
+            )}
+          </Button>
         </div>
       </div>
 
