@@ -27,7 +27,9 @@ export default function ActivityRecoveryGauges({
   const activityDashoffset = circumference - (animatedActivity / 100) * circumference;
   const recoveryDashoffset = circumference - (animatedRecovery / 100) * circumference;
   
-  const activityAngle = (animatedActivity / 100) * 180 - 90;
+  // Activity: 0% = -90° (left), 100% = +90° (right)
+  const activityAngle = -90 + (animatedActivity / 100) * 180;
+  // Recovery: 0% = +90° (right), 100% = -90° (left) - REVERSED
   const recoveryAngle = 90 - (animatedRecovery / 100) * 180;
 
   return (
