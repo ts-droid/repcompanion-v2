@@ -274,8 +274,15 @@ export default function Dashboard() {
                 </p>
                 <Button 
                   className="w-full" 
-                  onClick={() => setActiveTab("programs")}
-                  data-testid="button-go-to-programs"
+                  onClick={() => {
+                    const nextTemplate = programTemplates?.find(t => t.isNext);
+                    if (nextTemplate) {
+                      setLocation(`/warmup?templateId=${nextTemplate.template.id}`);
+                    } else {
+                      setActiveTab("programs");
+                    }
+                  }}
+                  data-testid="button-start-next-workout"
                 >
                   Starta pass
                 </Button>

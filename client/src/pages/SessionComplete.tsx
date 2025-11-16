@@ -37,6 +37,7 @@ export default function SessionComplete() {
       queryClient.invalidateQueries({ queryKey: ["/api/sessions"] });
       queryClient.invalidateQueries({ queryKey: ["/api/sessions", sessionId] });
       queryClient.invalidateQueries({ queryKey: ["/api/sessions", sessionId, "exercises"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/program/templates"] });
       toast({
         title: "Bra jobbat!",
         description: "Ditt träningspass är sparat",
