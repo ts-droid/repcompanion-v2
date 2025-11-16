@@ -1,12 +1,13 @@
 import { useEffect } from "react";
 import { useLocation, Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Settings, Dumbbell, MapPin, Calendar, Clock, Target } from "lucide-react";
+import { ArrowLeft, Settings, Dumbbell, MapPin, Calendar, Clock, Target, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import ThemeSelector from "@/components/ThemeSelector";
+import { apiRequest } from "@/lib/queryClient";
 import type { UserProfile, Gym } from "@shared/schema";
 
 export default function Profile() {
@@ -206,7 +207,7 @@ export default function Profile() {
           </CardContent>
         </Card>
 
-        <div className="space-y-3">
+        <div className="space-y-3 pb-20">
           <Button
             className="w-full h-12"
             variant="outline"
@@ -225,6 +226,23 @@ export default function Profile() {
           >
             <Settings className="w-5 h-5 mr-2" />
             Justera Träning
+          </Button>
+
+          <Button
+            className="w-full h-12"
+            variant="destructive"
+            onClick={async () => {
+              try {
+                await apiRequest("POST", "/api/auth/logout");
+                window.location.href = "/";
+              } catch (error) {
+                console.error("Logout failed:", error);
+              }
+            }}
+            data-testid="button-logout"
+          >
+            <LogOut className="w-5 h-5 mr-2" />
+            Logga ut
           </Button>
         </div>
       </div>
