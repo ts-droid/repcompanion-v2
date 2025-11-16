@@ -184,19 +184,28 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen bg-background pb-20">
       <div className="sticky top-0 z-20 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border">
-        <div className="relative h-16 flex items-center justify-center">
+        <div className="relative h-16 flex items-center">
           <a 
             href="https://www.RepCompanion.com" 
             target="_blank" 
             rel="noopener noreferrer"
-            className="flex items-center gap-3"
-            data-testid="link-home"
+            className="absolute left-4 top-1/2 -translate-y-1/2"
+            data-testid="link-icon"
           >
             <img 
               src={logoUrl} 
               alt="RepCompanion Icon" 
               className="h-12 w-auto"
             />
+          </a>
+          
+          <a 
+            href="https://www.RepCompanion.com" 
+            target="_blank" 
+            rel="noopener noreferrer"
+            className="absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2"
+            data-testid="link-home"
+          >
             <img 
               src={textLogoUrl} 
               alt="RepCompanion" 
