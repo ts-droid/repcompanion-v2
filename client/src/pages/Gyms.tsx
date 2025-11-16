@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { ArrowLeft, Plus, MapPin, Check, Trash2, Dumbbell, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Plus, MapPin, Check, Trash2, Dumbbell, AlertTriangle, Edit } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -395,7 +395,10 @@ export default function Gyms() {
       <div className="p-4 space-y-4">
         {gyms && gyms.length > 0 ? (
           gyms.map((gym) => (
-            <Card key={gym.id} className={gym.isActive ? "border-primary" : ""}>
+            <Card 
+              key={gym.id} 
+              className={gym.isActive ? "border-primary bg-primary/5" : ""}
+            >
               <CardHeader>
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
@@ -410,25 +413,22 @@ export default function Gyms() {
                       <p className="text-sm text-muted-foreground mt-1">{gym.location}</p>
                     )}
                   </div>
-                  {!gym.isActive && (
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        deleteGymMutation.mutate(gym.id);
-                      }}
-                      disabled={deleteGymMutation.isPending}
-                      data-testid={`button-delete-gym-${gym.id}`}
-                    >
-                      <Trash2 className="w-4 h-4 text-destructive" />
-                    </Button>
-                  )}
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleEditGym(gym);
+                    }}
+                    data-testid={`button-edit-gym-${gym.id}`}
+                  >
+                    <Edit className="w-4 h-4" />
+                  </Button>
                 </div>
               </CardHeader>
               <div
-                onClick={() => handleEditGym(gym)}
-                className="cursor-pointer hover-elevate active-elevate-2 rounded-lg"
+                onClick={() => !gym.isActive && handleActivateGym(gym.id)}
+                className={!gym.isActive ? "cursor-pointer hover-elevate active-elevate-2 rounded-lg" : ""}
                 data-testid={`gym-card-${gym.id}`}
               >
                 <CardContent className="space-y-3">
@@ -442,18 +442,9 @@ export default function Gyms() {
                   </div>
 
                   {!gym.isActive && (
-                    <Button
-                      className="w-full"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleActivateGym(gym.id);
-                      }}
-                      disabled={activateGymMutation.isPending}
-                      data-testid={`button-activate-gym-${gym.id}`}
-                    >
-                      <Check className="w-4 h-4 mr-2" />
-                      Aktivera Gym
-                    </Button>
+                    <div className="text-sm text-muted-foreground text-center py-2">
+                      Klicka för att aktivera detta gym
+                    </div>
                   )}
                 </CardContent>
               </div>
