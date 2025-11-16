@@ -20,9 +20,9 @@ export default function ActivityRecoveryGauges({
     return () => clearTimeout(timer);
   }, [activityPercent, recoveryPercent]);
 
-  const radius = 70;
+  const radius = 120;
   const circumference = Math.PI * radius;
-  const strokeWidth = 12;
+  const strokeWidth = 20;
   
   const activityDashoffset = circumference - (animatedActivity / 100) * circumference;
   const recoveryDashoffset = circumference - (animatedRecovery / 100) * circumference;
@@ -36,17 +36,18 @@ export default function ActivityRecoveryGauges({
     <div className="flex flex-col items-center gap-4 py-4">
       {/* Activity Gauge */}
       <div className="relative flex flex-col items-center">
-        <svg width="180" height="100" viewBox="0 0 180 100" className="overflow-visible">
+        <svg width="280" height="160" viewBox="0 0 280 160" className="overflow-visible">
           <defs>
             <linearGradient id="activityGradient" x1="0%" y1="0%" x2="100%" y2="0%">
               <stop offset="0%" stopColor="#ef4444" />
-              <stop offset="50%" stopColor="#eab308" />
+              <stop offset="25%" stopColor="#fb923c" />
+              <stop offset="60%" stopColor="#eab308" />
               <stop offset="100%" stopColor="#22c55e" />
             </linearGradient>
           </defs>
           
           <path
-            d={`M 20 90 A ${radius} ${radius} 0 0 1 160 90`}
+            d={`M 30 140 A ${radius} ${radius} 0 0 1 250 140`}
             fill="none"
             stroke="hsl(var(--muted))"
             strokeWidth={strokeWidth}
@@ -54,7 +55,7 @@ export default function ActivityRecoveryGauges({
           />
           
           <path
-            d={`M 20 90 A ${radius} ${radius} 0 0 1 160 90`}
+            d={`M 30 140 A ${radius} ${radius} 0 0 1 250 140`}
             fill="none"
             stroke="url(#activityGradient)"
             strokeWidth={strokeWidth}
@@ -66,50 +67,48 @@ export default function ActivityRecoveryGauges({
             }}
           />
           
-          <g transform={`translate(90, 90) rotate(${activityAngle})`}>
+          <g transform={`translate(140, 140) rotate(${activityAngle})`}>
             <line
               x1="0"
               y1="0"
               x2="0"
-              y2={-radius + 10}
+              y2={-radius + 15}
               stroke="hsl(var(--foreground))"
-              strokeWidth="2.5"
+              strokeWidth="3.5"
               strokeLinecap="round"
             />
-            <circle cx="0" cy="0" r="4" fill="hsl(var(--foreground))" />
+            <circle cx="0" cy="0" r="6" fill="hsl(var(--foreground))" />
           </g>
           
-          <text x="15" y="98" className="text-[10px] fill-muted-foreground font-medium">
+          <text x="20" y="155" className="text-sm fill-muted-foreground font-medium">
             0%
           </text>
-          <text x="155" y="98" className="text-[10px] fill-muted-foreground font-medium" textAnchor="end">
+          <text x="260" y="155" className="text-sm fill-muted-foreground font-medium" textAnchor="end">
             100%
           </text>
         </svg>
         
-        <div className="text-center -mt-2">
-          <div className="text-lg font-bold text-foreground tracking-wide">
+        <div className="text-center -mt-4">
+          <div className="text-xl font-bold text-foreground tracking-wider">
             AKTIVITET
-          </div>
-          <div className="text-2xl font-bold text-primary mt-0.5">
-            {Math.round(animatedActivity)}%
           </div>
         </div>
       </div>
 
       {/* Recovery Gauge (Reversed) */}
       <div className="relative flex flex-col items-center">
-        <svg width="180" height="100" viewBox="0 0 180 100" className="overflow-visible">
+        <svg width="280" height="160" viewBox="0 0 280 160" className="overflow-visible">
           <defs>
-            <linearGradient id="recoveryGradient" x1="100%" y1="0%" x2="0%" y2="0%">
-              <stop offset="0%" stopColor="#ef4444" />
-              <stop offset="50%" stopColor="#a855f7" />
-              <stop offset="100%" stopColor="#3b82f6" />
+            <linearGradient id="recoveryGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#3b82f6" />
+              <stop offset="40%" stopColor="#06b6d4" />
+              <stop offset="75%" stopColor="#eab308" />
+              <stop offset="100%" stopColor="#fb923c" />
             </linearGradient>
           </defs>
           
           <path
-            d={`M 20 90 A ${radius} ${radius} 0 0 1 160 90`}
+            d={`M 30 140 A ${radius} ${radius} 0 0 1 250 140`}
             fill="none"
             stroke="hsl(var(--muted))"
             strokeWidth={strokeWidth}
@@ -117,7 +116,7 @@ export default function ActivityRecoveryGauges({
           />
           
           <path
-            d={`M 160 90 A ${radius} ${radius} 0 1 0 20 90`}
+            d={`M 250 140 A ${radius} ${radius} 0 1 0 30 140`}
             fill="none"
             stroke="url(#recoveryGradient)"
             strokeWidth={strokeWidth}
@@ -129,33 +128,30 @@ export default function ActivityRecoveryGauges({
             }}
           />
           
-          <g transform={`translate(90, 90) rotate(${recoveryAngle})`}>
+          <g transform={`translate(140, 140) rotate(${recoveryAngle})`}>
             <line
               x1="0"
               y1="0"
               x2="0"
-              y2={-radius + 10}
+              y2={-radius + 15}
               stroke="hsl(var(--foreground))"
-              strokeWidth="2.5"
+              strokeWidth="3.5"
               strokeLinecap="round"
             />
-            <circle cx="0" cy="0" r="4" fill="hsl(var(--foreground))" />
+            <circle cx="0" cy="0" r="6" fill="hsl(var(--foreground))" />
           </g>
           
-          <text x="15" y="98" className="text-[10px] fill-muted-foreground font-medium">
+          <text x="260" y="155" className="text-sm fill-muted-foreground font-medium" textAnchor="end">
             0%
           </text>
-          <text x="155" y="98" className="text-[10px] fill-muted-foreground font-medium" textAnchor="end">
+          <text x="20" y="155" className="text-sm fill-muted-foreground font-medium">
             100%
           </text>
         </svg>
         
-        <div className="text-center -mt-2">
-          <div className="text-lg font-bold text-foreground tracking-wide">
+        <div className="text-center -mt-4">
+          <div className="text-xl font-bold text-foreground tracking-wider">
             ÅTERHÄMTNING
-          </div>
-          <div className="text-2xl font-bold text-blue-500 mt-0.5">
-            {Math.round(animatedRecovery)}%
           </div>
         </div>
       </div>
