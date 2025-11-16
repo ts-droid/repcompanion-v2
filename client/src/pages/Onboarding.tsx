@@ -11,6 +11,7 @@ import { EquipmentScanner } from "@/components/EquipmentScanner";
 import { equipmentOptions } from "@shared/equipment-mapping";
 import ThemeSelector from "@/components/ThemeSelector";
 import { useTheme, type Theme } from "@/contexts/ThemeContext";
+import ProgramBuildingAnimation from "@/components/ProgramBuildingAnimation";
 
 export default function Onboarding() {
   const [, setLocation] = useLocation();
@@ -163,6 +164,12 @@ export default function Onboarding() {
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
+      {completeMutation.isPending && (
+        <div className="fixed inset-0 bg-background/95 backdrop-blur-sm z-50 flex items-center justify-center">
+          <ProgramBuildingAnimation />
+        </div>
+      )}
+      
       <div className="p-4">
         <div className="flex items-center gap-4 mb-6">
           {step > 1 && (
@@ -906,7 +913,7 @@ export default function Onboarding() {
               disabled={completeMutation.isPending}
               data-testid="button-complete-onboarding"
             >
-              {completeMutation.isPending ? "Konfigurerar..." : "Slutför"}
+              Slutför
             </Button>
           </div>
         )}
@@ -1017,7 +1024,7 @@ export default function Onboarding() {
               disabled={completeMutation.isPending}
               data-testid="button-complete-onboarding"
             >
-              {completeMutation.isPending ? "Konfigurerar..." : "Slutför"}
+              Slutför
             </Button>
           </div>
         )}
