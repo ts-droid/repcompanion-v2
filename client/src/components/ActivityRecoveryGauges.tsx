@@ -20,12 +20,22 @@ export default function ActivityRecoveryGauges({
     return () => clearTimeout(timer);
   }, [activityPercent, recoveryPercent]);
 
-  const radius = 120;
-  const circumference = Math.PI * radius;
-  const strokeWidth = 20;
+  // Activity gauge (LARGE, dominant)
+  const activityRadius = 140;
+  const activityStroke = 24;
+  const activityCircumference = Math.PI * activityRadius;
+  const activityViewBox = { width: 320, height: 200 };
+  const activityCenter = { x: activityViewBox.width / 2, y: activityViewBox.height - 30 };
   
-  const activityDashoffset = circumference - (animatedActivity / 100) * circumference;
-  const recoveryDashoffset = circumference - (animatedRecovery / 100) * circumference;
+  // Recovery gauge (smaller but visible)
+  const recoveryRadius = 90;
+  const recoveryStroke = 16;
+  const recoveryCircumference = Math.PI * recoveryRadius;
+  const recoveryViewBox = { width: 220, height: 130 };
+  const recoveryCenter = { x: recoveryViewBox.width / 2, y: recoveryViewBox.height - 20 };
+  
+  const activityDashoffset = activityCircumference - (animatedActivity / 100) * activityCircumference;
+  const recoveryDashoffset = recoveryCircumference - (animatedRecovery / 100) * recoveryCircumference;
   
   // Activity: 0% = -90° (left), 100% = +90° (right)
   const activityAngle = -90 + (animatedActivity / 100) * 180;
@@ -33,10 +43,15 @@ export default function ActivityRecoveryGauges({
   const recoveryAngle = 90 - (animatedRecovery / 100) * 180;
 
   return (
-    <div className="flex flex-col items-center gap-4 py-4">
-      {/* Activity Gauge */}
+    <div className="flex flex-col items-center gap-6 py-4">
+      {/* Activity Gauge - LARGE & DOMINANT */}
       <div className="relative flex flex-col items-center">
-        <svg width="280" height="160" viewBox="0 0 280 160" className="overflow-visible">
+        <svg 
+          width={activityViewBox.width} 
+          height={activityViewBox.height} 
+          viewBox={`0 0 ${activityViewBox.width} ${activityViewBox.height}`} 
+          className="overflow-visible"
+        >
           <defs>
             <linearGradient id="activityGradient" x1="0%" y1="0%" x2="100%" y2="0%">
               <stop offset="0%" stopColor="#ef4444" />
@@ -46,58 +61,76 @@ export default function ActivityRecoveryGauges({
             </linearGradient>
           </defs>
           
+          {/* Background arc */}
           <path
-            d={`M 30 140 A ${radius} ${radius} 0 0 1 250 140`}
+            d={`M ${activityCenter.x - activityRadius} ${activityCenter.y} A ${activityRadius} ${activityRadius} 0 0 1 ${activityCenter.x + activityRadius} ${activityCenter.y}`}
             fill="none"
             stroke="hsl(var(--muted))"
-            strokeWidth={strokeWidth}
+            strokeWidth={activityStroke}
             strokeLinecap="round"
           />
           
+          {/* Gradient arc */}
           <path
-            d={`M 30 140 A ${radius} ${radius} 0 0 1 250 140`}
+            d={`M ${activityCenter.x - activityRadius} ${activityCenter.y} A ${activityRadius} ${activityRadius} 0 0 1 ${activityCenter.x + activityRadius} ${activityCenter.y}`}
             fill="none"
             stroke="url(#activityGradient)"
-            strokeWidth={strokeWidth}
+            strokeWidth={activityStroke}
             strokeLinecap="round"
-            strokeDasharray={circumference}
+            strokeDasharray={activityCircumference}
             strokeDashoffset={activityDashoffset}
             style={{
               transition: "stroke-dashoffset 1s ease-out",
             }}
           />
           
-          <g transform={`translate(140, 140) rotate(${activityAngle})`}>
+          {/* Needle */}
+          <g transform={`translate(${activityCenter.x}, ${activityCenter.y}) rotate(${activityAngle})`}>
             <line
               x1="0"
               y1="0"
               x2="0"
-              y2={-radius + 15}
+              y2={-activityRadius + 20}
               stroke="hsl(var(--foreground))"
-              strokeWidth="3.5"
+              strokeWidth="4"
               strokeLinecap="round"
             />
-            <circle cx="0" cy="0" r="6" fill="hsl(var(--foreground))" />
+            <circle cx="0" cy="0" r="7" fill="hsl(var(--foreground))" />
           </g>
           
-          <text x="20" y="155" className="text-sm fill-muted-foreground font-medium">
+          {/* Labels at arc endpoints */}
+          <text 
+            x={activityCenter.x - activityRadius - 5} 
+            y={activityCenter.y + 20} 
+            className="text-sm fill-muted-foreground font-medium"
+          >
             0%
           </text>
-          <text x="260" y="155" className="text-sm fill-muted-foreground font-medium" textAnchor="end">
+          <text 
+            x={activityCenter.x + activityRadius + 5} 
+            y={activityCenter.y + 20} 
+            className="text-sm fill-muted-foreground font-medium" 
+            textAnchor="end"
+          >
             100%
           </text>
         </svg>
         
-        <div className="text-center -mt-4">
-          <div className="text-xl font-bold text-foreground tracking-wider">
+        <div className="text-center mt-1">
+          <div className="text-2xl font-bold text-foreground tracking-wider">
             AKTIVITET
           </div>
         </div>
       </div>
 
-      {/* Recovery Gauge (Reversed) */}
+      {/* Recovery Gauge - SMALLER but visible */}
       <div className="relative flex flex-col items-center">
-        <svg width="280" height="160" viewBox="0 0 280 160" className="overflow-visible">
+        <svg 
+          width={recoveryViewBox.width} 
+          height={recoveryViewBox.height} 
+          viewBox={`0 0 ${recoveryViewBox.width} ${recoveryViewBox.height}`} 
+          className="overflow-visible"
+        >
           <defs>
             <linearGradient id="recoveryGradient" x1="0%" y1="0%" x2="100%" y2="0%">
               <stop offset="0%" stopColor="#3b82f6" />
@@ -107,50 +140,63 @@ export default function ActivityRecoveryGauges({
             </linearGradient>
           </defs>
           
+          {/* Background arc */}
           <path
-            d={`M 30 140 A ${radius} ${radius} 0 0 1 250 140`}
+            d={`M ${recoveryCenter.x - recoveryRadius} ${recoveryCenter.y} A ${recoveryRadius} ${recoveryRadius} 0 0 1 ${recoveryCenter.x + recoveryRadius} ${recoveryCenter.y}`}
             fill="none"
             stroke="hsl(var(--muted))"
-            strokeWidth={strokeWidth}
+            strokeWidth={recoveryStroke}
             strokeLinecap="round"
           />
           
+          {/* Gradient arc (REVERSED) */}
           <path
-            d={`M 250 140 A ${radius} ${radius} 0 1 0 30 140`}
+            d={`M ${recoveryCenter.x + recoveryRadius} ${recoveryCenter.y} A ${recoveryRadius} ${recoveryRadius} 0 1 0 ${recoveryCenter.x - recoveryRadius} ${recoveryCenter.y}`}
             fill="none"
             stroke="url(#recoveryGradient)"
-            strokeWidth={strokeWidth}
+            strokeWidth={recoveryStroke}
             strokeLinecap="round"
-            strokeDasharray={circumference}
+            strokeDasharray={recoveryCircumference}
             strokeDashoffset={recoveryDashoffset}
             style={{
               transition: "stroke-dashoffset 1s ease-out",
             }}
           />
           
-          <g transform={`translate(140, 140) rotate(${recoveryAngle})`}>
+          {/* Needle */}
+          <g transform={`translate(${recoveryCenter.x}, ${recoveryCenter.y}) rotate(${recoveryAngle})`}>
             <line
               x1="0"
               y1="0"
               x2="0"
-              y2={-radius + 15}
+              y2={-recoveryRadius + 12}
               stroke="hsl(var(--foreground))"
-              strokeWidth="3.5"
+              strokeWidth="3"
               strokeLinecap="round"
             />
-            <circle cx="0" cy="0" r="6" fill="hsl(var(--foreground))" />
+            <circle cx="0" cy="0" r="5" fill="hsl(var(--foreground))" />
           </g>
           
-          <text x="260" y="155" className="text-sm fill-muted-foreground font-medium" textAnchor="end">
+          {/* Labels at arc endpoints (REVERSED) */}
+          <text 
+            x={recoveryCenter.x + recoveryRadius + 5} 
+            y={recoveryCenter.y + 15} 
+            className="text-xs fill-muted-foreground font-medium" 
+            textAnchor="end"
+          >
             0%
           </text>
-          <text x="20" y="155" className="text-sm fill-muted-foreground font-medium">
+          <text 
+            x={recoveryCenter.x - recoveryRadius - 5} 
+            y={recoveryCenter.y + 15} 
+            className="text-xs fill-muted-foreground font-medium"
+          >
             100%
           </text>
         </svg>
         
-        <div className="text-center -mt-4">
-          <div className="text-xl font-bold text-foreground tracking-wider">
+        <div className="text-center mt-1">
+          <div className="text-lg font-bold text-foreground tracking-wider">
             ÅTERHÄMTNING
           </div>
         </div>
