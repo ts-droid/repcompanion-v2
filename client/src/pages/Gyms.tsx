@@ -397,7 +397,9 @@ export default function Gyms() {
           gyms.map((gym) => (
             <Card 
               key={gym.id} 
-              className={gym.isActive ? "border-primary bg-primary/5" : ""}
+              className={`${gym.isActive ? "border-primary bg-primary/5" : ""} ${!gym.isActive ? "cursor-pointer" : ""}`}
+              onClick={() => !gym.isActive && handleActivateGym(gym.id)}
+              data-testid={`gym-card-${gym.id}`}
             >
               <CardHeader>
                 <div className="flex items-start justify-between">
@@ -426,28 +428,22 @@ export default function Gyms() {
                   </Button>
                 </div>
               </CardHeader>
-              <div
-                onClick={() => !gym.isActive && handleActivateGym(gym.id)}
-                className={!gym.isActive ? "cursor-pointer hover-elevate active-elevate-2 rounded-lg" : ""}
-                data-testid={`gym-card-${gym.id}`}
-              >
-                <CardContent className="space-y-3">
-                  <div className="bg-muted/30 rounded-lg p-3">
-                    <div className="flex items-center gap-2">
-                      <Dumbbell className="w-4 h-4 text-primary" />
-                      <span className="text-sm text-foreground">
-                        {getGymEquipmentCount(gym.id)} utrustning
-                      </span>
-                    </div>
+              <CardContent className="space-y-3">
+                <div className="bg-muted/30 rounded-lg p-3">
+                  <div className="flex items-center gap-2">
+                    <Dumbbell className="w-4 h-4 text-primary" />
+                    <span className="text-sm text-foreground">
+                      {getGymEquipmentCount(gym.id)} utrustning
+                    </span>
                   </div>
+                </div>
 
-                  {!gym.isActive && (
-                    <div className="text-sm text-muted-foreground text-center py-2">
-                      Klicka för att aktivera detta gym
-                    </div>
-                  )}
-                </CardContent>
-              </div>
+                {!gym.isActive && (
+                  <div className="text-sm text-muted-foreground text-center py-2">
+                    Klicka för att aktivera detta gym
+                  </div>
+                )}
+              </CardContent>
             </Card>
           ))
         ) : (
@@ -721,23 +717,43 @@ export default function Gyms() {
                 </div>
               </div>
 
-              <div className="flex gap-2 pt-4">
-                <Button
-                  variant="outline"
-                  className="flex-1"
-                  onClick={() => setEditGymId(null)}
-                  data-testid="button-cancel-edit"
-                >
-                  Stäng
-                </Button>
-                <Button
-                  className="flex-1"
-                  onClick={handleSaveGym}
-                  disabled={updateGymMutation.isPending}
-                  data-testid="button-save-gym"
-                >
-                  {updateGymMutation.isPending ? "Sparar..." : "Spara"}
-                </Button>
+              <div className="space-y-2 pt-4">
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    className="flex-1"
+                    onClick={() => setEditGymId(null)}
+                    data-testid="button-cancel-edit"
+                  >
+                    Stäng
+                  </Button>
+                  <Button
+                    className="flex-1"
+                    onClick={handleSaveGym}
+                    disabled={updateGymMutation.isPending}
+                    data-testid="button-save-gym"
+                  >
+                    {updateGymMutation.isPending ? "Sparar..." : "Spara"}
+                  </Button>
+                </div>
+                
+                {editGymId && (
+                  <Button
+                    variant="destructive"
+                    className="w-full"
+                    onClick={() => {
+                      if (confirm("Är du säker på att du vill radera detta gym? All utrustning kommer också raderas.")) {
+                        deleteGymMutation.mutate(editGymId);
+                        setEditGymId(null);
+                      }
+                    }}
+                    disabled={deleteGymMutation.isPending}
+                    data-testid="button-delete-gym-edit"
+                  >
+                    <Trash2 className="w-4 h-4 mr-2" />
+                    {deleteGymMutation.isPending ? "Raderar..." : "Radera Gym"}
+                  </Button>
+                )}
               </div>
             </div>
           ) : (
