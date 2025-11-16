@@ -455,7 +455,16 @@ export default function ActiveSession() {
   const handleRestComplete = () => {
     if (restType === "exercise") {
       // Efter övningspaus - gå till nästa övning
-      setCurrentExerciseIdx(currentExerciseIdx + 1);
+      const nextExerciseIdx = currentExerciseIdx + 1;
+      
+      // Kolla om nästa övning finns
+      if (nextExerciseIdx >= exercises.length) {
+        // Inga fler övningar - gå till session complete
+        setLocation(`/session/complete?id=${sessionId}`);
+        return;
+      }
+      
+      setCurrentExerciseIdx(nextExerciseIdx);
       setCurrentSetIdx(0);
       setSetProgress({ weight: "", reps: "" });
     }
@@ -465,7 +474,16 @@ export default function ActiveSession() {
   const handleSkipRest = () => {
     if (restType === "exercise") {
       // Hoppa över övningspaus - gå till nästa övning
-      setCurrentExerciseIdx(currentExerciseIdx + 1);
+      const nextExerciseIdx = currentExerciseIdx + 1;
+      
+      // Kolla om nästa övning finns
+      if (nextExerciseIdx >= exercises.length) {
+        // Inga fler övningar - gå till session complete
+        setLocation(`/session/complete?id=${sessionId}`);
+        return;
+      }
+      
+      setCurrentExerciseIdx(nextExerciseIdx);
       setCurrentSetIdx(0);
       setSetProgress({ weight: "", reps: "" });
     }
