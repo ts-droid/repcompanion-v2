@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import MovergyGauge from "@/components/MovergyGauge";
+import ActivityRecoveryGauges from "@/components/ActivityRecoveryGauges";
 import NotificationBanner from "@/components/NotificationBanner";
 import ProgramCard from "@/components/ProgramCard";
 import BottomNav from "@/components/BottomNav";
@@ -89,6 +89,45 @@ export default function Dashboard() {
     }
     setShowWarningDialog(false);
     setSelectedTemplateId(null);
+  };
+
+  // Calculate activity percentage
+  const calculateActivityPercent = () => {
+    if (!sessions || !profile) return 0;
+    
+    const now = new Date();
+    const startOfWeek = new Date(now);
+    startOfWeek.setDate(now.getDate() - now.getDay());
+    startOfWeek.setHours(0, 0, 0, 0);
+    
+    const completedThisWeek = sessions.filter(session => {
+      if (!session.completedAt) return false;
+      const completedDate = new Date(session.completedAt);
+      return completedDate >= startOfWeek;
+    }).length;
+    
+    const targetSessions = profile.sessionsPerWeek || 3;
+    return Math.min((completedThisWeek / targetSessions) * 100, 100);
+  };
+
+  // Calculate recovery percentage (reversed: 0 days = 0% red, 3+ days = 100% blue)
+  const calculateRecoveryPercent = () => {
+    if (!sessions || sessions.length === 0) return 100;
+    
+    const completedSessions = sessions.filter(s => s.completedAt);
+    if (completedSessions.length === 0) return 100;
+    
+    const sortedSessions = [...completedSessions].sort((a, b) => 
+      new Date(b.completedAt!).getTime() - new Date(a.completedAt!).getTime()
+    );
+    
+    const lastSession = sortedSessions[0];
+    const now = new Date();
+    const lastSessionDate = new Date(lastSession.completedAt!);
+    const daysSinceLastSession = (now.getTime() - lastSessionDate.getTime()) / (1000 * 60 * 60 * 24);
+    
+    if (daysSinceLastSession >= 3) return 100;
+    return Math.min((daysSinceLastSession / 3) * 100, 100);
   };
 
   useEffect(() => {
@@ -188,7 +227,10 @@ export default function Dashboard() {
       {activeTab === "home" && (
         <>
           <div className="px-4 pt-4">
-            <MovergyGauge value={170} maxValue={500} />
+            <ActivityRecoveryGauges 
+              activityPercent={calculateActivityPercent()}
+              recoveryPercent={calculateRecoveryPercent()}
+            />
           </div>
 
           {showNotification && currentTip && (
