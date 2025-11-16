@@ -351,6 +351,7 @@ export default function ActiveSession() {
       
       if (!sessionId) {
         createSessionMutation.mutate({
+          templateId: templateId,
           sessionName: template.templateName || "Träningspass",
           sessionType: "strength",
           startedAt: new Date().toISOString(),

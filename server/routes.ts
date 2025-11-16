@@ -788,6 +788,12 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
       
       const movergyScore = req.body.movergyScore;
       await storage.completeWorkoutSession(req.params.id, movergyScore);
+      
+      // Update lastCompletedTemplateId for automatic program rotation
+      if (session.templateId) {
+        await storage.updateLastCompletedTemplate(userId, session.templateId);
+      }
+      
       res.json({ success: true });
     } catch (error) {
       console.error("Error completing session:", error);

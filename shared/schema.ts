@@ -127,6 +127,7 @@ export const gymPrograms = pgTable("gym_programs", {
 export const workoutSessions = pgTable("workout_sessions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  templateId: varchar("template_id").references(() => programTemplates.id, { onDelete: "set null" }),
   sessionType: varchar("session_type", { length: 10 }).notNull(),
   sessionName: varchar("session_name", { length: 200 }),
   startedAt: timestamp("started_at").defaultNow().notNull(),
