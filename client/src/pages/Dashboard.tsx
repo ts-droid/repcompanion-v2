@@ -184,7 +184,7 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen bg-background pb-20">
       <div className="sticky top-0 z-20 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border">
-        <div className="flex items-center justify-between p-4">
+        <div className="relative h-16 flex items-center justify-center">
           <a 
             href="https://www.RepCompanion.com" 
             target="_blank" 
@@ -204,18 +204,20 @@ export default function Dashboard() {
             />
           </a>
           
-          <Button 
-            size="icon" 
-            variant="ghost" 
-            className="rounded-full relative" 
-            data-testid="button-notifications"
-            onClick={() => setShowNotification(!showNotification)}
-          >
-            <Bell className="w-8 h-8" />
-            {showNotification && (
-              <div className="absolute top-2 right-2 w-2 h-2 bg-destructive rounded-full" />
-            )}
-          </Button>
+          <div className="absolute right-4 top-1/2 -translate-y-1/2">
+            <Button 
+              size="icon" 
+              variant="ghost" 
+              className="rounded-full relative" 
+              data-testid="button-notifications"
+              onClick={() => setShowNotification(!showNotification)}
+            >
+              <Bell className="w-8 h-8" />
+              {showNotification && (
+                <div className="absolute top-1 right-1 w-2 h-2 bg-destructive rounded-full" />
+              )}
+            </Button>
+          </div>
         </div>
       </div>
 
