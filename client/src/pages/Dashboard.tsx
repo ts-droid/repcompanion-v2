@@ -270,14 +270,14 @@ export default function Dashboard() {
             <Card className="hover-elevate" data-testid="card-quick-start">
               <CardContent className="pt-6">
                 <p className="text-sm text-muted-foreground mb-4">
-                  Gå till Program för att välja och starta ditt träningspass
+                  Kör igång med nästa träningspass på en gång!
                 </p>
                 <Button 
                   className="w-full" 
                   onClick={() => setActiveTab("programs")}
                   data-testid="button-go-to-programs"
                 >
-                  Visa träningsprogram
+                  Starta pass
                 </Button>
               </CardContent>
             </Card>
