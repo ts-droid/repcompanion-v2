@@ -45,7 +45,7 @@ export default function ActivityRecoveryGauges({
   return (
     <div className="flex flex-col items-center gap-1 py-4">
       {/* Activity Gauge - LARGE & DOMINANT */}
-      <div className="relative flex flex-col items-center">
+      <div className="relative flex flex-col items-center z-0">
         <div className="text-center mb-2">
           <div className="text-2xl font-bold text-foreground tracking-wider">
             AKTIVITET
@@ -130,7 +130,7 @@ export default function ActivityRecoveryGauges({
       </div>
 
       {/* Recovery Gauge - SMALLER but visible, OVERLAPPING */}
-      <div className="relative flex flex-col items-center -mt-16">
+      <div className="relative flex flex-col items-center -mt-20 z-10">
         <svg 
           width={recoveryViewBox.width} 
           height={recoveryViewBox.height} 
