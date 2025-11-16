@@ -43,9 +43,15 @@ export default function ActivityRecoveryGauges({
   const recoveryAngle = 90 - (animatedRecovery / 100) * 180;
 
   return (
-    <div className="flex flex-col items-center gap-6 py-4">
+    <div className="flex flex-col items-center gap-1 py-4">
       {/* Activity Gauge - LARGE & DOMINANT */}
       <div className="relative flex flex-col items-center">
+        <div className="text-center mb-2">
+          <div className="text-2xl font-bold text-foreground tracking-wider">
+            AKTIVITET
+          </div>
+        </div>
+        
         <svg 
           width={activityViewBox.width} 
           height={activityViewBox.height} 
@@ -59,18 +65,24 @@ export default function ActivityRecoveryGauges({
               <stop offset="60%" stopColor="#eab308" />
               <stop offset="100%" stopColor="#22c55e" />
             </linearGradient>
+            <linearGradient id="activityGradientDim" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#ef4444" stopOpacity="0.3" />
+              <stop offset="25%" stopColor="#fb923c" stopOpacity="0.3" />
+              <stop offset="60%" stopColor="#eab308" stopOpacity="0.3" />
+              <stop offset="100%" stopColor="#22c55e" stopOpacity="0.3" />
+            </linearGradient>
           </defs>
           
-          {/* Background arc */}
+          {/* Background arc with dim gradient */}
           <path
             d={`M ${activityCenter.x - activityRadius} ${activityCenter.y} A ${activityRadius} ${activityRadius} 0 0 1 ${activityCenter.x + activityRadius} ${activityCenter.y}`}
             fill="none"
-            stroke="hsl(var(--muted))"
+            stroke="url(#activityGradientDim)"
             strokeWidth={activityStroke}
             strokeLinecap="round"
           />
           
-          {/* Gradient arc */}
+          {/* Progress arc with full gradient (highlights over dim background) */}
           <path
             d={`M ${activityCenter.x - activityRadius} ${activityCenter.y} A ${activityRadius} ${activityRadius} 0 0 1 ${activityCenter.x + activityRadius} ${activityCenter.y}`}
             fill="none"
@@ -115,12 +127,6 @@ export default function ActivityRecoveryGauges({
             100%
           </text>
         </svg>
-        
-        <div className="text-center mt-1">
-          <div className="text-2xl font-bold text-foreground tracking-wider">
-            AKTIVITET
-          </div>
-        </div>
       </div>
 
       {/* Recovery Gauge - SMALLER but visible */}
@@ -138,18 +144,24 @@ export default function ActivityRecoveryGauges({
               <stop offset="75%" stopColor="#eab308" />
               <stop offset="100%" stopColor="#fb923c" />
             </linearGradient>
+            <linearGradient id="recoveryGradientDim" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.3" />
+              <stop offset="40%" stopColor="#06b6d4" stopOpacity="0.3" />
+              <stop offset="75%" stopColor="#eab308" stopOpacity="0.3" />
+              <stop offset="100%" stopColor="#fb923c" stopOpacity="0.3" />
+            </linearGradient>
           </defs>
           
-          {/* Background arc */}
+          {/* Background arc with dim gradient */}
           <path
             d={`M ${recoveryCenter.x - recoveryRadius} ${recoveryCenter.y} A ${recoveryRadius} ${recoveryRadius} 0 0 1 ${recoveryCenter.x + recoveryRadius} ${recoveryCenter.y}`}
             fill="none"
-            stroke="hsl(var(--muted))"
+            stroke="url(#recoveryGradientDim)"
             strokeWidth={recoveryStroke}
             strokeLinecap="round"
           />
           
-          {/* Gradient arc (REVERSED) */}
+          {/* Progress arc with full gradient (REVERSED, highlights over dim background) */}
           <path
             d={`M ${recoveryCenter.x + recoveryRadius} ${recoveryCenter.y} A ${recoveryRadius} ${recoveryRadius} 0 1 0 ${recoveryCenter.x - recoveryRadius} ${recoveryCenter.y}`}
             fill="none"
