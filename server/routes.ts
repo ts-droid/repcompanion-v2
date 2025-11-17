@@ -78,10 +78,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         validatedData.sessionDuration
       );
       
-      // Regenerate program if training settings changed and rate limit allows
+      // Regenerate program if training settings changed and user hasn't exceeded weekly limit
       if (trainingSettingsChanged) {
-        const hasRecent = await workoutGenerationService.hasRecentProgram(userId);
-        if (!hasRecent) {
+        const generationStatus = await workoutGenerationService.canGenerateProgram(userId);
+        if (generationStatus.allowed) {
           try {
             console.log("[PROFILE UPDATE] Regenerating workout program due to training settings change");
             
@@ -93,14 +93,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
               const program = await generateWorkoutProgramWithReasoner(systemPrompt, userPrompt);
               await storage.clearUserProgramTemplates(userId);
               await storage.createProgramTemplatesFromDeepSeek(userId, program);
+              await storage.incrementProgramGeneration(userId);
               
               console.log("[PROFILE UPDATE] Successfully regenerated", program.weekly_sessions.length, "workout templates");
+              console.log("[PROFILE UPDATE] Program generations remaining this week:", generationStatus.remaining - 1);
             }
           } catch (programError) {
             console.error("[PROFILE UPDATE] Failed to regenerate workout program:", programError);
           }
         } else {
-          console.log("[PROFILE UPDATE] Skipping program regeneration due to rate limit");
+          const resetDate = generationStatus.resetDate?.toLocaleDateString('sv-SE');
+          console.log(`[PROFILE UPDATE] Weekly generation limit reached (0/5 remaining). Resets: ${resetDate}`);
+          return res.status(429).json({ 
+            message: "Du har nått gränsen för programgenerering denna vecka (5 st). Försök igen nästa vecka.", 
+            remaining: 0,
+            resetDate: generationStatus.resetDate
+          });
         }
       }
       
