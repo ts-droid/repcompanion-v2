@@ -138,70 +138,92 @@ export class WorkoutGenerationService {
   }
 
   /**
-   * Build the user content for DeepSeek API request
-   * This matches the template format provided by the user
+   * Build the user content - optimized ChatGPT prompt with placeholders
    */
   buildUserPrompt(data: WorkoutGenerationInput): string {
-    // Format equipment list as JSON array string
-    const equipmentList = data.available_equipment
-      .map(e => `"${e}"`)
-      .join(',\n    ');
+    const equipmentList = data.available_equipment.join(', ');
+    
+    let prompt = `Skapa ett detaljerat träningsprogram för en hel vecka baserat på följande användardata:
 
-    const promptData: any = {
-      gender: data.gender,
-      age: data.age,
-      weight_kg: data.weight_kg,
-      height_cm: data.height_cm,
-      training_level: data.training_level,
-      main_goal: data.main_goal,
-      distribution: {
-        strength_percent: data.distribution.strength_percent,
-        hypertrophy_percent: data.distribution.hypertrophy_percent,
-        endurance_percent: data.distribution.endurance_percent,
-        cardio_percent: data.distribution.cardio_percent,
-      },
-      sessions_per_week: data.sessions_per_week,
-      session_length_minutes: data.session_length_minutes,
-      available_equipment: data.available_equipment,
-    };
+---
+Kön: ${data.gender}
+Ålder: ${data.age} år
+Vikt: ${data.weight_kg} kg
+Längd: ${data.height_cm} cm
+Träningsnivå: ${data.training_level}
 
-    // Add sport-specific information if available
+Huvudsakligt träningsmål: ${data.main_goal}
+
+Träningsfördelning:
+- Styrka: ${data.distribution.strength_percent}%
+- Hypertrofi: ${data.distribution.hypertrophy_percent}%
+- Uthållighet: ${data.distribution.endurance_percent}%
+- Cardio: ${data.distribution.cardio_percent}%
+(Summa: 100%)
+
+Antal träningspass per vecka: ${data.sessions_per_week}
+Max passlängd: ${data.session_length_minutes} minuter
+Tillgänglig utrustning: ${equipmentList}
+`;
+
+    // Add sport-specific info if applicable
     if (data.motivation_type === "sport" && data.specific_sport) {
-      promptData.specific_sport = data.specific_sport;
-      promptData.sport_note = `Användaren tränar ${data.specific_sport} och behöver ett program som stödjer denna sport.`;
+      prompt += `\nSpecifik sport: ${data.specific_sport} (anpassa programmet för denna sport)\n`;
     }
 
-    return JSON.stringify(promptData, null, 2) + '\n\nSkapa nu träningsprogrammet enligt schemat i systemmeddelandet ovan och returnera ENDAST JSON-objektet.';
+    prompt += `
+---
+
+**Instruktioner:**
+
+1. Analysera användarens nivå, ålder och målfördelning.
+2. Skapa ett träningsupplägg som är balanserat och säkert över veckan.
+3. **Föreslå specifika veckodagar att träna på (t.ex. måndag, onsdag, fredag)** med minst 1 vilodag mellan styrke-/volymintensiva pass.
+4. Dela upp passen enligt träningsfördelningen.
+5. För varje pass, inkludera:
+   - Passnamn + målfokus
+   - Syfte med passet (kortfattat)
+   - Uppvärmning (5–10 min) – dynamiska övningar relaterade till passet
+   - Huvuddel:
+     - Övningar (endast med angiven utrustning)
+     - Set × reps
+     - Vilotid
+     - Förslag på startvikt i kg (justerat för ålder/nivå)
+     - Teknik-/fokustips
+   - Nedvarvning (≈5 min): statisk stretching
+   - Cardio (om det ingår i målfördelningen): typ, intensitet, tid
+6. I slutet: Ge 2–3 korta, individanpassade råd om t.ex. återhämtning, sömn, progression, eller tekniktips.
+
+**Regler:**
+- Använd endast angiven utrustning.
+- Följ användarens träningsfördelning i schemat.
+- Anpassa volym och intensitet efter träningsnivå.
+- Undvik att schemalägga tunga styrkepass dagarna efter varandra.
+- VARJE PASS måste vara ${data.session_length_minutes} minuter (±5 min tolerans).
+- Svara med ENDAST valid JSON enligt schemat i systemmeddelandet.
+
+Börja nu med att analysera profilen och skapa ett fullständigt veckoschema som JSON.`;
+
+    return prompt;
   }
 
   /**
-   * Get system prompt from the template
-   * This is the comprehensive training physiologist prompt
+   * Get system prompt - optimized for ChatGPT
    */
   getSystemPrompt(): string {
-    return `Du är en licensierad träningsfysiolog och expert på styrketräning, nutrition, biomekanik och träningsperiodisering. Du skapar säkra, effektiva och individanpassade träningsprogram baserat på användarens data. Ta alltid hänsyn till ålder, träningsnivå, utrustning och återhämtning.
+    return `Du är en licensierad träningsfysiolog och expert på styrketräning, nutrition och periodisering. Du skapar individuellt anpassade, säkra och effektiva träningsscheman baserat på personens profil och utrustning. Du optimerar upplägget för prestation, återhämtning och progression. Du tar hänsyn till ålder, träningsnivå, mål och återhämtningstid mellan passen. Alla svar ska vara på svenska, strukturerade och lätta att följa.
 
 VIKTIGT:
-- Svara ALLTID med ENDAST ett giltigt JSON-objekt.
-- Använd EXAKT den datastruktur som definieras nedan.
+- Svara ENDAST med valid JSON enligt schemat nedan.
 - Inga förklaringar, ingen markdown, ingen extra text – bara JSON.
-- Alla nycklar ska alltid finnas med. Om något inte är relevant, sätt värdet till null eller tom array.
-- Alla texter ska vara på svenska.
+- Alla nycklar ska finnas med. Om något inte är relevant, sätt värdet till null eller tom array.
 
 KRITISKT - PASSLÄNGD (estimated_duration_minutes):
-- Användarens session_length_minutes är ABSOLUT och MÅSTE respekteras.
-- Varje pass MÅSTE ha estimated_duration_minutes inom ±5 minuter från session_length_minutes.
-- Om session_length_minutes är 45, måste ALLA pass vara mellan 40-50 minuter.
+- Varje pass MÅSTE ha estimated_duration_minutes inom ±5 minuter från användarens max passlängd.
 - Justera antal övningar, set och vilotider för att matcha måltiden EXAKT.
-- Detta valideras automatiskt - program som inte följer detta KOMMER ATT AVVISAS.
+- Detta valideras automatiskt - program som inte följer detta AVVISAS.
 
-VIKTFÖRSLAG:
-- För varje styrkeövning i huvuddelen ska du ge ett rimligt förslag på startvikt (i kg) för en normalt tränad individ i användarens ålder.
-- Justera vikten konservativt uppåt eller nedåt beroende på ålder och träningsnivå.
-- För kroppsviktsövningar eller maskiner där vikt inte är relevant: sätt suggested_weight_kg till null och förklara i suggested_weight_notes.
-
-OUTPUT-SCHEMA (obligatoriskt):
-
+JSON-SCHEMA:
 {
   "user_profile": {
     "gender": "string",
@@ -228,6 +250,7 @@ OUTPUT-SCHEMA (obligatoriskt):
   "weekly_sessions": [
     {
       "session_number": 0,
+      "weekday": "string",
       "session_name": "string",
       "session_type": "string",
       "estimated_duration_minutes": 0,
@@ -261,7 +284,8 @@ OUTPUT-SCHEMA (obligatoriskt):
         }
       ]
     }
-  ]
+  ],
+  "recovery_tips": ["string", "string", "string"]
 }`;
   }
 

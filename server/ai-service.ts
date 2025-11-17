@@ -43,6 +43,7 @@ export type WorkoutProgram = z.infer<typeof workoutProgramSchema>;
 // Schema for DeepSeek Reasoner workout generation (user's template)
 const weeklySessionSchema = z.object({
   session_number: z.number(),
+  weekday: z.string().optional(), // Optional weekday from optimized prompt
   session_name: z.string(),
   session_type: z.string(),
   estimated_duration_minutes: z.number(),
@@ -95,6 +96,7 @@ const deepSeekWorkoutProgramSchema = z.object({
     notes_on_progression: z.string(),
   }),
   weekly_sessions: z.array(weeklySessionSchema),
+  recovery_tips: z.array(z.string()).optional(), // Optional recovery tips from optimized prompt
 });
 
 export type DeepSeekWorkoutProgram = z.infer<typeof deepSeekWorkoutProgramSchema>;
@@ -159,10 +161,17 @@ async function generateWorkoutProgramWithOpenAI(
         }
       ],
       response_format: { type: "json_object" },
-      max_completion_tokens: 8192,
+      max_completion_tokens: 16000, // Increased from 8192 to support longer programs
     });
     
     const response = await Promise.race([apiCallPromise, timeoutPromise]);
+
+    // Check if response was cut off due to token limit
+    const finishReason = response.choices?.[0]?.finish_reason;
+    if (finishReason === 'length') {
+      console.error("[OpenAI] Response truncated - hit max_tokens limit");
+      throw new Error("Programmet blev för långt. Försök igen med färre pass eller kortare passlängd.");
+    }
 
     const content = response.choices?.[0]?.message?.content;
 
@@ -223,9 +232,15 @@ async function generateWorkoutProgramWithDeepSeek(
   try {
     console.log("Calling DeepSeek Reasoner API...");
     
+    // Create AbortController to cancel request on timeout
+    const abortController = new AbortController();
+    
     // Create hard timeout promise that rejects after 120 seconds
+    let timeoutId: NodeJS.Timeout | undefined;
     const timeoutPromise = new Promise<never>((_, reject) => {
-      setTimeout(() => {
+      timeoutId = setTimeout(() => {
+        abortController.abort(); // Cancel the fetch request
+        console.error("[DeepSeek] Request aborted after 120s timeout");
         reject(new Error("TIMEOUT"));
       }, 120000);
     });
@@ -252,9 +267,13 @@ async function generateWorkoutProgramWithDeepSeek(
         temperature: 0.7,
         max_tokens: 16000,
       }),
+      signal: abortController.signal, // Attach abort signal
     });
     
     const response = await Promise.race([apiCallPromise, timeoutPromise]);
+    
+    // Clear timeout if request completed successfully
+    if (timeoutId) clearTimeout(timeoutId);
 
     if (!response.ok) {
       const errorText = await response.text();
@@ -312,6 +331,11 @@ async function generateWorkoutProgramWithDeepSeek(
     return validatedProgram;
   } catch (error: any) {
     console.error("[DeepSeek] Error:", error.message);
+    
+    if (error.message === 'TIMEOUT' || error.name === 'AbortError') {
+      throw new Error("AI-tjänsten svarade inte i tid. Försök igen.");
+    }
+    
     throw error; // Don't retry here, let the main function handle fallback
   }
 }
