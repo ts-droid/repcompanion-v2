@@ -1,5 +1,12 @@
 import type { UserProfile, UserEquipment } from "@shared/schema";
 import { z } from "zod";
+import OpenAI from "openai";
+
+// OpenAI client using Replit AI Integrations (no API key needed, billed to credits)
+const openai = new OpenAI({
+  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY
+});
 
 const exerciseSchema = z.object({
   exerciseKey: z.string(),
@@ -93,6 +100,73 @@ const deepSeekWorkoutProgramSchema = z.object({
 export type DeepSeekWorkoutProgram = z.infer<typeof deepSeekWorkoutProgramSchema>;
 
 /**
+ * Generate workout program using OpenAI (via Replit AI Integrations)
+ * Fallback provider with faster response times
+ */
+async function generateWorkoutProgramWithOpenAI(
+  systemPrompt: string,
+  userPrompt: string
+): Promise<DeepSeekWorkoutProgram> {
+  try {
+    console.log("Calling OpenAI API (GPT-5)...");
+    
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 120000);
+    
+    // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
+    const response = await openai.chat.completions.create({
+      model: "gpt-5",
+      messages: [
+        {
+          role: "system",
+          content: systemPrompt,
+        },
+        {
+          role: "user",
+          content: userPrompt,
+        }
+      ],
+      response_format: { type: "json_object" },
+      max_completion_tokens: 8192,
+    }, {
+      signal: controller.signal,
+    });
+    
+    clearTimeout(timeoutId);
+
+    const content = response.choices?.[0]?.message?.content;
+
+    if (!content || typeof content !== 'string') {
+      console.error("Invalid OpenAI response:", response);
+      throw new Error("No content in OpenAI response");
+    }
+
+    // Parse and validate
+    let rawProgram;
+    try {
+      rawProgram = JSON.parse(content);
+    } catch (parseError) {
+      console.error("OpenAI JSON parse failed:", parseError);
+      console.error("Raw content (first 1000 chars):", content.substring(0, 1000));
+      throw new Error("OpenAI service returned invalid JSON format. Please try again.");
+    }
+    
+    const validatedProgram = deepSeekWorkoutProgramSchema.parse(rawProgram);
+    console.log("Successfully generated and validated workout program with OpenAI");
+
+    return validatedProgram;
+  } catch (error: any) {
+    console.error("Error generating workout program with OpenAI:", error);
+    
+    if (error.name === 'AbortError') {
+      throw new Error("OpenAI API timeout after 120 seconds. Please try again.");
+    }
+    
+    throw error;
+  }
+}
+
+/**
  * Generate workout program using DeepSeek Reasoner model
  * Uses the user's comprehensive training physiologist prompt template
  */
@@ -182,17 +256,25 @@ export async function generateWorkoutProgramWithReasoner(
     
     // Validate against schema
     const validatedProgram = deepSeekWorkoutProgramSchema.parse(rawProgram);
-    console.log("Successfully generated and validated workout program");
+    console.log("Successfully generated and validated workout program with DeepSeek");
 
     return validatedProgram;
   } catch (error: any) {
-    console.error("Error generating workout program with Reasoner:", error);
+    console.error("Error generating workout program with DeepSeek:", error);
     
     if (error.name === 'AbortError') {
-      throw new Error("DeepSeek API timeout after 120 seconds. Please try again or use OpenAI fallback.");
+      console.warn("DeepSeek timeout - falling back to OpenAI");
+      return await generateWorkoutProgramWithOpenAI(systemPrompt, userPrompt);
     }
     
-    throw error;
+    // For other DeepSeek errors, also try OpenAI fallback
+    console.warn("DeepSeek failed - attempting OpenAI fallback");
+    try {
+      return await generateWorkoutProgramWithOpenAI(systemPrompt, userPrompt);
+    } catch (openaiError) {
+      console.error("OpenAI fallback also failed:", openaiError);
+      throw new Error("Both AI providers failed. Please try again later.");
+    }
   }
 }
 

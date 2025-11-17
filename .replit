@@ -48,6 +48,10 @@ localPort = 41679
 externalPort = 3003
 
 [[ports]]
+localPort = 44737
+externalPort = 8008
+
+[[ports]]
 localPort = 45471
 externalPort = 3001
 
@@ -80,4 +84,4 @@ args = "npm run dev"
 waitForPort = 5000
 
 [agent]
-integrations = ["javascript_mem_db:1.0.0", "javascript_log_in_with_replit:1.0.0"]
+integrations = ["javascript_mem_db:1.0.0", "javascript_log_in_with_replit:1.0.0", "javascript_openai_ai_integrations:1.0.0"]
