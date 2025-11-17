@@ -12,6 +12,7 @@ import NotificationBanner from "@/components/NotificationBanner";
 import ProgramCard from "@/components/ProgramCard";
 import BottomNav from "@/components/BottomNav";
 import { PromoCard } from "@/components/PromoCard";
+import ProgramBuildingAnimation from "@/components/ProgramBuildingAnimation";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { UserProfile, WorkoutSession, ProgramTemplate } from "@shared/schema";
@@ -25,6 +26,7 @@ export default function Dashboard() {
   const [activeTab, setActiveTab] = useState(tabFromUrl === "programs" ? "programs" : "home");
   const [showNotification, setShowNotification] = useState(true);
   const [currentTip, setCurrentTip] = useState<TrainingTip | null>(null);
+  const [isRegenerating, setIsRegenerating] = useState(false);
   const [, setLocation] = useLocation();
   const { toast } = useToast();
 
@@ -68,6 +70,45 @@ export default function Dashboard() {
       toast({
         title: "Ett fel uppstod",
         description: error.message || "Kunde inte generera program. Försök igen.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const regenerateProgramMutation = useMutation({
+    mutationFn: async () => {
+      if (!profile) throw new Error("Profile not found");
+      
+      setIsRegenerating(true);
+      
+      const updateData = {
+        forceRegenerate: true,
+        trainingGoals: profile.trainingGoals,
+        goalStrength: profile.goalStrength,
+        goalVolume: profile.goalVolume,
+        goalEndurance: profile.goalEndurance,
+        goalCardio: profile.goalCardio,
+        sessionsPerWeek: profile.sessionsPerWeek,
+        sessionDuration: profile.sessionDuration,
+      };
+      
+      const res = await apiRequest("PATCH", "/api/profile", updateData);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/profile"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/program/templates"] });
+      setIsRegenerating(false);
+      toast({
+        title: "Program uppdaterat!",
+        description: "Ditt träningsprogram har regenererats med nya pass.",
+      });
+    },
+    onError: (error: Error) => {
+      setIsRegenerating(false);
+      toast({
+        title: "Ett fel uppstod",
+        description: error.message || "Kunde inte uppdatera program. Försök igen.",
         variant: "destructive",
       });
     },
@@ -167,6 +208,13 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-background pb-20">
+      {/* Program regeneration animation overlay */}
+      {isRegenerating && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background">
+          <ProgramBuildingAnimation />
+        </div>
+      )}
+      
       <div className="sticky top-0 z-20 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border">
         <div className="relative h-16 flex items-center">
           <a 
@@ -268,15 +316,16 @@ export default function Dashboard() {
                     </p>
                     <p className="text-sm text-muted-foreground mb-3">
                       Din profil säger {profile.sessionsPerWeek} pass/vecka, men du har {programTemplates.length} pass. 
-                      Klicka nedan för att uppdatera och generera nya pass.
+                      Klicka nedan för att regenerera med dina nuvarande inställningar.
                     </p>
                     <Button
                       size="sm"
                       variant="destructive"
-                      onClick={() => setLocation("/adjust-training")}
+                      onClick={() => regenerateProgramMutation.mutate()}
+                      disabled={isRegenerating || regenerateProgramMutation.isPending}
                       data-testid="button-update-program"
                     >
-                      Uppdatera program
+                      {isRegenerating ? "Genererar..." : "Uppdatera program"}
                     </Button>
                   </div>
                 </div>
