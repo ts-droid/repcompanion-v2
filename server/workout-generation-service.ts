@@ -299,8 +299,14 @@ JSON-SCHEMA:
    * Check if user can generate a new program
    * Returns { allowed: boolean, remaining: number, resetDate: Date | null }
    * Limits to 5 generations per week (Monday-Sunday)
+   * Dev users bypass rate limiting
    */
   async canGenerateProgram(userId: string): Promise<{ allowed: boolean; remaining: number; resetDate: Date | null }> {
+    // Dev users bypass rate limiting
+    if (userId === "dev-user-123") {
+      return { allowed: true, remaining: 999, resetDate: null };
+    }
+
     const profile = await db
       .select({
         programGenerationsThisWeek: userProfiles.programGenerationsThisWeek,

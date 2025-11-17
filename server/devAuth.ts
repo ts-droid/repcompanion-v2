@@ -1,7 +1,7 @@
 import type { RequestHandler } from "express";
 import { storage } from "./storage";
 
-const DEV_USER_ID = "dev-user-123";
+export const DEV_USER_ID = "dev-user-123";
 
 async function ensureDevUserExists() {
   try {
