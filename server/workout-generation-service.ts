@@ -259,26 +259,66 @@ OUTPUT-SCHEMA (obligatoriskt):
   }
 
   /**
-   * Check if user has generated a program recently
-   * Returns true if a program was generated within the last 24 hours
+   * Check if user can generate a new program
+   * Returns { allowed: boolean, remaining: number, resetDate: Date | null }
+   * Limits to 5 generations per week (Monday-Sunday)
    */
-  async hasRecentProgram(userId: string): Promise<boolean> {
-    // Check the most recently created program template
-    const recentTemplates = await db
+  async canGenerateProgram(userId: string): Promise<{ allowed: boolean; remaining: number; resetDate: Date | null }> {
+    const profile = await db
       .select({
-        createdAt: programTemplates.createdAt,
+        programGenerationsThisWeek: userProfiles.programGenerationsThisWeek,
+        weekStartDate: userProfiles.weekStartDate,
       })
-      .from(programTemplates)
-      .where(eq(programTemplates.userId, userId))
-      .orderBy(desc(programTemplates.createdAt))
+      .from(userProfiles)
+      .where(eq(userProfiles.userId, userId))
       .limit(1);
 
-    if (recentTemplates.length === 0 || !recentTemplates[0].createdAt) {
-      return false;
+    if (profile.length === 0) {
+      return { allowed: true, remaining: 5, resetDate: null };
     }
 
-    const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    return recentTemplates[0].createdAt > dayAgo;
+    const now = new Date();
+    const weekStart = profile[0].weekStartDate;
+    const generationsThisWeek = profile[0].programGenerationsThisWeek || 0;
+
+    // Check if we need to reset the week counter
+    // Week starts on Monday
+    const currentWeekStart = this.getWeekStart(now);
+    const needsReset = !weekStart || weekStart < currentWeekStart;
+
+    if (needsReset) {
+      // New week - reset counter
+      return { allowed: true, remaining: 5, resetDate: this.getWeekEnd(currentWeekStart) };
+    }
+
+    // Check if user has reached the limit
+    const remaining = Math.max(0, 5 - generationsThisWeek);
+    const allowed = generationsThisWeek < 5;
+    const resetDate = this.getWeekEnd(currentWeekStart);
+
+    return { allowed, remaining, resetDate };
+  }
+
+  /**
+   * Get the start of the week (Monday 00:00:00)
+   */
+  private getWeekStart(date: Date): Date {
+    const d = new Date(date);
+    const day = d.getDay();
+    const diff = d.getDate() - day + (day === 0 ? -6 : 1); // Adjust for Monday
+    d.setDate(diff);
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }
+
+  /**
+   * Get the end of the week (Sunday 23:59:59)
+   */
+  private getWeekEnd(weekStart: Date): Date {
+    const d = new Date(weekStart);
+    d.setDate(d.getDate() + 6);
+    d.setHours(23, 59, 59, 999);
+    return d;
   }
 }
 
