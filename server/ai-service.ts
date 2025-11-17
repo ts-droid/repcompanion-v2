@@ -167,8 +167,8 @@ async function generateWorkoutProgramWithOpenAI(
     const content = response.choices?.[0]?.message?.content;
 
     if (!content || typeof content !== 'string') {
-      console.error("Invalid OpenAI response:", response);
-      throw new Error("No content in OpenAI response");
+      console.error("[OpenAI] Invalid response:", response);
+      throw new Error("AI-tjänsten returnerade ogiltigt svar. Försök igen.");
     }
 
     // Parse and validate
@@ -178,26 +178,26 @@ async function generateWorkoutProgramWithOpenAI(
     } catch (parseError) {
       console.error("OpenAI JSON parse failed:", parseError);
       console.error("Raw content (first 1000 chars):", content.substring(0, 1000));
-      throw new Error("OpenAI service returned invalid JSON format. Please try again.");
+      throw new Error("AI-tjänsten returnerade ogiltigt format. Försök igen.");
     }
     
     const validatedProgram = deepSeekWorkoutProgramSchema.parse(rawProgram);
-    console.log("Successfully generated and validated workout program with OpenAI");
+    console.log("[OpenAI] Successfully validated program schema");
     
     // Validate session durations
     const durationCheck = validateSessionDurations(validatedProgram, targetDuration);
     if (!durationCheck.valid) {
-      console.warn("OpenAI program duration validation failed:", durationCheck.errors);
-      throw new Error(`OpenAI genererade pass med fel längd: ${durationCheck.errors.join('; ')}`);
+      console.warn("[OpenAI] Duration validation failed:", durationCheck.errors);
+      throw new Error(`Programmet matchade inte din passlängd (${targetDuration} min). Försök igen.`);
     }
     
-    console.log("OpenAI program passed duration validation");
+    console.log("[OpenAI] Program passed all validation ✓");
     return validatedProgram;
   } catch (error: any) {
-    console.error("Error generating workout program with OpenAI:", error);
+    console.error("[OpenAI] Error:", error.message);
     
     if (error.message === 'TIMEOUT') {
-      throw new Error("OpenAI API timeout after 120 seconds. Please try again.");
+      throw new Error("AI-tjänsten svarade inte i tid. Försök igen.");
     }
     
     throw error;
@@ -216,8 +216,8 @@ async function generateWorkoutProgramWithDeepSeek(
   const apiKey = process.env.DEEPSEEK_API_KEY;
   
   if (!apiKey) {
-    console.error("DEEPSEEK_API_KEY environment variable is not configured");
-    throw new Error("AI service is not configured. Please contact support.");
+    console.error("[DeepSeek] API key not configured");
+    throw new Error("AI-tjänsten är inte konfigurerad. Kontakta support.");
   }
 
   try {
@@ -258,16 +258,16 @@ async function generateWorkoutProgramWithDeepSeek(
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error("DeepSeek API error:", errorText);
-      throw new Error(`DeepSeek API error: ${response.status}`);
+      console.error("[DeepSeek] API error:", errorText);
+      throw new Error(`AI-tjänsten svarade med fel (${response.status}). Försök igen.`);
     }
 
     const data = await response.json() as any;
     const content = data.choices?.[0]?.message?.content;
 
     if (!content || typeof content !== 'string') {
-      console.error("Invalid DeepSeek response:", data);
-      throw new Error("No content in DeepSeek response");
+      console.error("[DeepSeek] Invalid response:", data);
+      throw new Error("AI-tjänsten returnerade ogiltigt svar. Försök igen.");
     }
 
     // Clean up the response - remove markdown and extra whitespace
@@ -290,28 +290,28 @@ async function generateWorkoutProgramWithDeepSeek(
       
       try {
         rawProgram = JSON.parse(fixedContent);
-        console.log("JSON repair successful");
+        console.log("[DeepSeek] JSON repair successful");
       } catch (retryError) {
-        console.error("JSON repair failed");
-        throw new Error("AI service returned invalid JSON format. Please try again.");
+        console.error("[DeepSeek] JSON repair failed");
+        throw new Error("AI-tjänsten returnerade ogiltigt format. Försök igen.");
       }
     }
     
     // Validate against schema
     const validatedProgram = deepSeekWorkoutProgramSchema.parse(rawProgram);
-    console.log("Successfully generated and validated workout program with DeepSeek");
+    console.log("[DeepSeek] Successfully validated program schema");
     
     // Validate session durations
     const durationCheck = validateSessionDurations(validatedProgram, targetDuration);
     if (!durationCheck.valid) {
-      console.warn("DeepSeek program duration validation failed:", durationCheck.errors);
-      throw new Error(`DeepSeek genererade pass med fel längd: ${durationCheck.errors.join('; ')}`);
+      console.warn("[DeepSeek] Duration validation failed:", durationCheck.errors);
+      throw new Error(`Programmet matchade inte din passlängd (${targetDuration} min). Försök igen.`);
     }
     
-    console.log("DeepSeek program passed duration validation");
+    console.log("[DeepSeek] Program passed all validation ✓");
     return validatedProgram;
   } catch (error: any) {
-    console.error("Error generating workout program with DeepSeek:", error);
+    console.error("[DeepSeek] Error:", error.message);
     throw error; // Don't retry here, let the main function handle fallback
   }
 }
@@ -326,27 +326,39 @@ export async function generateWorkoutProgramWithReasoner(
   userPrompt: string,
   targetDuration: number = 60
 ): Promise<DeepSeekWorkoutProgram> {
+  console.log(`\n[AI GENERATION] ========================================`);
   console.log(`[AI GENERATION] Target session duration: ${targetDuration} min (±5 min tolerance)`);
+  console.log(`[AI GENERATION] ========================================\n`);
   
   // Try OpenAI first (better at numeric constraints)
   try {
-    console.log("[AI GENERATION] Primary provider: OpenAI GPT-5");
-    return await generateWorkoutProgramWithOpenAI(systemPrompt, userPrompt, targetDuration);
+    console.log("[AI GENERATION] 🎯 PRIMARY: Attempting OpenAI GPT-5");
+    const program = await generateWorkoutProgramWithOpenAI(systemPrompt, userPrompt, targetDuration);
+    console.log("[AI GENERATION] ✅ Success with OpenAI GPT-5\n");
+    return program;
   } catch (openaiError: any) {
-    console.warn("[AI GENERATION] OpenAI failed:", openaiError.message);
+    console.warn(`[AI GENERATION] ⚠️  OpenAI failed: ${openaiError.message}`);
     
     // Fallback to DeepSeek
     try {
-      console.log("[AI GENERATION] Fallback provider: DeepSeek Reasoner");
-      return await generateWorkoutProgramWithDeepSeek(systemPrompt, userPrompt, targetDuration);
+      console.log("[AI GENERATION] 🔄 FALLBACK: Attempting DeepSeek Reasoner");
+      const program = await generateWorkoutProgramWithDeepSeek(systemPrompt, userPrompt, targetDuration);
+      console.log("[AI GENERATION] ✅ Success with DeepSeek Reasoner\n");
+      return program;
     } catch (deepseekError: any) {
-      console.error("[AI GENERATION] DeepSeek fallback also failed:", deepseekError.message);
+      console.error(`[AI GENERATION] ❌ DeepSeek also failed: ${deepseekError.message}`);
+      console.error("[AI GENERATION] ❌ Both providers failed\n");
       
-      // Both failed - give user meaningful error
-      throw new Error(
-        "Kunde inte generera träningsprogram. Vänligen försök igen om en stund. " +
-        `(OpenAI: ${openaiError.message.substring(0, 50)}, DeepSeek: ${deepseekError.message.substring(0, 50)})`
-      );
+      // Both failed - give user meaningful Swedish error
+      const userMessage = "Kunde inte generera träningsprogram just nu. Vänligen försök igen om en stund.";
+      
+      // Log details for debugging (server-side only)
+      console.error("[AI GENERATION] Error details:", {
+        openai: openaiError.message,
+        deepseek: deepseekError.message
+      });
+      
+      throw new Error(userMessage);
     }
   }
 }
@@ -358,8 +370,8 @@ export async function generateWorkoutProgram(
   const apiKey = process.env.DEEPSEEK_API_KEY;
   
   if (!apiKey) {
-    console.error("DEEPSEEK_API_KEY environment variable is not configured");
-    throw new Error("AI service is not configured. Please contact support.");
+    console.error("[DeepSeek] API key not configured");
+    throw new Error("AI-tjänsten är inte konfigurerad. Kontakta support.");
   }
 
   const equipmentList = equipment.map(e => e.equipmentName).join(", ");
@@ -546,16 +558,16 @@ Generera ett komplett 4-veckors träningsprogram. Returnera ENDAST ett giltigt J
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error("DeepSeek API error:", errorText);
-      throw new Error(`DeepSeek API error: ${response.status}`);
+      console.error("[DeepSeek] API error:", errorText);
+      throw new Error(`AI-tjänsten svarade med fel (${response.status}). Försök igen.`);
     }
 
     const data = await response.json() as any;
     const content = data.choices?.[0]?.message?.content;
 
     if (!content || typeof content !== 'string') {
-      console.error("Invalid DeepSeek response:", data);
-      throw new Error("No content in DeepSeek response");
+      console.error("[DeepSeek] Invalid response:", data);
+      throw new Error("AI-tjänsten returnerade ogiltigt svar. Försök igen.");
     }
 
     let cleanedContent = content.trim();
@@ -582,7 +594,7 @@ Generera ett komplett 4-veckors träningsprogram. Returnera ENDAST ett giltigt J
         console.log("JSON repair successful");
       } catch (retryError) {
         console.error("JSON repair failed, cannot parse AI response");
-        throw new Error("AI service returned invalid JSON format. Please try again.");
+        throw new Error("AI-tjänsten returnerade ogiltigt format. Försök igen.");
       }
     }
     
