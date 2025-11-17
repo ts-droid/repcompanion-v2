@@ -120,6 +120,7 @@ export interface IStorage {
   clearUserProgramTemplates(userId: string): Promise<void>;
   updateLastCompletedTemplate(userId: string, templateId: string): Promise<void>;
   getTemplatesWithMetadata(userId: string): Promise<Array<{ template: ProgramTemplate; exerciseCount: number; isNext: boolean }>>;
+  incrementProgramGeneration(userId: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -768,6 +769,47 @@ export class DatabaseStorage implements IStorage {
     );
     
     return result;
+  }
+
+  async incrementProgramGeneration(userId: string): Promise<void> {
+    const profile = await this.getUserProfile(userId);
+    if (!profile) {
+      throw new Error("User profile not found");
+    }
+
+    const now = new Date();
+    const weekStart = this.getWeekStart(now);
+    const needsReset = !profile.weekStartDate || profile.weekStartDate < weekStart;
+
+    if (needsReset) {
+      // New week - reset counter
+      await db
+        .update(userProfiles)
+        .set({
+          programGenerationsThisWeek: 1,
+          weekStartDate: weekStart,
+          updatedAt: new Date(),
+        })
+        .where(eq(userProfiles.userId, userId));
+    } else {
+      // Increment counter
+      await db
+        .update(userProfiles)
+        .set({
+          programGenerationsThisWeek: (profile.programGenerationsThisWeek || 0) + 1,
+          updatedAt: new Date(),
+        })
+        .where(eq(userProfiles.userId, userId));
+    }
+  }
+
+  private getWeekStart(date: Date): Date {
+    const d = new Date(date);
+    const day = d.getDay();
+    const diff = d.getDate() - day + (day === 0 ? -6 : 1); // Adjust for Monday
+    d.setDate(diff);
+    d.setHours(0, 0, 0, 0);
+    return d;
   }
 }
 
