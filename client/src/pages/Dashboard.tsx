@@ -26,7 +26,6 @@ export default function Dashboard() {
   const [activeTab, setActiveTab] = useState(tabFromUrl === "programs" ? "programs" : "home");
   const [showNotification, setShowNotification] = useState(true);
   const [currentTip, setCurrentTip] = useState<TrainingTip | null>(null);
-  const [isRegenerating, setIsRegenerating] = useState(false);
   const [, setLocation] = useLocation();
   const { toast } = useToast();
 
@@ -79,11 +78,8 @@ export default function Dashboard() {
     mutationFn: async () => {
       if (!profile) throw new Error("Profile not found");
       
-      setIsRegenerating(true);
-      
-      const updateData = {
+      const updateData: any = {
         forceRegenerate: true,
-        trainingGoals: profile.trainingGoals,
         goalStrength: profile.goalStrength,
         goalVolume: profile.goalVolume,
         goalEndurance: profile.goalEndurance,
@@ -92,20 +88,23 @@ export default function Dashboard() {
         sessionDuration: profile.sessionDuration,
       };
       
+      // Only include trainingGoals if it's not null
+      if (profile.trainingGoals) {
+        updateData.trainingGoals = profile.trainingGoals;
+      }
+      
       const res = await apiRequest("PATCH", "/api/profile", updateData);
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/profile"] });
       queryClient.invalidateQueries({ queryKey: ["/api/program/templates"] });
-      setIsRegenerating(false);
       toast({
         title: "Program uppdaterat!",
         description: "Ditt träningsprogram har regenererats med nya pass.",
       });
     },
     onError: (error: Error) => {
-      setIsRegenerating(false);
       toast({
         title: "Ett fel uppstod",
         description: error.message || "Kunde inte uppdatera program. Försök igen.",
@@ -209,7 +208,7 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen bg-background pb-20">
       {/* Program regeneration animation overlay */}
-      {isRegenerating && (
+      {regenerateProgramMutation.isPending && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-background">
           <ProgramBuildingAnimation />
         </div>
@@ -322,10 +321,10 @@ export default function Dashboard() {
                       size="sm"
                       variant="destructive"
                       onClick={() => regenerateProgramMutation.mutate()}
-                      disabled={isRegenerating || regenerateProgramMutation.isPending}
+                      disabled={regenerateProgramMutation.isPending}
                       data-testid="button-update-program"
                     >
-                      {isRegenerating ? "Genererar..." : "Uppdatera program"}
+                      {regenerateProgramMutation.isPending ? "Genererar..." : "Uppdatera program"}
                     </Button>
                   </div>
                 </div>
