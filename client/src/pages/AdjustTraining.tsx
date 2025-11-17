@@ -68,6 +68,21 @@ export default function AdjustTraining() {
   const [oneRmSquat, setOneRmSquat] = useState<number>(0);
   const [oneRmLatpull, setOneRmLatpull] = useState<number>(0);
 
+  // 30-second notification when generation takes longer
+  useEffect(() => {
+    if (!isGenerating) return;
+    
+    const timer = setTimeout(() => {
+      toast({
+        title: "Många tränar just nu...",
+        description: "Programmet genereras, vänta lite. Detta kan ta upp till 2 minuter.",
+        duration: 8000,
+      });
+    }, 30000); // 30 seconds
+    
+    return () => clearTimeout(timer);
+  }, [isGenerating, toast]);
+
   const { data: profile, isLoading } = useQuery<UserProfile>({
     queryKey: ["/api/profile"],
   });
