@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Activity, Heart } from "lucide-react";
 
 interface ActivityRecoveryGaugesProps {
   activityPercent: number;
@@ -20,192 +21,121 @@ export default function ActivityRecoveryGauges({
     return () => clearTimeout(timer);
   }, [activityPercent, recoveryPercent]);
 
-  // Activity gauge (LARGE, dominant)
-  const activityRadius = 140;
-  const activityStroke = 24;
-  const activityCircumference = Math.PI * activityRadius;
-  const activityViewBox = { width: 320, height: 200 };
-  const activityCenter = { x: activityViewBox.width / 2, y: activityViewBox.height - 30 };
+  // Circular progress calculation
+  const radius = 60;
+  const strokeWidth = 10;
+  const normalizedRadius = radius - strokeWidth / 2;
+  const circumference = normalizedRadius * 2 * Math.PI;
   
-  // Recovery gauge (smaller but visible)
-  const recoveryRadius = 90;
-  const recoveryStroke = 16;
-  const recoveryCircumference = Math.PI * recoveryRadius;
-  const recoveryViewBox = { width: 220, height: 130 };
-  const recoveryCenter = { x: recoveryViewBox.width / 2, y: recoveryViewBox.height - 20 };
-  
-  const activityDashoffset = activityCircumference - (animatedActivity / 100) * activityCircumference;
-  const recoveryDashoffset = recoveryCircumference - (animatedRecovery / 100) * recoveryCircumference;
-  
-  // Activity: 0% = -90° (left), 100% = +90° (right)
-  const activityAngle = -90 + (animatedActivity / 100) * 180;
-  // Recovery: 0% = +90° (right), 100% = -90° (left) - REVERSED
-  const recoveryAngle = 90 - (animatedRecovery / 100) * 180;
+  const activityStrokeDashoffset = circumference - (animatedActivity / 100) * circumference;
+  const recoveryStrokeDashoffset = circumference - (animatedRecovery / 100) * circumference;
 
   return (
-    <div className="flex flex-col items-center gap-1 py-4">
-      {/* Activity Gauge - LARGE & DOMINANT */}
-      <div className="relative flex flex-col items-center z-0">
-        <div className="text-center mb-2">
-          <div className="text-2xl font-bold text-foreground tracking-wider">
-            AKTIVITET
-          </div>
+    <div className="grid grid-cols-2 gap-6 py-6 px-4">
+      {/* Activity Meter */}
+      <div 
+        className="flex flex-col items-center justify-center bg-card/50 backdrop-blur-sm border border-card-border rounded-2xl p-6"
+        data-testid="gauge-activity"
+      >
+        <div className="text-sm font-semibold text-muted-foreground mb-4 tracking-wider uppercase">
+          Aktivitet
         </div>
         
-        <svg 
-          width={activityViewBox.width} 
-          height={activityViewBox.height} 
-          viewBox={`0 0 ${activityViewBox.width} ${activityViewBox.height}`} 
-          className="overflow-visible"
-        >
-          <defs>
-            <linearGradient id="activityGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="hsl(var(--muted-foreground) / 0.4)" />
-              <stop offset="50%" stopColor="hsl(var(--primary))" />
-              <stop offset="100%" stopColor="hsl(var(--accent))" />
-            </linearGradient>
-            <linearGradient id="activityGradientDim" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="hsl(var(--muted-foreground) / 0.15)" />
-              <stop offset="50%" stopColor="hsl(var(--primary) / 0.3)" />
-              <stop offset="100%" stopColor="hsl(var(--accent) / 0.3)" />
-            </linearGradient>
-          </defs>
-          
-          {/* Background arc with dim gradient */}
-          <path
-            d={`M ${activityCenter.x - activityRadius} ${activityCenter.y} A ${activityRadius} ${activityRadius} 0 0 1 ${activityCenter.x + activityRadius} ${activityCenter.y}`}
-            fill="none"
-            stroke="url(#activityGradientDim)"
-            strokeWidth={activityStroke}
-            strokeLinecap="round"
-          />
-          
-          {/* Progress arc with full gradient (highlights over dim background) */}
-          <path
-            d={`M ${activityCenter.x - activityRadius} ${activityCenter.y} A ${activityRadius} ${activityRadius} 0 0 1 ${activityCenter.x + activityRadius} ${activityCenter.y}`}
-            fill="none"
-            stroke="url(#activityGradient)"
-            strokeWidth={activityStroke}
-            strokeLinecap="round"
-            strokeDasharray={activityCircumference}
-            strokeDashoffset={activityDashoffset}
-            style={{
-              transition: "stroke-dashoffset 1s ease-out",
-            }}
-          />
-          
-          {/* Needle - THICKER */}
-          <g transform={`translate(${activityCenter.x}, ${activityCenter.y}) rotate(${activityAngle})`}>
-            <line
-              x1="0"
-              y1="0"
-              x2="0"
-              y2={-activityRadius + 20}
-              stroke="hsl(var(--foreground))"
-              strokeWidth="7"
-              strokeLinecap="round"
+        <div className="relative w-32 h-32">
+          <svg
+            height={radius * 2}
+            width={radius * 2}
+            className="transform -rotate-90"
+          >
+            {/* Background circle */}
+            <circle
+              stroke="hsl(var(--muted) / 0.3)"
+              fill="transparent"
+              strokeWidth={strokeWidth}
+              r={normalizedRadius}
+              cx={radius}
+              cy={radius}
             />
-            <circle cx="0" cy="0" r="9" fill="hsl(var(--foreground))" />
-          </g>
+            {/* Progress circle with gradient */}
+            <circle
+              stroke="hsl(var(--primary))"
+              fill="transparent"
+              strokeWidth={strokeWidth}
+              strokeDasharray={`${circumference} ${circumference}`}
+              strokeDashoffset={activityStrokeDashoffset}
+              strokeLinecap="round"
+              r={normalizedRadius}
+              cx={radius}
+              cy={radius}
+              style={{
+                transition: 'stroke-dashoffset 1.5s ease-in-out',
+              }}
+            />
+          </svg>
           
-          {/* Labels at arc endpoints */}
-          <text 
-            x={activityCenter.x - activityRadius - 5} 
-            y={activityCenter.y + 20} 
-            className="text-sm fill-muted-foreground font-medium"
-          >
-            0%
-          </text>
-          <text 
-            x={activityCenter.x + activityRadius + 5} 
-            y={activityCenter.y + 20} 
-            className="text-sm fill-muted-foreground font-medium" 
-            textAnchor="end"
-          >
-            100%
-          </text>
-        </svg>
+          {/* Center content */}
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <Activity className="w-6 h-6 text-primary mb-1" data-testid="icon-activity" />
+            <div className="text-2xl font-bold text-foreground" data-testid="text-activity-percent">
+              {Math.round(animatedActivity)}%
+            </div>
+            <div className="text-xs text-muted-foreground mt-0.5" data-testid="text-activity-label">
+              av mål
+            </div>
+          </div>
+        </div>
       </div>
 
-      {/* Recovery Gauge - SMALLER but visible, OVERLAPPING */}
-      <div className="relative flex flex-col items-center -mt-20 z-10">
-        <svg 
-          width={recoveryViewBox.width} 
-          height={recoveryViewBox.height} 
-          viewBox={`0 0 ${recoveryViewBox.width} ${recoveryViewBox.height}`} 
-          className="overflow-visible"
-        >
-          <defs>
-            <linearGradient id="recoveryGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="hsl(var(--accent))" />
-              <stop offset="50%" stopColor="hsl(var(--primary))" />
-              <stop offset="100%" stopColor="hsl(var(--muted-foreground) / 0.4)" />
-            </linearGradient>
-            <linearGradient id="recoveryGradientDim" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="hsl(var(--accent) / 0.3)" />
-              <stop offset="50%" stopColor="hsl(var(--primary) / 0.3)" />
-              <stop offset="100%" stopColor="hsl(var(--muted-foreground) / 0.15)" />
-            </linearGradient>
-          </defs>
-          
-          {/* Background arc with dim gradient */}
-          <path
-            d={`M ${recoveryCenter.x - recoveryRadius} ${recoveryCenter.y} A ${recoveryRadius} ${recoveryRadius} 0 0 1 ${recoveryCenter.x + recoveryRadius} ${recoveryCenter.y}`}
-            fill="none"
-            stroke="url(#recoveryGradientDim)"
-            strokeWidth={recoveryStroke}
-            strokeLinecap="round"
-          />
-          
-          {/* Progress arc with full gradient (REVERSED, highlights over dim background) */}
-          <path
-            d={`M ${recoveryCenter.x + recoveryRadius} ${recoveryCenter.y} A ${recoveryRadius} ${recoveryRadius} 0 1 0 ${recoveryCenter.x - recoveryRadius} ${recoveryCenter.y}`}
-            fill="none"
-            stroke="url(#recoveryGradient)"
-            strokeWidth={recoveryStroke}
-            strokeLinecap="round"
-            strokeDasharray={recoveryCircumference}
-            strokeDashoffset={recoveryDashoffset}
-            style={{
-              transition: "stroke-dashoffset 1s ease-out",
-            }}
-          />
-          
-          {/* Needle - THICKER */}
-          <g transform={`translate(${recoveryCenter.x}, ${recoveryCenter.y}) rotate(${recoveryAngle})`}>
-            <line
-              x1="0"
-              y1="0"
-              x2="0"
-              y2={-recoveryRadius + 12}
-              stroke="hsl(var(--foreground))"
-              strokeWidth="6"
-              strokeLinecap="round"
-            />
-            <circle cx="0" cy="0" r="7" fill="hsl(var(--foreground))" />
-          </g>
-          
-          {/* Labels at arc endpoints (REVERSED) */}
-          <text 
-            x={recoveryCenter.x + recoveryRadius + 5} 
-            y={recoveryCenter.y + 15} 
-            className="text-xs fill-muted-foreground font-medium" 
-            textAnchor="end"
-          >
-            0%
-          </text>
-          <text 
-            x={recoveryCenter.x - recoveryRadius - 5} 
-            y={recoveryCenter.y + 15} 
-            className="text-xs fill-muted-foreground font-medium"
-          >
-            100%
-          </text>
-        </svg>
+      {/* Recovery Meter */}
+      <div 
+        className="flex flex-col items-center justify-center bg-card/50 backdrop-blur-sm border border-card-border rounded-2xl p-6"
+        data-testid="gauge-recovery"
+      >
+        <div className="text-sm font-semibold text-muted-foreground mb-4 tracking-wider uppercase">
+          Återhämtning
+        </div>
         
-        <div className="text-center mt-1">
-          <div className="text-lg font-bold text-foreground tracking-wider">
-            ÅTERHÄMTNING
+        <div className="relative w-32 h-32">
+          <svg
+            height={radius * 2}
+            width={radius * 2}
+            className="transform -rotate-90"
+          >
+            {/* Background circle */}
+            <circle
+              stroke="hsl(var(--muted) / 0.3)"
+              fill="transparent"
+              strokeWidth={strokeWidth}
+              r={normalizedRadius}
+              cx={radius}
+              cy={radius}
+            />
+            {/* Progress circle with gradient */}
+            <circle
+              stroke="hsl(var(--accent))"
+              fill="transparent"
+              strokeWidth={strokeWidth}
+              strokeDasharray={`${circumference} ${circumference}`}
+              strokeDashoffset={recoveryStrokeDashoffset}
+              strokeLinecap="round"
+              r={normalizedRadius}
+              cx={radius}
+              cy={radius}
+              style={{
+                transition: 'stroke-dashoffset 1.5s ease-in-out',
+              }}
+            />
+          </svg>
+          
+          {/* Center content */}
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <Heart className="w-6 h-6 text-accent mb-1" data-testid="icon-recovery" />
+            <div className="text-2xl font-bold text-foreground" data-testid="text-recovery-percent">
+              {Math.round(animatedRecovery)}%
+            </div>
+            <div className="text-xs text-muted-foreground mt-0.5" data-testid="text-recovery-label">
+              optimal
+            </div>
           </div>
         </div>
       </div>
