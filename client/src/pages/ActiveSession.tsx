@@ -555,8 +555,11 @@ export default function ActiveSession() {
     queryFn: async ({ queryKey }) => {
       const [, exerciseName] = queryKey;
       if (!exerciseName) return { youtubeUrl: null };
+      console.log('[EXERCISE VIDEO] Fetching video for:', exerciseName);
       const response = await apiRequest("GET", `/api/exercises/video?name=${encodeURIComponent(exerciseName as string)}`);
-      return await response.json();
+      const data = await response.json();
+      console.log('[EXERCISE VIDEO] Response:', data);
+      return data;
     },
     enabled: !!currentExercise?.exerciseName,
   });
