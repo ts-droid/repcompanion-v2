@@ -259,35 +259,8 @@ export default function Dashboard() {
             </div>
           )}
 
-          <div className="px-4 mt-6">
+          <div className="px-4 mt-6 pb-6">
             <PromoCard placement="dashboard-hero" />
-          </div>
-
-          <div className="px-4 mt-8">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-bold text-foreground">Snabbstart</h2>
-            </div>
-            <Card className="hover-elevate" data-testid="card-quick-start">
-              <CardContent className="pt-6">
-                <p className="text-sm text-muted-foreground mb-4">
-                  Kör igång med nästa träningspass på en gång!
-                </p>
-                <Button 
-                  className="w-full" 
-                  onClick={() => {
-                    const nextTemplate = programTemplates?.find(t => t.isNext);
-                    if (nextTemplate) {
-                      setLocation(`/warmup?templateId=${nextTemplate.template.id}`);
-                    } else {
-                      setActiveTab("programs");
-                    }
-                  }}
-                  data-testid="button-start-next-workout"
-                >
-                  Starta pass
-                </Button>
-              </CardContent>
-            </Card>
           </div>
         </>
       )}
@@ -297,6 +270,35 @@ export default function Dashboard() {
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-bold text-foreground">Dina träningspass</h2>
           </div>
+          
+          {/* Warning if program count doesn't match profile */}
+          {profile && programTemplates && programTemplates.length > 0 && 
+           programTemplates.length !== profile.sessionsPerWeek && (
+            <Card className="mb-4 border-destructive/50 bg-destructive/5" data-testid="card-program-mismatch-warning">
+              <CardContent className="pt-4">
+                <div className="flex items-start gap-3">
+                  <Sparkles className="w-5 h-5 text-destructive mt-0.5 flex-shrink-0" />
+                  <div className="flex-1">
+                    <p className="text-sm font-semibold text-destructive mb-1">
+                      Uppdatera ditt träningsprogram
+                    </p>
+                    <p className="text-sm text-muted-foreground mb-3">
+                      Din profil säger {profile.sessionsPerWeek} pass/vecka, men du har {programTemplates.length} pass. 
+                      Klicka nedan för att uppdatera och generera nya pass.
+                    </p>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => setLocation("/adjust-training")}
+                      data-testid="button-update-program"
+                    >
+                      Uppdatera program
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
           
           {programTemplates && programTemplates.length > 0 ? (
             <div className="grid grid-cols-2 gap-3">
@@ -456,6 +458,25 @@ export default function Dashboard() {
           )}
         </div>
       )}
+
+      {/* Fixed "Starta pass" button above footer */}
+      <div className="fixed bottom-16 left-0 right-0 px-4 pb-3 bg-gradient-to-t from-background via-background to-transparent z-10">
+        <Button 
+          size="lg"
+          className="w-full font-bold"
+          onClick={() => {
+            const nextTemplate = programTemplates?.find(t => t.isNext);
+            if (nextTemplate) {
+              setLocation(`/warmup?templateId=${nextTemplate.template.id}`);
+            } else {
+              setActiveTab("programs");
+            }
+          }}
+          data-testid="button-start-pass-fixed"
+        >
+          Starta pass
+        </Button>
+      </div>
 
       <BottomNav activeTab={activeTab} onTabChange={handleTabChange} />
 
