@@ -155,7 +155,8 @@ export default function EditProgram() {
 
   const totalTime = calculateTotalTime();
   const sessionDuration = profile?.sessionDuration || 60;
-  const exceedsTime = totalTime > sessionDuration;
+  const maxAcceptableTime = Math.ceil(sessionDuration * 1.1); // +10% tolerance
+  const exceedsTime = totalTime > maxAcceptableTime;
 
   const startSession = () => {
     if (!templateId) return;
@@ -216,7 +217,7 @@ export default function EditProgram() {
                   Att lägga till flera set innebär att du överskrider din önskade träningstid.
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Beräknad tid: {totalTime} min / Målsatt tid: {sessionDuration} min
+                  Beräknad tid: {totalTime} min / Målsatt tid: {sessionDuration} min +10% ({maxAcceptableTime} min)
                 </p>
               </div>
             </div>

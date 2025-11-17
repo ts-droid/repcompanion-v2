@@ -80,6 +80,7 @@ export class WorkoutGenerationService {
     // Map motivation type to main_goal (backwards compatible with old trainingGoals)
     const goalMap: Record<string, string> = {
       'fitness': 'Generell fitness',
+      'viktminskning': 'Viktminskning och hälsa',
       'rehabilitering': 'Rehabilitering',
       'hälsa_livsstil': 'Hälsa och livsstil',
       'sport': 'Sportprestation',
@@ -199,7 +200,10 @@ Tillgänglig utrustning: ${equipmentList}
 - Följ användarens träningsfördelning i schemat.
 - Anpassa volym och intensitet efter träningsnivå.
 - Undvik att schemalägga tunga styrkepass dagarna efter varandra.
-- VARJE PASS måste vara ${data.session_length_minutes} minuter (±5 min tolerans).
+- **KRITISKT**: VARJE PASS måste vara ${data.session_length_minutes} minuter (±10% tolerans = ${Math.floor(data.session_length_minutes * 0.9)}-${Math.ceil(data.session_length_minutes * 1.1)} min).
+  - Exempel: 60 min målsatt tid = 54-66 min acceptabelt
+  - Exempel: 45 min målsatt tid = 40-50 min acceptabelt
+  - Justera antal övningar, set och vilotider för att matcha måltiden EXAKT.
 - Svara med ENDAST valid JSON enligt schemat i systemmeddelandet.
 
 Börja nu med att analysera profilen och skapa ett fullständigt veckoschema som JSON.`;
@@ -219,7 +223,9 @@ VIKTIGT:
 - Alla nycklar ska finnas med. Om något inte är relevant, sätt värdet till null eller tom array.
 
 KRITISKT - PASSLÄNGD (estimated_duration_minutes):
-- Varje pass MÅSTE ha estimated_duration_minutes inom ±5 minuter från användarens max passlängd.
+- Varje pass MÅSTE ha estimated_duration_minutes inom ±10% från användarens max passlängd.
+- Exempel: Om användaren vill ha 60 min pass, accepteras 54-66 min (60 ±10%).
+- Exempel: Om användaren vill ha 45 min pass, accepteras 40-50 min (45 ±10%).
 - Justera antal övningar, set och vilotider för att matcha måltiden EXAKT.
 - Detta valideras automatiskt - program som inte följer detta AVVISAS.
 

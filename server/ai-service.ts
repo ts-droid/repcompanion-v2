@@ -103,29 +103,35 @@ export type DeepSeekWorkoutProgram = z.infer<typeof deepSeekWorkoutProgramSchema
 
 /**
  * Validate that AI-generated session durations match user's target
- * Rejects programs where sessions are outside ±5 min tolerance
+ * Throws error if any session is outside ±10% tolerance
  */
 function validateSessionDurations(
   program: DeepSeekWorkoutProgram,
   targetDuration: number
-): { valid: boolean; errors: string[] } {
-  const errors: string[] = [];
-  const tolerance = 5; // ±5 minutes allowed variance
+): void {
+  const tolerancePercent = 0.10; // ±10% allowed variance
+  const minDuration = Math.floor(targetDuration * (1 - tolerancePercent));
+  const maxDuration = Math.ceil(targetDuration * (1 + tolerancePercent));
+  
+  const invalidSessions: string[] = [];
   
   program.weekly_sessions.forEach((session, idx) => {
-    const diff = Math.abs(session.estimated_duration_minutes - targetDuration);
-    if (diff > tolerance) {
-      errors.push(
-        `Session ${idx + 1} (${session.session_name}): ${session.estimated_duration_minutes} min ` +
-        `är ${diff} min från målet ${targetDuration} min (max ${tolerance} min avvikelse)`
+    const duration = session.estimated_duration_minutes;
+    if (duration < minDuration || duration > maxDuration) {
+      invalidSessions.push(
+        `Pass ${idx + 1} (${session.session_name}): ${duration} min ` +
+        `ligger utanför acceptabelt intervall ${minDuration}-${maxDuration} min`
       );
     }
   });
   
-  return {
-    valid: errors.length === 0,
-    errors
-  };
+  if (invalidSessions.length > 0) {
+    console.warn("[Duration Validation] Failed sessions:", invalidSessions);
+    throw new Error(
+      `Programmet kunde inte genereras med rätt passlängd. ` +
+      `Målet är ${targetDuration} min ±10% (${minDuration}-${maxDuration} min). Försök igen.`
+    );
+  }
 }
 
 /**
@@ -193,12 +199,8 @@ async function generateWorkoutProgramWithOpenAI(
     const validatedProgram = deepSeekWorkoutProgramSchema.parse(rawProgram);
     console.log("[OpenAI] Successfully validated program schema");
     
-    // Validate session durations
-    const durationCheck = validateSessionDurations(validatedProgram, targetDuration);
-    if (!durationCheck.valid) {
-      console.warn("[OpenAI] Duration validation failed:", durationCheck.errors);
-      throw new Error(`Programmet matchade inte din passlängd (${targetDuration} min). Försök igen.`);
-    }
+    // Validate session durations (±10% tolerance) - throws on failure
+    validateSessionDurations(validatedProgram, targetDuration);
     
     console.log("[OpenAI] Program passed all validation ✓");
     return validatedProgram;
@@ -320,12 +322,8 @@ async function generateWorkoutProgramWithDeepSeek(
     const validatedProgram = deepSeekWorkoutProgramSchema.parse(rawProgram);
     console.log("[DeepSeek] Successfully validated program schema");
     
-    // Validate session durations
-    const durationCheck = validateSessionDurations(validatedProgram, targetDuration);
-    if (!durationCheck.valid) {
-      console.warn("[DeepSeek] Duration validation failed:", durationCheck.errors);
-      throw new Error(`Programmet matchade inte din passlängd (${targetDuration} min). Försök igen.`);
-    }
+    // Validate session durations (±10% tolerance) - throws on failure
+    validateSessionDurations(validatedProgram, targetDuration);
     
     console.log("[DeepSeek] Program passed all validation ✓");
     return validatedProgram;
@@ -350,8 +348,10 @@ export async function generateWorkoutProgramWithReasoner(
   userPrompt: string,
   targetDuration: number = 60
 ): Promise<DeepSeekWorkoutProgram> {
+  const minDuration = Math.floor(targetDuration * 0.9);
+  const maxDuration = Math.ceil(targetDuration * 1.1);
   console.log(`\n[AI GENERATION] ========================================`);
-  console.log(`[AI GENERATION] Target session duration: ${targetDuration} min (±5 min tolerance)`);
+  console.log(`[AI GENERATION] Target session duration: ${targetDuration} min (±10% = ${minDuration}-${maxDuration} min)`);
   console.log(`[AI GENERATION] ========================================\n`);
   
   // Try OpenAI first (better at numeric constraints)

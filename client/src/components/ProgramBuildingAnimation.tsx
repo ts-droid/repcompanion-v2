@@ -37,6 +37,9 @@ export default function ProgramBuildingAnimation() {
         <p className="text-lg font-semibold text-foreground animate-pulse">
           {currentStep.text}
         </p>
+        <p className="text-sm text-muted-foreground">
+          Detta kan ta upp till 2 minuter. Ha lite tålamod...
+        </p>
         <div className="flex gap-2 justify-center">
           {buildingSteps.map((_, idx) => (
             <div

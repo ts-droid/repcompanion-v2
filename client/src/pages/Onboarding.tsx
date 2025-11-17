@@ -206,6 +206,7 @@ export default function Onboarding() {
             <div className="space-y-4">
               {[
                 { value: "fitness", title: "Fitness", desc: "Komma i form och må bättre" },
+                { value: "viktminskning", title: "Viktminskning", desc: "Gå ner i vikt och förbättra hälsan" },
                 { value: "rehabilitering", title: "Rehabilitering", desc: "Återhämta och stärka efter skada" },
                 { value: "hälsa_livsstil", title: "Hälsa & Livsstil", desc: "Träna med ett program som passar din situation" },
                 { value: "sport", title: "Sport", desc: "Förbättra prestationen i din sport" }
