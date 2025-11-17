@@ -110,6 +110,9 @@ export async function generateWorkoutProgramWithReasoner(
   try {
     console.log("Calling DeepSeek Reasoner API...");
     
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 120000);
+    
     const response = await fetch("https://api.deepseek.com/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -131,7 +134,10 @@ export async function generateWorkoutProgramWithReasoner(
         temperature: 0.7,
         max_tokens: 16000,
       }),
+      signal: controller.signal,
     });
+    
+    clearTimeout(timeoutId);
 
     if (!response.ok) {
       const errorText = await response.text();
@@ -179,8 +185,13 @@ export async function generateWorkoutProgramWithReasoner(
     console.log("Successfully generated and validated workout program");
 
     return validatedProgram;
-  } catch (error) {
+  } catch (error: any) {
     console.error("Error generating workout program with Reasoner:", error);
+    
+    if (error.name === 'AbortError') {
+      throw new Error("DeepSeek API timeout after 120 seconds. Please try again or use OpenAI fallback.");
+    }
+    
     throw error;
   }
 }
