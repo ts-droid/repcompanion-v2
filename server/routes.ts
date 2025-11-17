@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { isAuthenticatedOrDev } from "./devAuth";
 import { insertUserProfileSchema, updateUserProfileSchema, insertGymSchema, updateGymSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema, updateExerciseLogSchema, suggestAlternativeRequestSchema, suggestAlternativeResponseSchema, trackPromoImpressionSchema, trackAffiliateClickSchema, insertNotificationPreferencesSchema, promoIdParamSchema, promoPlacementParamSchema, generateProgramRequestSchema } from "@shared/schema";
-import { ZodError } from "zod";
+import { z, ZodError } from "zod";
 import { generateWorkoutProgram, generateWorkoutProgramWithReasoner } from "./ai-service";
 import { recognizeEquipmentFromImage } from "./roboflow-service";
 import { promoService } from "./promo-service";
@@ -469,6 +469,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error getting template:", error);
       res.status(500).json({ message: "Failed to get template" });
+    }
+  });
+
+  const updateExerciseSchema = z.object({
+    id: z.string(),
+    orderIndex: z.number().int().min(0),
+    targetSets: z.number().int().min(1),
+    targetReps: z.string(),
+    targetWeight: z.number().int().nullable().optional(),
+  });
+
+  app.patch("/api/program/templates/:id", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const templateId = req.params.id;
+      
+      const template = await storage.getProgramTemplate(templateId);
+      if (!template) {
+        return res.status(404).json({ message: "Template not found" });
+      }
+      
+      if (template.userId !== userId) {
+        return res.status(403).json({ message: "Forbidden: Template does not belong to user" });
+      }
+      
+      const { exercises } = req.body;
+      if (!exercises || !Array.isArray(exercises)) {
+        return res.status(400).json({ message: "Invalid exercises data" });
+      }
+      
+      // Validate each exercise
+      try {
+        exercises.forEach(ex => updateExerciseSchema.parse(ex));
+      } catch (validationError) {
+        return res.status(400).json({ message: "Invalid exercise format", error: validationError });
+      }
+      
+      await storage.updateTemplateExercises(templateId, exercises);
+      
+      res.json({ success: true, message: "Template exercises updated successfully" });
+    } catch (error) {
+      console.error("Error updating template exercises:", error);
+      res.status(500).json({ message: "Failed to update template exercises" });
     }
   });
 

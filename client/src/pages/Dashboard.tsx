@@ -7,7 +7,6 @@ import textLogoUrl from "@/assets/text-logo.png";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import ActivityRecoveryGauges from "@/components/ActivityRecoveryGauges";
 import NotificationBanner from "@/components/NotificationBanner";
 import ProgramCard from "@/components/ProgramCard";
@@ -25,8 +24,6 @@ export default function Dashboard() {
   
   const [activeTab, setActiveTab] = useState(tabFromUrl === "programs" ? "programs" : "home");
   const [showNotification, setShowNotification] = useState(true);
-  const [showWarningDialog, setShowWarningDialog] = useState(false);
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [currentTip, setCurrentTip] = useState<TrainingTip | null>(null);
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -77,20 +74,7 @@ export default function Dashboard() {
   });
 
   const handlePassClick = (templateId: string, isNext: boolean) => {
-    if (isNext) {
-      setLocation(`/warmup?templateId=${templateId}`);
-    } else {
-      setSelectedTemplateId(templateId);
-      setShowWarningDialog(true);
-    }
-  };
-
-  const handleWarningConfirm = () => {
-    if (selectedTemplateId) {
-      setLocation(`/warmup?templateId=${selectedTemplateId}`);
-    }
-    setShowWarningDialog(false);
-    setSelectedTemplateId(null);
+    setLocation(`/edit-program/${templateId}`);
   };
 
   // Calculate activity percentage
@@ -479,23 +463,6 @@ export default function Dashboard() {
       </div>
 
       <BottomNav activeTab={activeTab} onTabChange={handleTabChange} />
-
-      <AlertDialog open={showWarningDialog} onOpenChange={setShowWarningDialog}>
-        <AlertDialogContent data-testid="dialog-warning">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Hoppa i träningscykeln?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Du är på väg att hoppa över pass i din träningscykel. Detta kan leda till muskelöverbelastning eftersom programmet är designat för att variera belastningen mellan muskelgrupper. Är du säker?
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel data-testid="button-cancel">Avbryt</AlertDialogCancel>
-            <AlertDialogAction onClick={handleWarningConfirm} data-testid="button-confirm">
-              Fortsätt ändå
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }

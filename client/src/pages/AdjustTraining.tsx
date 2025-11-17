@@ -7,7 +7,42 @@ import { ArrowLeft } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { motion } from "framer-motion";
 import type { UserProfile } from "@shared/schema";
+
+const LoadingAnimation = () => {
+  return (
+    <div className="flex items-center justify-center gap-3" data-testid="loading-animation">
+      <motion.div
+        className="w-6 h-6 rounded-full border-2 border-background"
+        style={{
+          background: "linear-gradient(135deg, var(--primary), var(--accent))",
+        }}
+        animate={{
+          scale: [1, 1.2, 1],
+          rotate: [0, 180, 360],
+        }}
+        transition={{
+          duration: 2,
+          repeat: Infinity,
+          ease: "easeInOut",
+        }}
+      />
+      <motion.span
+        animate={{
+          opacity: [0.5, 1, 0.5],
+        }}
+        transition={{
+          duration: 1.5,
+          repeat: Infinity,
+          ease: "easeInOut",
+        }}
+      >
+        Genererar nya pass...
+      </motion.span>
+    </div>
+  );
+};
 
 export default function AdjustTraining() {
   const [, setLocation] = useLocation();
@@ -809,7 +844,7 @@ export default function AdjustTraining() {
               disabled={updateMutation.isPending || (generationLimit && !generationLimit.allowed)}
               data-testid="button-generate-programs"
             >
-              {updateMutation.isPending ? "Genererar nya pass..." : "Generera nya pass"}
+              {updateMutation.isPending ? <LoadingAnimation /> : "Generera nya pass"}
             </Button>
             
             {generationLimit && !generationLimit.allowed && generationLimit.resetDate && (
@@ -924,7 +959,7 @@ export default function AdjustTraining() {
               disabled={updateMutation.isPending || (generationLimit && !generationLimit.allowed)}
               data-testid="button-generate-programs"
             >
-              {updateMutation.isPending ? "Genererar nya pass..." : "Generera nya pass"}
+              {updateMutation.isPending ? <LoadingAnimation /> : "Generera nya pass"}
             </Button>
             
             {generationLimit && !generationLimit.allowed && generationLimit.resetDate && (

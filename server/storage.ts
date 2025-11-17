@@ -114,6 +114,7 @@ export interface IStorage {
   getUserProgramTemplates(userId: string): Promise<ProgramTemplate[]>;
   getProgramTemplate(id: string): Promise<ProgramTemplate | undefined>;
   getTemplateExercises(templateId: string): Promise<ProgramTemplateExercise[]>;
+  updateTemplateExercises(templateId: string, exercises: Partial<ProgramTemplateExercise>[]): Promise<void>;
   getNextTemplate(userId: string): Promise<{ template: ProgramTemplate; exercises: ProgramTemplateExercise[] } | null>;
   createProgramTemplatesFromAI(userId: string, aiProgramData: any): Promise<void>;
   createProgramTemplatesFromDeepSeek(userId: string, program: import("./ai-service").DeepSeekWorkoutProgram): Promise<void>;
@@ -546,6 +547,41 @@ export class DatabaseStorage implements IStorage {
       .from(programTemplateExercises)
       .where(eq(programTemplateExercises.templateId, templateId))
       .orderBy(programTemplateExercises.orderIndex);
+  }
+
+  async updateTemplateExercises(templateId: string, exercises: Partial<ProgramTemplateExercise>[]): Promise<void> {
+    // Fetch all existing exercises for this template to verify ownership
+    const existingExercises = await db
+      .select()
+      .from(programTemplateExercises)
+      .where(eq(programTemplateExercises.templateId, templateId));
+    
+    const existingIds = new Set(existingExercises.map(ex => ex.id));
+    
+    for (const exercise of exercises) {
+      if (!exercise.id) continue;
+      
+      // Verify this exercise belongs to this template
+      if (!existingIds.has(exercise.id)) {
+        throw new Error(`Exercise ${exercise.id} does not belong to template ${templateId}`);
+      }
+      
+      const updateData: any = {};
+      if (exercise.orderIndex !== undefined) updateData.orderIndex = exercise.orderIndex;
+      if (exercise.targetSets !== undefined) updateData.targetSets = exercise.targetSets;
+      if (exercise.targetReps !== undefined) updateData.targetReps = exercise.targetReps;
+      if (exercise.targetWeight !== undefined) updateData.targetWeight = exercise.targetWeight;
+      
+      await db
+        .update(programTemplateExercises)
+        .set(updateData)
+        .where(
+          and(
+            eq(programTemplateExercises.id, exercise.id),
+            eq(programTemplateExercises.templateId, templateId)
+          )
+        );
+    }
   }
 
   async getNextTemplate(userId: string): Promise<{ template: ProgramTemplate; exercises: ProgramTemplateExercise[] } | null> {
