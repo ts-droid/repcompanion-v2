@@ -57,6 +57,14 @@ RepCompanion is built as a Progressive Web App (PWA) with a mobile-first design,
 - **Development Mode**: A `/dev-onboarding` route allows testing features without full authentication, automatically creating a dev-user.
 - **Monetization Foundation**: Includes schema and API endpoints for managing `promo_content`, `promo_impressions`, `affiliate_clicks`, `notification_preferences`, and `user_subscriptions`, supporting a free and premium model.
 - **Training Settings**: Users can adjust training preferences at any time via `/adjust-training` route. PATCH `/api/profile` endpoint validates and updates only allowed fields (trainingGoals, goalStrength, goalVolume, goalEndurance, goalCardio, sessionsPerWeek, sessionDuration) using strict schema validation.
+- **Weekly Program Generation Rate Limiting**: Prevents API abuse by limiting users to 5 program generations per week (Monday-Sunday). Implemented via:
+  - `program_generations_this_week` and `week_start_date` columns in user_profiles table
+  - GET `/api/profile/generation-limit` endpoint returns current count, remaining generations, and reset date
+  - PATCH `/api/profile` with `forceRegenerate: true` triggers regeneration even without settings changes
+  - Counter increments only after successful DeepSeek generation, with automatic Monday reset
+  - Returns 429 error when limit exceeded, frontend displays countdown and reset date
+  - AdjustTraining page shows "Genereringar kvar denna vecka: X/5" counter
+  - "Generera nya pass" button always sends forceRegenerate=true to ensure fresh programs
 - **1RM Tracking & Weight Suggestions**: Users can optionally input their 1RM (one-rep max) values for five core lifts (bench press, overhead press, deadlift, squat, lat pulldown) during onboarding or training adjustment. During workouts, ActiveSession displays 1RM-based weight suggestions calculated using the Epley formula with RIR adjustment (weight = oneRM / (1 + (targetReps + RIR) / 30), where RIR=2 by default). This ensures users train with ~2 reps left in reserve for safety and long-term progression. Weights are rounded to nearest 2.5kg (standard plate increment). Exercise name matching uses normalization (strips punctuation/parentheses) plus a comprehensive alias map (~50 variations) covering common compound lifts in Swedish and English. Falls back gracefully to AI suggestions when no 1RM match is found.
 - **Personalized Training Tips System** (`client/src/lib/trainingTips.ts`): Generates context-aware training advice based on:
   - **Age-specific recovery**: 50+ users get tailored sleep/protein recommendations (7-8h, 1.6-2g/kg)
