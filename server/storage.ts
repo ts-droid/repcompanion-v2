@@ -49,6 +49,7 @@ import {
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, gte, sql } from "drizzle-orm";
+import { matchExercise } from "./exercise-matcher";
 
 export interface IStorage {
   // User operations (required by Replit Auth)
@@ -717,15 +718,22 @@ export class DatabaseStorage implements IStorage {
       
       for (let j = 0; j < mainWorkExercises.length; j++) {
         const exercise = mainWorkExercises[j];
-        const exerciseName = exercise.exercise_name || 'Unknown';
-        const exerciseKey = exerciseName.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
+        const aiGeneratedName = exercise.exercise_name || 'Unknown';
         
-        console.log(`[STORAGE] Adding exercise ${j + 1}: ${exerciseName}`);
+        const matchResult = await matchExercise(aiGeneratedName);
+        
+        const finalExerciseName = matchResult.matched && matchResult.exerciseName 
+          ? matchResult.exerciseName 
+          : aiGeneratedName;
+        
+        const exerciseKey = finalExerciseName.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
+        
+        console.log(`[STORAGE] Adding exercise ${j + 1}: AI="${aiGeneratedName}" → Matched="${finalExerciseName}" (${matchResult.confidence})`);
         
         await db.insert(programTemplateExercises).values({
           templateId: template.id,
           exerciseKey: exerciseKey,
-          exerciseName: exerciseName,
+          exerciseName: finalExerciseName,
           orderIndex: j,
           targetSets: exercise.sets || 3,
           targetReps: exercise.reps || '8-12',
