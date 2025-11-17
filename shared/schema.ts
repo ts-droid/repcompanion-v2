@@ -330,13 +330,13 @@ export const insertUserProfileSchema = createInsertSchema(userProfiles).omit({
   createdAt: true,
   updatedAt: true,
 }).extend({
-  motivationType: z.enum(["fitness", "rehabilitering", "hälsa_livsstil", "sport"]).optional(),
+  motivationType: z.enum(["fitness", "viktminskning", "rehabilitering", "hälsa_livsstil", "sport"]).optional(),
   trainingLevel: z.enum(["nybörjare", "van", "mycket_van", "elit"]).optional(),
 });
 
 export const updateUserProfileSchema = z.object({
   theme: z.enum(["magenta", "purple", "cyan", "fire", "forest", "sunset", "rose", "slate"]).optional(),
-  motivationType: z.enum(["fitness", "rehabilitering", "hälsa_livsstil", "sport"]).optional(),
+  motivationType: z.enum(["fitness", "viktminskning", "rehabilitering", "hälsa_livsstil", "sport"]).optional(),
   trainingGoals: z.string().optional(),
   trainingLevel: z.enum(["nybörjare", "van", "mycket_van", "elit"]).optional(),
   specificSport: z.string().nullable().optional(),
