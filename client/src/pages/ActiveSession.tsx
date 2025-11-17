@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { ChevronLeft, Clock, Dumbbell, Target, TrendingUp, Plus } from "lucide-react";
+import { ChevronLeft, Clock, Dumbbell, Target, TrendingUp, Plus, PlayCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -550,6 +550,17 @@ export default function ActiveSession() {
 
   const currentExercise = exercises[currentExerciseIdx];
   
+  const { data: exerciseVideo } = useQuery<{ youtubeUrl: string | null }>({
+    queryKey: ["/api/exercises/video", currentExercise?.exerciseName],
+    queryFn: async ({ queryKey }) => {
+      const [, exerciseName] = queryKey;
+      if (!exerciseName) return { youtubeUrl: null };
+      const response = await apiRequest("GET", `/api/exercises/video?name=${encodeURIComponent(exerciseName as string)}`);
+      return await response.json();
+    },
+    enabled: !!currentExercise?.exerciseName,
+  });
+  
   if (!currentExercise) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -618,7 +629,20 @@ export default function ActiveSession() {
             <CardHeader>
               <div className="flex items-start justify-between">
                 <div className="flex-1">
-                  <CardTitle className="text-2xl mb-2">{currentExercise.exerciseName}</CardTitle>
+                  <div className="flex items-center gap-2 mb-2">
+                    <CardTitle className="text-2xl">{currentExercise.exerciseName}</CardTitle>
+                    {exerciseVideo?.youtubeUrl && (
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="shrink-0"
+                        onClick={() => window.open(exerciseVideo.youtubeUrl!, '_blank')}
+                        data-testid="button-exercise-video"
+                      >
+                        <PlayCircle className="w-5 h-5 text-primary" />
+                      </Button>
+                    )}
+                  </div>
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Dumbbell className="w-4 h-4" />
                     <span>

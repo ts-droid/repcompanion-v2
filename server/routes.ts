@@ -1058,6 +1058,33 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
     }
   });
 
+  // ========== EXERCISE CATALOG ROUTES ==========
+  
+  app.get("/api/exercises/video", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const exerciseName = req.query.name as string;
+      
+      if (!exerciseName) {
+        return res.status(400).json({ message: "Exercise name is required" });
+      }
+      
+      const exercise = await storage.getExerciseByName(exerciseName);
+      
+      if (!exercise) {
+        return res.json({ youtubeUrl: null });
+      }
+      
+      res.json({ 
+        youtubeUrl: exercise.youtubeUrl,
+        name: exercise.name,
+        nameEn: exercise.nameEn,
+      });
+    } catch (error) {
+      console.error("Error fetching exercise video:", error);
+      res.status(500).json({ message: "Failed to fetch exercise video" });
+    }
+  });
+
   // ========== ADMIN ROUTES ==========
   
   app.get("/api/admin/unmapped-exercises", isAuthenticatedOrDev, async (req: any, res) => {

@@ -111,6 +111,9 @@ export interface IStorage {
   getUserSubscription(userId: string): Promise<UserSubscription | undefined>;
   upsertUserSubscription(subscription: InsertUserSubscription): Promise<UserSubscription>;
   
+  // Exercise catalog operations
+  getExerciseByName(name: string): Promise<{ id: string; name: string; nameEn: string | null; youtubeUrl: string | null } | undefined>;
+  
   // Program template operations
   getUserProgramTemplates(userId: string): Promise<ProgramTemplate[]>;
   getProgramTemplate(id: string): Promise<ProgramTemplate | undefined>;
@@ -522,6 +525,23 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return subscription;
+  }
+
+  // ========== Exercise catalog operations ==========
+  
+  async getExerciseByName(name: string): Promise<{ id: string; name: string; nameEn: string | null; youtubeUrl: string | null } | undefined> {
+    const { exercises } = await import("@shared/schema");
+    const [exercise] = await db
+      .select({
+        id: exercises.id,
+        name: exercises.name,
+        nameEn: exercises.nameEn,
+        youtubeUrl: exercises.youtubeUrl,
+      })
+      .from(exercises)
+      .where(eq(exercises.name, name))
+      .limit(1);
+    return exercise;
   }
 
   // ========== Program template operations ==========
