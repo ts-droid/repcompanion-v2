@@ -78,9 +78,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user.claims.sub;
       const validatedData = updateUserProfileSchema.parse(req.body);
-      const profile = await storage.updateUserProfile(userId, validatedData);
+      const { forceRegenerate, ...profileUpdates } = validatedData;
+      const profile = await storage.updateUserProfile(userId, profileUpdates);
       
-      // Check if training settings were updated
+      // Check if training settings were updated OR forceRegenerate is true
       const trainingSettingsChanged = !!(
         validatedData.motivationType ||
         validatedData.trainingLevel ||
@@ -91,7 +92,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         validatedData.goalEndurance !== undefined ||
         validatedData.goalCardio !== undefined ||
         validatedData.sessionsPerWeek ||
-        validatedData.sessionDuration
+        validatedData.sessionDuration ||
+        forceRegenerate
       );
       
       // Regenerate program if training settings changed and user hasn't exceeded weekly limit
@@ -571,11 +573,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validatedRequest = generateProgramRequestSchema.parse(req.body);
       const { force = false } = validatedRequest;
       
-      // Check if user has a recent program (within last 24 hours)
-      const hasRecent = await workoutGenerationService.hasRecentProgram(userId);
-      if (hasRecent && !force) {
+      // Check if user can generate a program (weekly limit)
+      const generationStatus = await workoutGenerationService.canGenerateProgram(userId);
+      if (!generationStatus.allowed && !force) {
         return res.status(429).json({ 
-          message: "Du har redan genererat ett program idag. Försök igen imorgon.",
+          message: "Du har nått gränsen för programgenerering denna vecka (5 st). Försök igen nästa vecka.",
+          remaining: 0,
+          resetDate: generationStatus.resetDate,
           canRetry: false,
         });
       }

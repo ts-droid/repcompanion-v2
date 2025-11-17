@@ -122,27 +122,13 @@ export default function AdjustTraining() {
   const totalSteps = motivationType === "sport" ? 6 : 5;
   const progressPercentage = (step / totalSteps) * 100;
 
-  const generateProgramMutation = useMutation({
-    mutationFn: async () => {
-      return await apiRequest("POST", "/api/programs/generate", { force: true });
-    },
-    onSuccess: (data: any) => {
-      toast({
-        title: "Nya programförslag genererade!",
-        description: `${data.templatesCreated} träningspass skapade baserat på dina nya inställningar`,
-      });
-    },
-    onError: (error: any) => {
-      console.error("Failed to generate program:", error);
-      toast({
-        title: "Observera",
-        description: "Inställningarna sparades men programgenerering misslyckades. Försök generera ett nytt program manuellt.",
-        variant: "destructive",
-      });
-    },
-  });
 
-  const { data: generationLimit } = useQuery({
+  const { data: generationLimit } = useQuery<{
+    allowed: boolean;
+    remaining: number;
+    total: number;
+    resetDate: string | null;
+  }>({
     queryKey: ["/api/profile/generation-limit"],
   });
 
@@ -171,6 +157,7 @@ export default function AdjustTraining() {
         oneRmDeadlift: oneRmDeadlift > 0 ? oneRmDeadlift : undefined,
         oneRmSquat: oneRmSquat > 0 ? oneRmSquat : undefined,
         oneRmLatpull: oneRmLatpull > 0 ? oneRmLatpull : undefined,
+        forceRegenerate: true, // Always regenerate programs when this button is clicked
       };
 
       if (motivationType === "sport" && specificSport) {
@@ -825,7 +812,7 @@ export default function AdjustTraining() {
               {updateMutation.isPending ? "Genererar nya pass..." : "Generera nya pass"}
             </Button>
             
-            {generationLimit && !generationLimit.allowed && (
+            {generationLimit && !generationLimit.allowed && generationLimit.resetDate && (
               <p className="text-destructive text-sm text-center mt-2">
                 Du har nått gränsen för denna vecka. Återställs: {new Date(generationLimit.resetDate).toLocaleDateString('sv-SE')}
               </p>
@@ -940,7 +927,7 @@ export default function AdjustTraining() {
               {updateMutation.isPending ? "Genererar nya pass..." : "Generera nya pass"}
             </Button>
             
-            {generationLimit && !generationLimit.allowed && (
+            {generationLimit && !generationLimit.allowed && generationLimit.resetDate && (
               <p className="text-destructive text-sm text-center mt-2">
                 Du har nått gränsen för denna vecka. Återställs: {new Date(generationLimit.resetDate).toLocaleDateString('sv-SE')}
               </p>

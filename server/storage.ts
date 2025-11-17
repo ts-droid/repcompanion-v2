@@ -774,33 +774,42 @@ export class DatabaseStorage implements IStorage {
   async incrementProgramGeneration(userId: string): Promise<void> {
     const profile = await this.getUserProfile(userId);
     if (!profile) {
-      throw new Error("User profile not found");
+      throw new Error("User profile not found - cannot increment generation counter");
     }
 
     const now = new Date();
     const weekStart = this.getWeekStart(now);
     const needsReset = !profile.weekStartDate || profile.weekStartDate < weekStart;
 
+    let result;
     if (needsReset) {
-      // New week - reset counter
-      await db
+      // New week - reset counter to 1
+      result = await db
         .update(userProfiles)
         .set({
           programGenerationsThisWeek: 1,
           weekStartDate: weekStart,
           updatedAt: new Date(),
         })
-        .where(eq(userProfiles.userId, userId));
+        .where(eq(userProfiles.userId, userId))
+        .returning();
     } else {
       // Increment counter
-      await db
+      result = await db
         .update(userProfiles)
         .set({
           programGenerationsThisWeek: (profile.programGenerationsThisWeek || 0) + 1,
           updatedAt: new Date(),
         })
-        .where(eq(userProfiles.userId, userId));
+        .where(eq(userProfiles.userId, userId))
+        .returning();
     }
+
+    if (result.length === 0) {
+      throw new Error("Failed to increment program generation counter - no rows updated");
+    }
+    
+    console.log(`[STORAGE] Program generation counter updated to ${result[0].programGenerationsThisWeek}/5 for user ${userId}`);
   }
 
   private getWeekStart(date: Date): Date {

@@ -340,6 +340,7 @@ export const updateUserProfileSchema = z.object({
   oneRmDeadlift: z.number().min(0).optional(),
   oneRmSquat: z.number().min(0).optional(),
   oneRmLatpull: z.number().min(0).optional(),
+  forceRegenerate: z.boolean().optional(), // Force program regeneration even if settings unchanged
 }).strict();
 
 export const insertGymSchema = createInsertSchema(gyms).omit({
