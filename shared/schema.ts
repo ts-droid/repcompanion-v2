@@ -217,6 +217,17 @@ export const exercises = pgTable("exercises", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Unmapped exercises - tracks AI-generated exercises not found in catalog
+export const unmappedExercises = pgTable("unmapped_exercises", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  aiName: varchar("ai_name", { length: 200 }).notNull().unique(),
+  suggestedMatch: varchar("suggested_match", { length: 200 }),
+  count: integer("count").default(1).notNull(),
+  firstSeen: timestamp("first_seen").defaultNow().notNull(),
+  lastSeen: timestamp("last_seen").defaultNow().notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Equipment catalog - master list of all equipment types
 export const equipmentCatalog = pgTable("equipment_catalog", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
