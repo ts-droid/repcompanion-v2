@@ -15,6 +15,7 @@ const exerciseSchema = z.object({
 const sessionSchema = z.object({
   sessionName: z.string(),
   sessionType: z.string(),
+  weekday: z.string(),
   exercises: z.array(exerciseSchema).min(1).max(15),
 });
 
@@ -255,56 +256,80 @@ export async function generateWorkoutProgram(
   const setsPerExerciseRange = `${minSetsPerExercise}-${maxSetsPerExercise}`;
   const totalSetRange = `${adjustedMinSets}-${adjustedMaxSets}`;
   
-  const prompt = `You are an expert fitness coach. Generate a personalized workout program based on these user preferences:
+  // Beräkna veckodagar baserat på antal pass per vecka
+  const weekdaySchedule: Record<number, string[]> = {
+    2: ["Måndag", "Torsdag"],
+    3: ["Måndag", "Onsdag", "Fredag"],
+    4: ["Måndag", "Tisdag", "Torsdag", "Fredag"],
+    5: ["Måndag", "Tisdag", "Onsdag", "Fredag", "Lördag"],
+    6: ["Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag"]
+  };
+  
+  const sessionsCount = profile.sessionsPerWeek || 3;
+  const weekdays = weekdaySchedule[sessionsCount] || weekdaySchedule[3];
+  const weekdayList = weekdays.join(", ");
+  
+  const prompt = `Du är en expert-tränare som skapar träningsprogram. Generera ett personligt anpassat träningsprogram baserat på dessa preferenser:
 
-**Training Goals:**
-- Strength focus: ${profile.goalStrength}/100
-- Volume focus: ${profile.goalVolume}/100
-- Endurance focus: ${profile.goalEndurance}/100
-- Cardio focus: ${profile.goalCardio}/100
+**Träningsmål:**
+- Styrka: ${profile.goalStrength}/100
+- Volym: ${profile.goalVolume}/100
+- Uthållighet: ${profile.goalEndurance}/100
+- Kondition: ${profile.goalCardio}/100
 
-**Schedule:**
-- Sessions per week: ${profile.sessionsPerWeek}
-- Session duration: ${sessionDuration} minutes (INCLUDING warmup and rest periods)
+**Schema:**
+- Pass per vecka: ${profile.sessionsPerWeek}
+- Passlängd: ${sessionDuration} minuter (INKLUDERAR uppvärmning och vila)
+- Träningsdagar: ${weekdayList}
 
-**Available Equipment:**
-${equipmentList || "Bodyweight only"}
+**Tillgänglig utrustning:**
+${equipmentList || "Endast kroppsvikt"}
 
-**SESSION DURATION GUIDANCE:**
-To match the ${sessionDuration}-minute target:
-- Warmup: ~5 minutes
-- Main work: ~${workTime} minutes (approximately ${targetSets} sets × 2.5 min per set)
-- Each set includes exercise execution + rest period
+**SESSIONSLÄND-VÄGLEDNING:**
+För att matcha ${sessionDuration}-minuters målet:
+- Uppvärmning: ~5 minuter
+- Huvudarbete: ~${workTime} minuter (ungefär ${targetSets} set × 2,5 min per set)
+- Varje set inkluderar övningsutförande + vilotid
 
-**VOLUME TARGET (these numbers are mathematically consistent):**
-- Aim for ${exerciseRange} exercises per session
-- Each exercise should have ${setsPerExerciseRange} sets
-- Total sets per session: ${totalSetRange}
-- This volume ensures the session fills the ${sessionDuration}-minute timeframe
+**VOLYM-MÅL (matematiskt konsistenta):**
+- Sikta på ${exerciseRange} övningar per pass
+- Varje övning ska ha ${setsPerExerciseRange} set
+- Totala set per pass: ${totalSetRange}
+- Denna volym säkerställer att passet fyller ${sessionDuration}-minuters tidsramen
 
-Generate a complete 4-week training program. Return ONLY a valid JSON object with this exact structure (no markdown, no explanation):
+**VIKTIGA PRINCIPER FÖR PROGRAMDESIGN:**
+1. **Muskelgruppsfördelning:** Träna alla stora muskelgrupper så jämnt fördelat som möjligt över veckan
+2. **48-timmarsregeln:** Minst 48 timmars vila innan samma muskelgrupp tränas igen
+3. **Överlappning:** Undvik att träna samma muskelgrupp på närliggande träningsdagar
+4. **Balans:** Se till att varje vecka totalt täcker alla huvudsakliga muskelgrupper (Bröst, Rygg, Ben, Axlar, Biceps, Triceps, Core)
+
+**VECKODAGSSTRUKTUR FÖR ${sessionsCount} PASS/VECKA:**
+${weekdays.map((day: string, i: number) => `- Pass ${i + 1}: ${day}`).join('\n')}
+
+Generera ett komplett 4-veckors träningsprogram. Returnera ENDAST ett giltigt JSON-objekt med exakt denna struktur (ingen markdown, ingen förklaring):
 
 {
-  "programName": "Program name based on primary goals",
+  "programName": "Programnamn baserat på primära mål",
   "duration": "4 weeks",
   "phases": [
     {
-      "phaseName": "Week 1-2: Foundation",
+      "phaseName": "Vecka 1-2: Grundläggande",
       "weekRange": "1-2",
       "sessions": [
         {
-          "sessionName": "Upper Body Strength",
+          "sessionName": "Överkropp Styrka",
           "sessionType": "strength",
+          "weekday": "Måndag",
           "exercises": [
             {
               "exerciseKey": "barbell_bench_press",
-              "exerciseTitle": "Barbell Bench Press",
+              "exerciseTitle": "Bänkpress med skivstång",
               "sets": 4,
               "reps": "6-8",
               "restSeconds": 180,
-              "notes": "Focus on controlled eccentric",
-              "equipment": ["Barbell", "Bench"],
-              "muscleGroups": ["Chest", "Triceps", "Shoulders"]
+              "notes": "Fokusera på kontrollerad nedåtgående fas",
+              "equipment": ["Skivstång", "Bänk"],
+              "muscleGroups": ["Bröst", "Triceps", "Axlar"]
             }
           ]
         }
@@ -313,15 +338,21 @@ Generate a complete 4-week training program. Return ONLY a valid JSON object wit
   ]
 }
 
-CRITICAL RULES:
-- Create ${profile.sessionsPerWeek} different sessions per week
-- Aim for ${exerciseRange} exercises with ${setsPerExerciseRange} sets each (total: ${totalSetRange} sets per session)
-- This volume is designed to fill the ${sessionDuration}-minute session duration
-- Only use exercises with available equipment: ${equipmentList || "bodyweight"}
-- Every exercise MUST have "equipment" array (use exact names: ${equipmentList}) and "muscleGroups" array
-- Include 2 phases: Week 1-2 and Week 3-4
-- Balance the exercises across different muscle groups for each session
-- Respond ONLY with valid JSON, NO explanations, NO markdown`;
+**KRITISKA REGLER:**
+- Skapa exakt ${sessionsCount} olika pass per vecka
+- Varje pass MÅSTE ha ett "weekday" fält med en av dessa dagar: ${weekdayList}
+- Sikta på ${exerciseRange} övningar med ${setsPerExerciseRange} set vardera (totalt: ${totalSetRange} set per pass)
+- Denna volym är designad för att fylla ${sessionDuration}-minuters passlängden
+- Använd ENDAST övningar med tillgänglig utrustning: ${equipmentList || "kroppsvikt"}
+- Varje övning MÅSTE ha "equipment" array (använd exakta namn: ${equipmentList}) och "muscleGroups" array
+- Inkludera 2 faser: Vecka 1-2 och Vecka 3-4
+- **MUSKELGRUPPSBALANS:** Se till att varje pass tränar olika muskelgrupper och att samma muskelgrupp inte tränas på pass som är närmare än 48 timmar
+- För ${sessionsCount} pass/vecka:
+  ${sessionsCount === 2 ? '  • Använd helkroppspass eller överkropp/underkropp split med minst 2 dagars vila mellan' : ''}
+  ${sessionsCount === 3 ? '  • Använd push/pull/legs eller 3-vägs split (överkropp drag/tryck, ben)' : ''}
+  ${sessionsCount >= 4 ? '  • Använd upper/lower split eller push/pull/legs med lämplig vila mellan samma muskelgrupper' : ''}
+- Använd svenska namn för övningar när det är möjligt
+- Svara ENDAST med giltig JSON, INGA förklaringar, INGEN markdown`;
 
   try {
     const response = await fetch("https://api.deepseek.com/v1/chat/completions", {
@@ -335,7 +366,7 @@ CRITICAL RULES:
         messages: [
           {
             role: "system",
-            content: "You are a professional fitness coach. You only respond with valid JSON."
+            content: "Du är en professionell tränare. Du svarar ENDAST med giltig JSON."
           },
           {
             role: "user",
