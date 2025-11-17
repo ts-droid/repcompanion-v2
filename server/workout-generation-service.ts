@@ -188,6 +188,13 @@ VIKTIGT:
 - Alla nycklar ska alltid finnas med. Om något inte är relevant, sätt värdet till null eller tom array.
 - Alla texter ska vara på svenska.
 
+KRITISKT - PASSLÄNGD (estimated_duration_minutes):
+- Användarens session_length_minutes är ABSOLUT och MÅSTE respekteras.
+- Varje pass MÅSTE ha estimated_duration_minutes inom ±5 minuter från session_length_minutes.
+- Om session_length_minutes är 45, måste ALLA pass vara mellan 40-50 minuter.
+- Justera antal övningar, set och vilotider för att matcha måltiden EXAKT.
+- Detta valideras automatiskt - program som inte följer detta KOMMER ATT AVVISAS.
+
 VIKTFÖRSLAG:
 - För varje styrkeövning i huvuddelen ska du ge ett rimligt förslag på startvikt (i kg) för en normalt tränad individ i användarens ålder.
 - Justera vikten konservativt uppåt eller nedåt beroende på ålder och träningsnivå.
