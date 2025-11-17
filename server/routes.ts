@@ -1058,6 +1058,19 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
     }
   });
 
+  // ========== ADMIN ROUTES ==========
+  
+  app.get("/api/admin/unmapped-exercises", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const { getUnmappedExercises } = await import("./exercise-matcher");
+      const unmappedExercises = await getUnmappedExercises();
+      res.json(unmappedExercises);
+    } catch (error) {
+      console.error("Error fetching unmapped exercises:", error);
+      res.status(500).json({ message: "Failed to fetch unmapped exercises" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
