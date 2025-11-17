@@ -142,6 +142,10 @@ export default function AdjustTraining() {
     },
   });
 
+  const { data: generationLimit } = useQuery({
+    queryKey: ["/api/profile/generation-limit"],
+  });
+
   const updateMutation = useMutation({
     mutationFn: async () => {
       if (!motivationType || !trainingLevel || sessionsPerWeek < 1 || sessionsPerWeek > 7 || sessionDuration < 15) {
@@ -180,19 +184,30 @@ export default function AdjustTraining() {
     },
     onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ["/api/profile"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/program/templates"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/profile/generation-limit"] });
       
-      // Start program generation in background (don't wait for it)
-      generateProgramMutation.mutate();
+      toast({
+        title: "Nya pass genererade!",
+        description: "Dina träningsprogram har uppdaterats baserat på dina nya inställningar",
+      });
       
-      // Redirect to loading screen immediately
-      setLocation("/generating-program");
+      setLocation("/");
     },
     onError: (error: any) => {
-      toast({
-        title: "Fel",
-        description: error.message || "Kunde inte uppdatera inställningar",
-        variant: "destructive",
-      });
+      if (error.message?.includes("gränsen")) {
+        toast({
+          title: "Generering blockerad",
+          description: error.message,
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Fel",
+          description: error.message || "Kunde inte uppdatera inställningar",
+          variant: "destructive",
+        });
+      }
     },
   });
 
@@ -795,14 +810,26 @@ export default function AdjustTraining() {
               💡 Vet du inte ditt 1RM? Lämna tomt så får du AI-baserade förslag istället.
             </p>
 
+            {generationLimit && (
+              <div className="text-center text-sm text-muted-foreground mb-2">
+                Genereringar kvar denna vecka: {generationLimit.remaining}/{generationLimit.total}
+              </div>
+            )}
+
             <Button
               className="w-full h-12 text-base font-semibold mt-6"
               onClick={() => updateMutation.mutate()}
-              disabled={updateMutation.isPending}
-              data-testid="button-save-training"
+              disabled={updateMutation.isPending || (generationLimit && !generationLimit.allowed)}
+              data-testid="button-generate-programs"
             >
-              {updateMutation.isPending ? "Sparar..." : "Spara ändringar"}
+              {updateMutation.isPending ? "Genererar nya pass..." : "Generera nya pass"}
             </Button>
+            
+            {generationLimit && !generationLimit.allowed && (
+              <p className="text-destructive text-sm text-center mt-2">
+                Du har nått gränsen för denna vecka. Återställs: {new Date(generationLimit.resetDate).toLocaleDateString('sv-SE')}
+              </p>
+            )}
           </div>
         )}
 
@@ -898,14 +925,26 @@ export default function AdjustTraining() {
               💡 Vet du inte ditt 1RM? Lämna tomt så får du AI-baserade förslag istället.
             </p>
 
+            {generationLimit && (
+              <div className="text-center text-sm text-muted-foreground mb-2">
+                Genereringar kvar denna vecka: {generationLimit.remaining}/{generationLimit.total}
+              </div>
+            )}
+
             <Button
               className="w-full h-12 text-base font-semibold mt-6"
               onClick={() => updateMutation.mutate()}
-              disabled={updateMutation.isPending}
-              data-testid="button-save-training"
+              disabled={updateMutation.isPending || (generationLimit && !generationLimit.allowed)}
+              data-testid="button-generate-programs"
             >
-              {updateMutation.isPending ? "Sparar..." : "Spara ändringar"}
+              {updateMutation.isPending ? "Genererar nya pass..." : "Generera nya pass"}
             </Button>
+            
+            {generationLimit && !generationLimit.allowed && (
+              <p className="text-destructive text-sm text-center mt-2">
+                Du har nått gränsen för denna vecka. Återställs: {new Date(generationLimit.resetDate).toLocaleDateString('sv-SE')}
+              </p>
+            )}
           </div>
         )}
       </div>
