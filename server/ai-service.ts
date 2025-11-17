@@ -110,11 +110,15 @@ async function generateWorkoutProgramWithOpenAI(
   try {
     console.log("Calling OpenAI API (GPT-5)...");
     
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 120000);
+    // Create hard timeout promise that rejects after 120 seconds
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      setTimeout(() => {
+        reject(new Error("TIMEOUT"));
+      }, 120000);
+    });
     
-    // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
-    const response = await openai.chat.completions.create({
+    // Race between API call and timeout
+    const apiCallPromise = openai.chat.completions.create({
       model: "gpt-5",
       messages: [
         {
@@ -128,11 +132,9 @@ async function generateWorkoutProgramWithOpenAI(
       ],
       response_format: { type: "json_object" },
       max_completion_tokens: 8192,
-    }, {
-      signal: controller.signal,
     });
     
-    clearTimeout(timeoutId);
+    const response = await Promise.race([apiCallPromise, timeoutPromise]);
 
     const content = response.choices?.[0]?.message?.content;
 
@@ -158,7 +160,7 @@ async function generateWorkoutProgramWithOpenAI(
   } catch (error: any) {
     console.error("Error generating workout program with OpenAI:", error);
     
-    if (error.name === 'AbortError') {
+    if (error.message === 'TIMEOUT') {
       throw new Error("OpenAI API timeout after 120 seconds. Please try again.");
     }
     
@@ -184,10 +186,15 @@ export async function generateWorkoutProgramWithReasoner(
   try {
     console.log("Calling DeepSeek Reasoner API...");
     
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 120000);
+    // Create hard timeout promise that rejects after 120 seconds
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      setTimeout(() => {
+        reject(new Error("TIMEOUT"));
+      }, 120000);
+    });
     
-    const response = await fetch("https://api.deepseek.com/v1/chat/completions", {
+    // Race between API call and timeout
+    const apiCallPromise = fetch("https://api.deepseek.com/v1/chat/completions", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -208,10 +215,9 @@ export async function generateWorkoutProgramWithReasoner(
         temperature: 0.7,
         max_tokens: 16000,
       }),
-      signal: controller.signal,
     });
     
-    clearTimeout(timeoutId);
+    const response = await Promise.race([apiCallPromise, timeoutPromise]);
 
     if (!response.ok) {
       const errorText = await response.text();
@@ -262,8 +268,8 @@ export async function generateWorkoutProgramWithReasoner(
   } catch (error: any) {
     console.error("Error generating workout program with DeepSeek:", error);
     
-    if (error.name === 'AbortError') {
-      console.warn("DeepSeek timeout - falling back to OpenAI");
+    if (error.message === 'TIMEOUT') {
+      console.warn("DeepSeek timeout after 120s - falling back to OpenAI");
       return await generateWorkoutProgramWithOpenAI(systemPrompt, userPrompt);
     }
     
