@@ -108,7 +108,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
               const systemPrompt = workoutGenerationService.getSystemPrompt();
               const userPrompt = workoutGenerationService.buildUserPrompt(workoutData);
               
-              const program = await generateWorkoutProgramWithReasoner(systemPrompt, userPrompt);
+              const program = await generateWorkoutProgramWithReasoner(
+                systemPrompt, 
+                userPrompt, 
+                workoutData.session_length_minutes
+              );
               await storage.clearUserProgramTemplates(userId);
               await storage.createProgramTemplatesFromDeepSeek(userId, program);
               await storage.incrementProgramGeneration(userId);
@@ -212,7 +216,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const systemPrompt = workoutGenerationService.getSystemPrompt();
           const userPrompt = workoutGenerationService.buildUserPrompt(workoutData);
           
-          const program = await generateWorkoutProgramWithReasoner(systemPrompt, userPrompt);
+          const program = await generateWorkoutProgramWithReasoner(
+            systemPrompt, 
+            userPrompt, 
+            workoutData.session_length_minutes
+          );
           await storage.createProgramTemplatesFromDeepSeek(userId, program);
           
           console.log("[ONBOARDING] Successfully generated", program.weekly_sessions.length, "workout templates");
@@ -637,10 +645,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const systemPrompt = workoutGenerationService.getSystemPrompt();
       const userPrompt = workoutGenerationService.buildUserPrompt(workoutData);
       
-      console.log("[PROGRAM GENERATION] Starting DeepSeek Reasoner generation for user:", userId);
+      console.log("[PROGRAM GENERATION] Starting AI generation for user:", userId);
       
-      // Call DeepSeek API
-      const program = await generateWorkoutProgramWithReasoner(systemPrompt, userPrompt);
+      // Call AI API with duration validation
+      const program = await generateWorkoutProgramWithReasoner(
+        systemPrompt, 
+        userPrompt, 
+        workoutData.session_length_minutes
+      );
       
       console.log("[PROGRAM GENERATION] Received program with", program.weekly_sessions?.length, "sessions");
       

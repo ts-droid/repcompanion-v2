@@ -100,12 +100,40 @@ const deepSeekWorkoutProgramSchema = z.object({
 export type DeepSeekWorkoutProgram = z.infer<typeof deepSeekWorkoutProgramSchema>;
 
 /**
+ * Validate that AI-generated session durations match user's target
+ * Rejects programs where sessions are outside ±5 min tolerance
+ */
+function validateSessionDurations(
+  program: DeepSeekWorkoutProgram,
+  targetDuration: number
+): { valid: boolean; errors: string[] } {
+  const errors: string[] = [];
+  const tolerance = 5; // ±5 minutes allowed variance
+  
+  program.weekly_sessions.forEach((session, idx) => {
+    const diff = Math.abs(session.estimated_duration_minutes - targetDuration);
+    if (diff > tolerance) {
+      errors.push(
+        `Session ${idx + 1} (${session.session_name}): ${session.estimated_duration_minutes} min ` +
+        `är ${diff} min från målet ${targetDuration} min (max ${tolerance} min avvikelse)`
+      );
+    }
+  });
+  
+  return {
+    valid: errors.length === 0,
+    errors
+  };
+}
+
+/**
  * Generate workout program using OpenAI (via Replit AI Integrations)
- * Fallback provider with faster response times
+ * Primary provider with best adherence to numeric constraints
  */
 async function generateWorkoutProgramWithOpenAI(
   systemPrompt: string,
-  userPrompt: string
+  userPrompt: string,
+  targetDuration: number
 ): Promise<DeepSeekWorkoutProgram> {
   try {
     console.log("Calling OpenAI API (GPT-5)...");
@@ -155,7 +183,15 @@ async function generateWorkoutProgramWithOpenAI(
     
     const validatedProgram = deepSeekWorkoutProgramSchema.parse(rawProgram);
     console.log("Successfully generated and validated workout program with OpenAI");
-
+    
+    // Validate session durations
+    const durationCheck = validateSessionDurations(validatedProgram, targetDuration);
+    if (!durationCheck.valid) {
+      console.warn("OpenAI program duration validation failed:", durationCheck.errors);
+      throw new Error(`OpenAI genererade pass med fel längd: ${durationCheck.errors.join('; ')}`);
+    }
+    
+    console.log("OpenAI program passed duration validation");
     return validatedProgram;
   } catch (error: any) {
     console.error("Error generating workout program with OpenAI:", error);
@@ -170,11 +206,12 @@ async function generateWorkoutProgramWithOpenAI(
 
 /**
  * Generate workout program using DeepSeek Reasoner model
- * Uses the user's comprehensive training physiologist prompt template
+ * Fallback provider when OpenAI fails or times out
  */
-export async function generateWorkoutProgramWithReasoner(
+async function generateWorkoutProgramWithDeepSeek(
   systemPrompt: string,
-  userPrompt: string
+  userPrompt: string,
+  targetDuration: number
 ): Promise<DeepSeekWorkoutProgram> {
   const apiKey = process.env.DEEPSEEK_API_KEY;
   
@@ -263,23 +300,53 @@ export async function generateWorkoutProgramWithReasoner(
     // Validate against schema
     const validatedProgram = deepSeekWorkoutProgramSchema.parse(rawProgram);
     console.log("Successfully generated and validated workout program with DeepSeek");
-
+    
+    // Validate session durations
+    const durationCheck = validateSessionDurations(validatedProgram, targetDuration);
+    if (!durationCheck.valid) {
+      console.warn("DeepSeek program duration validation failed:", durationCheck.errors);
+      throw new Error(`DeepSeek genererade pass med fel längd: ${durationCheck.errors.join('; ')}`);
+    }
+    
+    console.log("DeepSeek program passed duration validation");
     return validatedProgram;
   } catch (error: any) {
     console.error("Error generating workout program with DeepSeek:", error);
+    throw error; // Don't retry here, let the main function handle fallback
+  }
+}
+
+/**
+ * Generate workout program with smart provider selection
+ * PRIMARY: OpenAI GPT-5 (better at following numeric constraints)
+ * FALLBACK: DeepSeek Reasoner (cheaper but less reliable with durations)
+ */
+export async function generateWorkoutProgramWithReasoner(
+  systemPrompt: string,
+  userPrompt: string,
+  targetDuration: number = 60
+): Promise<DeepSeekWorkoutProgram> {
+  console.log(`[AI GENERATION] Target session duration: ${targetDuration} min (±5 min tolerance)`);
+  
+  // Try OpenAI first (better at numeric constraints)
+  try {
+    console.log("[AI GENERATION] Primary provider: OpenAI GPT-5");
+    return await generateWorkoutProgramWithOpenAI(systemPrompt, userPrompt, targetDuration);
+  } catch (openaiError: any) {
+    console.warn("[AI GENERATION] OpenAI failed:", openaiError.message);
     
-    if (error.message === 'TIMEOUT') {
-      console.warn("DeepSeek timeout after 120s - falling back to OpenAI");
-      return await generateWorkoutProgramWithOpenAI(systemPrompt, userPrompt);
-    }
-    
-    // For other DeepSeek errors, also try OpenAI fallback
-    console.warn("DeepSeek failed - attempting OpenAI fallback");
+    // Fallback to DeepSeek
     try {
-      return await generateWorkoutProgramWithOpenAI(systemPrompt, userPrompt);
-    } catch (openaiError) {
-      console.error("OpenAI fallback also failed:", openaiError);
-      throw new Error("Both AI providers failed. Please try again later.");
+      console.log("[AI GENERATION] Fallback provider: DeepSeek Reasoner");
+      return await generateWorkoutProgramWithDeepSeek(systemPrompt, userPrompt, targetDuration);
+    } catch (deepseekError: any) {
+      console.error("[AI GENERATION] DeepSeek fallback also failed:", deepseekError.message);
+      
+      // Both failed - give user meaningful error
+      throw new Error(
+        "Kunde inte generera träningsprogram. Vänligen försök igen om en stund. " +
+        `(OpenAI: ${openaiError.message.substring(0, 50)}, DeepSeek: ${deepseekError.message.substring(0, 50)})`
+      );
     }
   }
 }
