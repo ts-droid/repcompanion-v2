@@ -9,6 +9,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { motion } from "framer-motion";
 import type { UserProfile } from "@shared/schema";
+import ProgramBuildingAnimation from "@/components/ProgramBuildingAnimation";
 
 const LoadingAnimation = () => {
   return (
@@ -48,6 +49,7 @@ export default function AdjustTraining() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [step, setStep] = useState(1);
+  const [isGenerating, setIsGenerating] = useState(false);
   
   const [motivationType, setMotivationType] = useState<string>("");
   const [trainingLevel, setTrainingLevel] = useState<string>("");
@@ -202,9 +204,11 @@ export default function AdjustTraining() {
         payload.specificSport = null;
       }
 
+      setIsGenerating(true);
       return await apiRequest("PATCH", "/api/profile", payload);
     },
     onSuccess: async () => {
+      setIsGenerating(false);
       queryClient.invalidateQueries({ queryKey: ["/api/profile"] });
       queryClient.invalidateQueries({ queryKey: ["/api/program/templates"] });
       queryClient.invalidateQueries({ queryKey: ["/api/profile/generation-limit"] });
@@ -217,6 +221,7 @@ export default function AdjustTraining() {
       setLocation("/");
     },
     onError: (error: any) => {
+      setIsGenerating(false);
       if (error.message?.includes("gränsen")) {
         toast({
           title: "Generering blockerad",
@@ -970,6 +975,15 @@ export default function AdjustTraining() {
           </div>
         )}
       </div>
+
+      {isGenerating && (
+        <div 
+          className="fixed inset-0 z-50 flex items-center justify-center bg-background/95"
+          data-testid="program-building-overlay"
+        >
+          <ProgramBuildingAnimation />
+        </div>
+      )}
     </div>
   );
 }

@@ -197,6 +197,64 @@ export async function generateWorkoutProgram(
 
   const equipmentList = equipment.map(e => e.equipmentName).join(", ");
   
+  // Calculate mathematically consistent workout volume using intersection approach
+  // Global bounds
+  const MIN_SETS_PER_EX = 2;
+  const MAX_SETS_PER_EX = 5;
+  const MIN_EXERCISES = 2;
+  const MAX_EXERCISES = 10;
+  
+  const sessionDuration = Math.max(15, profile.sessionDuration || 60);
+  const workTime = sessionDuration - 5;
+  const targetSets = Math.max(4, Math.floor(workTime / 2.5));
+  
+  // Step 1: Compute duration-derived total set window
+  // CRITICAL: maxSets × 2.5 min + 5 min warmup must NOT exceed sessionDuration
+  // Therefore: maxSets ≤ floor(workTime / 2.5) = targetSets
+  const durationMinSets = Math.max(4, Math.floor(targetSets * 0.8)); // Allow 20% lower
+  const durationMaxSets = targetSets; // Never exceed targetSets to stay within sessionDuration
+  
+  // Step 2: Initial exercise range from duration totals
+  let minExercises = Math.max(MIN_EXERCISES, Math.ceil(durationMinSets / MAX_SETS_PER_EX));
+  let maxExercises = Math.min(MAX_EXERCISES, Math.floor(durationMaxSets / MIN_SETS_PER_EX));
+  
+  // Ensure min ≤ max
+  if (minExercises > maxExercises) {
+    minExercises = maxExercises;
+  }
+  
+  // Step 3: Initial sets per exercise range
+  let minSetsPerExercise = Math.max(MIN_SETS_PER_EX, Math.floor(durationMinSets / maxExercises));
+  let maxSetsPerExercise = Math.min(MAX_SETS_PER_EX, Math.ceil(durationMaxSets / minExercises));
+  
+  // Clamp to ensure min ≤ max
+  minSetsPerExercise = Math.min(minSetsPerExercise, MAX_SETS_PER_EX);
+  if (maxSetsPerExercise < minSetsPerExercise) {
+    maxSetsPerExercise = minSetsPerExercise;
+  }
+  
+  // Step 4: Compute feasible totals from exercise and per-exercise ranges
+  const feasibleMinSets = minExercises * minSetsPerExercise;
+  const feasibleMaxSets = maxExercises * maxSetsPerExercise;
+  
+  // Step 5: Intersect duration window with feasible window
+  const finalMinSets = Math.max(durationMinSets, feasibleMinSets);
+  const finalMaxSets = Math.min(durationMaxSets, feasibleMaxSets);
+  
+  // Step 6: If intersection is empty, tighten feasible range
+  let adjustedMinSets = finalMinSets;
+  let adjustedMaxSets = finalMaxSets;
+  
+  if (finalMinSets > finalMaxSets) {
+    // Intersection is empty - use duration window but clamp to feasible range
+    adjustedMinSets = Math.max(feasibleMinSets, Math.min(durationMinSets, feasibleMaxSets));
+    adjustedMaxSets = Math.min(feasibleMaxSets, Math.max(durationMaxSets, feasibleMinSets));
+  }
+  
+  const exerciseRange = `${minExercises}-${maxExercises}`;
+  const setsPerExerciseRange = `${minSetsPerExercise}-${maxSetsPerExercise}`;
+  const totalSetRange = `${adjustedMinSets}-${adjustedMaxSets}`;
+  
   const prompt = `You are an expert fitness coach. Generate a personalized workout program based on these user preferences:
 
 **Training Goals:**
@@ -207,10 +265,22 @@ export async function generateWorkoutProgram(
 
 **Schedule:**
 - Sessions per week: ${profile.sessionsPerWeek}
-- Session duration: ${profile.sessionDuration} minutes
+- Session duration: ${sessionDuration} minutes (INCLUDING warmup and rest periods)
 
 **Available Equipment:**
 ${equipmentList || "Bodyweight only"}
+
+**SESSION DURATION GUIDANCE:**
+To match the ${sessionDuration}-minute target:
+- Warmup: ~5 minutes
+- Main work: ~${workTime} minutes (approximately ${targetSets} sets × 2.5 min per set)
+- Each set includes exercise execution + rest period
+
+**VOLUME TARGET (these numbers are mathematically consistent):**
+- Aim for ${exerciseRange} exercises per session
+- Each exercise should have ${setsPerExerciseRange} sets
+- Total sets per session: ${totalSetRange}
+- This volume ensures the session fills the ${sessionDuration}-minute timeframe
 
 Generate a complete 4-week training program. Return ONLY a valid JSON object with this exact structure (no markdown, no explanation):
 
@@ -245,10 +315,12 @@ Generate a complete 4-week training program. Return ONLY a valid JSON object wit
 
 CRITICAL RULES:
 - Create ${profile.sessionsPerWeek} different sessions per week
-- Each session must fit within ${profile.sessionDuration} minutes
+- Aim for ${exerciseRange} exercises with ${setsPerExerciseRange} sets each (total: ${totalSetRange} sets per session)
+- This volume is designed to fill the ${sessionDuration}-minute session duration
 - Only use exercises with available equipment: ${equipmentList || "bodyweight"}
 - Every exercise MUST have "equipment" array (use exact names: ${equipmentList}) and "muscleGroups" array
 - Include 2 phases: Week 1-2 and Week 3-4
+- Balance the exercises across different muscle groups for each session
 - Respond ONLY with valid JSON, NO explanations, NO markdown`;
 
   try {
