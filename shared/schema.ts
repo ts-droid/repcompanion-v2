@@ -85,6 +85,10 @@ export const userProfiles = pgTable("user_profiles", {
   lastCompletedTemplateId: varchar("last_completed_template_id"),
   lastSessionType: varchar("last_session_type", { length: 10 }),
   
+  // Program generation rate limiting (max 5 per week)
+  programGenerationsThisWeek: integer("program_generations_this_week").default(0),
+  weekStartDate: timestamp("week_start_date"),
+  
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
