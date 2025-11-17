@@ -40,6 +40,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/profile/generation-limit", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const generationStatus = await workoutGenerationService.canGenerateProgram(userId);
+      res.json({
+        allowed: generationStatus.allowed,
+        remaining: generationStatus.remaining,
+        total: 5,
+        resetDate: generationStatus.resetDate,
+      });
+    } catch (error) {
+      console.error("Error fetching generation limit:", error);
+      res.status(500).json({ message: "Failed to fetch generation limit" });
+    }
+  });
+
   app.post("/api/profile", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
