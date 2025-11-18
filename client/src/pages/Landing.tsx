@@ -13,17 +13,17 @@ export default function Landing() {
                 <Zap className="w-12 h-12 text-primary" />
               </div>
             </div>
-            <h1 className="text-4xl font-bold tracking-tight">Movergy</h1>
+            <h1 className="text-4xl font-bold tracking-tight">RepCompanion</h1>
             <p className="text-lg text-muted-foreground">
-              AI-powered personalized fitness training
+              Din AI-drivna träningspartner
             </p>
           </div>
 
           <Card>
             <CardHeader className="space-y-1">
-              <CardTitle className="text-2xl text-center">Get Started</CardTitle>
+              <CardTitle className="text-2xl text-center">Kom igång</CardTitle>
               <CardDescription className="text-center">
-                Create an account to start your fitness journey
+                Skapa ett konto för att börja din träningsresa
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -33,7 +33,7 @@ export default function Landing() {
                 onClick={() => window.location.href = "/api/login"}
               >
                 <Activity className="mr-2 h-5 w-5" />
-                Continue with Auth
+                Fortsätt med inloggning
               </Button>
               
               <div className="relative">
@@ -42,7 +42,7 @@ export default function Landing() {
                 </div>
                 <div className="relative flex justify-center text-xs uppercase">
                   <span className="bg-card px-2 text-muted-foreground">
-                    Features
+                    Funktioner
                   </span>
                 </div>
               </div>
@@ -53,9 +53,9 @@ export default function Landing() {
                     <Dumbbell className="w-5 h-5 text-primary" />
                   </div>
                   <div className="flex-1">
-                    <h3 className="font-medium text-sm">Personalized Programs</h3>
+                    <h3 className="font-medium text-sm">Personliga program</h3>
                     <p className="text-xs text-muted-foreground">
-                      AI-generated workouts tailored to your goals and equipment
+                      AI-genererade träningspass anpassade efter dina mål och utrustning
                     </p>
                   </div>
                 </div>
@@ -65,9 +65,9 @@ export default function Landing() {
                     <TrendingUp className="w-5 h-5 text-primary" />
                   </div>
                   <div className="flex-1">
-                    <h3 className="font-medium text-sm">Track Progress</h3>
+                    <h3 className="font-medium text-sm">Följ utvecklingen</h3>
                     <p className="text-xs text-muted-foreground">
-                      Log workouts and visualize your Movergy Index
+                      Logga träningspass och följ din utveckling
                     </p>
                   </div>
                 </div>
@@ -77,9 +77,9 @@ export default function Landing() {
                     <Activity className="w-5 h-5 text-primary" />
                   </div>
                   <div className="flex-1">
-                    <h3 className="font-medium text-sm">Apple Health Sync</h3>
+                    <h3 className="font-medium text-sm">Synka med Apple Health</h3>
                     <p className="text-xs text-muted-foreground">
-                      Connect to Apple Health for seamless metric tracking
+                      Koppla till Apple Health för sömlös mätning av dina värden
                     </p>
                   </div>
                 </div>
@@ -88,7 +88,7 @@ export default function Landing() {
           </Card>
 
           <p className="text-xs text-center text-muted-foreground px-8">
-            By continuing, you agree to our Terms of Service and Privacy Policy
+            Genom att fortsätta godkänner du våra Användarvillkor och Integritetspolicy
           </p>
         </div>
       </div>
