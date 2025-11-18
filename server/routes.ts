@@ -1119,11 +1119,12 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
       const exercise = await storage.getExerciseByName(exerciseName);
       
       if (!exercise) {
-        return res.json({ youtubeUrl: null });
+        return res.json({ youtubeUrl: null, videoType: null });
       }
       
       res.json({ 
         youtubeUrl: exercise.youtubeUrl,
+        videoType: exercise.videoType,
         name: exercise.name,
         nameEn: exercise.nameEn,
       });

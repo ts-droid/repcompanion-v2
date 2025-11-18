@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,7 +22,7 @@ import RestTimer from "@/components/RestTimer";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { calculateWeight } from "@shared/weight-calculator";
-import { normalizeTestId } from "@/lib/utils";
+import { normalizeTestId, extractYouTubeVideoId } from "@/lib/utils";
 import type { UserProfile, ProgramTemplateExercise } from "@shared/schema";
 
 interface SetProgress {
@@ -550,16 +551,17 @@ export default function ActiveSession() {
   };
 
   const currentExercise = exercises[currentExerciseIdx];
+  const [videoDialogOpen, setVideoDialogOpen] = useState(false);
   
-  const { data: exerciseVideo } = useQuery<{ youtubeUrl: string | null }>({
+  const { data: exerciseVideo } = useQuery<{ youtubeUrl: string | null; videoType: string | null }>({
     queryKey: ["/api/exercises/video", currentExercise?.exerciseName],
     queryFn: async ({ queryKey }) => {
       const [, exerciseName] = queryKey;
-      if (!exerciseName) return { youtubeUrl: null };
+      if (!exerciseName) return { youtubeUrl: null, videoType: null };
       const response = await apiRequest("GET", `/api/exercises/video?name=${encodeURIComponent(exerciseName as string)}`);
       if (!response.ok) {
         console.error("Failed to fetch exercise video:", response.status);
-        return { youtubeUrl: null };
+        return { youtubeUrl: null, videoType: null };
       }
       return await response.json();
     },
@@ -641,7 +643,15 @@ export default function ActiveSession() {
                         size="icon"
                         variant="ghost"
                         className="shrink-0"
-                        onClick={() => window.open(exerciseVideo.youtubeUrl!, '_blank')}
+                        onClick={() => {
+                          const isShort = exerciseVideo.videoType === 'shorts';
+                          const videoId = extractYouTubeVideoId(exerciseVideo.youtubeUrl!);
+                          if (isShort || !videoId) {
+                            window.open(exerciseVideo.youtubeUrl!, '_blank');
+                          } else {
+                            setVideoDialogOpen(true);
+                          }
+                        }}
                         data-testid={`button-video-${normalizeTestId(currentExercise.exerciseName)}`}
                       >
                         <PlayCircle className="w-5 h-5 text-primary" />
@@ -797,6 +807,30 @@ export default function ActiveSession() {
           </AlertDialog>
         </div>
       )}
+
+      {exerciseVideo?.youtubeUrl && exerciseVideo.videoType !== 'shorts' && (() => {
+        const videoId = extractYouTubeVideoId(exerciseVideo.youtubeUrl!);
+        return videoId ? (
+          <Dialog open={videoDialogOpen} onOpenChange={setVideoDialogOpen}>
+            <DialogContent className="max-w-3xl">
+              <DialogHeader>
+                <DialogTitle>{currentExercise?.exerciseName}</DialogTitle>
+              </DialogHeader>
+              <div className="aspect-video w-full">
+                <iframe
+                  width="100%"
+                  height="100%"
+                  src={`https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1`}
+                  title={currentExercise?.exerciseName}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  className="rounded-md"
+                />
+              </div>
+            </DialogContent>
+          </Dialog>
+        ) : null;
+      })()}
     </div>
   );
 }

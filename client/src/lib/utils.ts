@@ -45,3 +45,47 @@ export function normalizeTestId(text: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 }
+
+export function extractYouTubeVideoId(url: string): string | null {
+  try {
+    const urlObj = new URL(url);
+    const hostname = urlObj.hostname.toLowerCase();
+    
+    const isValidYouTubeDomain = (host: string): boolean => {
+      if (host === 'youtu.be') return true;
+      
+      const parts = host.split('.');
+      if (parts.length < 2) return false;
+      
+      const lastTwo = parts.slice(-2).join('.');
+      if (lastTwo === 'youtube.com' || lastTwo === 'youtube-nocookie.com') {
+        return true;
+      }
+      
+      if (parts.length >= 3) {
+        const lastThree = parts.slice(-3).join('.');
+        if (lastThree === 'youtube-nocookie.com') return true;
+      }
+      
+      return false;
+    };
+    
+    if (!isValidYouTubeDomain(hostname)) return null;
+    
+    if (hostname === 'youtu.be') {
+      return urlObj.pathname.slice(1).split('?')[0].split('/')[0];
+    }
+    
+    const vParam = urlObj.searchParams.get('v');
+    if (vParam) return vParam;
+    
+    const pathParts = urlObj.pathname.split('/').filter(Boolean);
+    if (pathParts[0] === 'embed' || pathParts[0] === 'shorts' || pathParts[0] === 'v') {
+      return pathParts[1] || null;
+    }
+    
+    return null;
+  } catch {
+    return null;
+  }
+}
