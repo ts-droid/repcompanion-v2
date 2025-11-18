@@ -214,6 +214,7 @@ export const exercises = pgTable("exercises", {
   movementPattern: varchar("movement_pattern", { length: 50 }),
   isCompound: boolean("is_compound").default(false).notNull(),
   youtubeUrl: text("youtube_url"),
+  videoType: varchar("video_type", { length: 20 }),
   instructions: text("instructions"),
   createdAt: timestamp("created_at").defaultNow(),
 });
