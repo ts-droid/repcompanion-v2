@@ -75,14 +75,15 @@ RepCompanion is built as a Progressive Web App (PWA) with a mobile-first design,
   - **Contextual advertising**: Each tip links to `relatedPromoPlacement` key (e.g., "tip-nutrition", "tip-recovery") enabling relevant product/affiliate placement
 - **Affiliate Integration Architecture**: Tips are connected to promotional placements through `relatedPromoPlacement` field. Dashboard renders PromoCard below active tip when placement content exists. Tracking includes impression logging (promo_impressions) and click tracking (affiliate_clicks) with full attribution. See `AFFILIATE_SETUP_GUIDE.md` for implementation details and best practices.
 - **Exercise Video Library with Fuzzy Matching** (Strategy B): Comprehensive system for matching AI-generated exercise names to a curated catalog with YouTube instruction videos:
-  - **Exercise Catalog**: 100 exercises seeded from `server/data/exercises.json` into `exercises` table with Swedish names, English names, and YouTube video URLs
+  - **Exercise Catalog**: 123 exercises seeded from `server/data/exercises.json` into `exercises` table with Swedish names, English names, and YouTube video URLs (32 with @DeltaBolic videos, 91 with YouTube search placeholders)
   - **Fuzzy Matching** (`server/exercise-matcher.ts`): Multi-tier matching system for AI-generated exercise names:
     1. Exact match: Normalized name comparison (Swedish & English)
     2. Alias matching: ~50 common variations (e.g., "bench press" → "Bänkpress med skivstång")
     3. Levenshtein distance: Fuzzy matching with threshold=5 for typos/variations
   - **Unmapped Exercise Logging**: Exercises that don't match catalog are logged to `unmapped_exercises` table with occurrence count for admin review
   - **Admin Endpoint**: GET `/api/admin/unmapped-exercises` returns frequently unmapped exercises sorted by count
-  - **Video Integration**: ActiveSession displays clickable PlayCircle icon next to exercise names when YouTube video exists, opens in new tab
+  - **Video Integration**: Videos play in VideoPlayerDialog modal with adaptive aspect ratios (16:9 for regular, 9:16 for shorts), using youtube-nocookie.com for privacy. Displays clickable PlayCircle icon next to exercise names when YouTube video exists.
+  - **Exercise Export**: GET `/api/exercises/export` endpoint generates downloadable CSV (repcompanion-ovningar-YYYY-MM-DD.csv) with all exercises, proper CSV escaping, and Swedish locale sorting. Accessible via "Exportera Övningar" button on Profile page.
   - **Seeding**: Run `tsx server/seed-exercises.ts` to populate exercise catalog from JSON
 
 ## External Dependencies
