@@ -17,6 +17,7 @@ import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { UserProfile, WorkoutSession, ProgramTemplate } from "@shared/schema";
 import { getPersonalizedTips, getRandomTip, getDismissedTips, dismissTip, type TrainingTip } from "@/lib/trainingTips";
+import { getShortDayName } from "@/lib/utils";
 
 export default function Dashboard() {
   // Read tab from URL query parameter
@@ -354,6 +355,11 @@ export default function Dashboard() {
                       {template.templateName}
                     </CardTitle>
                     <CardDescription className="text-sm">
+                      {template.dayOfWeek && (
+                        <span className="font-medium text-foreground" data-testid={`text-day-${template.id}`}>
+                          {getShortDayName(template.dayOfWeek)} • 
+                        </span>
+                      )}{' '}
                       {exerciseCount} övningar
                     </CardDescription>
                   </CardHeader>
