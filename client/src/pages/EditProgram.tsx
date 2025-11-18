@@ -292,7 +292,10 @@ export default function EditProgram() {
                   </Button>
                 </div>
                 <div className="flex-1">
-                  <h3 className="font-semibold text-foreground">{exercise.exerciseName}</h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-semibold text-foreground">{exercise.exerciseName}</h3>
+                    <ExerciseVideoButton exerciseName={exercise.exerciseName} />
+                  </div>
                   {exercise.muscles && exercise.muscles.length > 0 && (
                     <p className="text-xs text-muted-foreground mt-1">
                       {exercise.muscles.join(", ")}
