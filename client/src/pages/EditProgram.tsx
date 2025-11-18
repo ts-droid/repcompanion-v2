@@ -2,13 +2,13 @@ import { useState, useEffect, useMemo } from "react";
 import { useLocation, useRoute } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ArrowLeft, ChevronUp, ChevronDown, Plus, Trash2, Play, Calendar, PlayCircle } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { ProgramTemplate, ProgramTemplateExercise, UserProfile } from "@shared/schema";
-import { getDayName, normalizeTestId, extractYouTubeVideoId } from "@/lib/utils";
+import { getDayName, normalizeTestId } from "@/lib/utils";
+import { VideoPlayerDialog } from "@/components/VideoPlayerDialog";
 
 type TemplateWithExercises = ProgramTemplate & { exercises: ProgramTemplateExercise[] };
 
@@ -25,17 +25,9 @@ function ExerciseVideoButton({
 
   if (!youtubeUrl) return null;
 
-  const isShort = videoType === 'shorts';
-  const videoId = extractYouTubeVideoId(youtubeUrl);
-
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    
-    if (isShort || !videoId) {
-      window.open(youtubeUrl, '_blank');
-    } else {
-      setDialogOpen(true);
-    }
+    setDialogOpen(true);
   };
 
   return (
@@ -50,26 +42,13 @@ function ExerciseVideoButton({
         <PlayCircle className="w-4 h-4 text-primary" />
       </Button>
 
-      {!isShort && videoId && (
-        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-          <DialogContent className="max-w-3xl">
-            <DialogHeader>
-              <DialogTitle>{exerciseName}</DialogTitle>
-            </DialogHeader>
-            <div className="aspect-video w-full">
-              <iframe
-                width="100%"
-                height="100%"
-                src={`https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1`}
-                title={exerciseName}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                className="rounded-md"
-              />
-            </div>
-          </DialogContent>
-        </Dialog>
-      )}
+      <VideoPlayerDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        exerciseName={exerciseName}
+        youtubeUrl={youtubeUrl}
+        videoType={videoType}
+      />
     </>
   );
 }
