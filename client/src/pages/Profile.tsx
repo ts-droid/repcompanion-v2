@@ -96,7 +96,7 @@ export default function Profile() {
     return null;
   }
 
-  const activeGym = gyms?.find(g => g.isActive);
+  const activeGym = gyms?.find(g => g.id === profile?.selectedGymId);
   const equipmentCount = equipment?.filter(e => e.gymId === activeGym?.id).length || 0;
 
   return (

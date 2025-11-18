@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EquipmentScanner } from "@/components/EquipmentScanner";
@@ -29,6 +30,8 @@ export default function Gyms() {
   const [editGymLocation, setEditGymLocation] = useState("");
   const [editEquipmentSelectorOpen, setEditEquipmentSelectorOpen] = useState(false);
   const [editSelectedEquipment, setEditSelectedEquipment] = useState<string[]>([]);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [gymToDelete, setGymToDelete] = useState<string | null>(null);
 
   const { data: gyms, isLoading } = useQuery<Gym[]>({
     queryKey: ["/api/gyms"],
@@ -91,11 +94,19 @@ export default function Gyms() {
 
   const deleteGymMutation = useMutation({
     mutationFn: async (gymId: string) => {
+      // If deleting the selected gym, clear the selectedGymId first
+      if (gymId === profile?.selectedGymId) {
+        await apiRequest("PATCH", "/api/profile", { selectedGymId: null });
+      }
       return apiRequest("DELETE", `/api/gyms/${gymId}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/gyms"] });
       queryClient.invalidateQueries({ queryKey: ["/api/equipment"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/profile"] });
+      setDeleteConfirmOpen(false);
+      setGymToDelete(null);
+      setEditGymId(null);
       toast({
         title: "Gym raderat",
         description: "Gymmet och dess utrustning har raderats",
@@ -351,8 +362,8 @@ export default function Gyms() {
             return (
               <Card 
                 key={gym.id} 
-                className={`${isSelected ? "border-2 border-primary bg-primary/30 ring-2 ring-primary/50" : "border"} ${!isSelected ? "cursor-pointer" : ""}`}
-                onClick={() => !isSelected && handleSelectGym(gym.id)}
+                className={`${isSelected ? "border-2 border-primary bg-primary/30 ring-2 ring-primary/50" : "border"} ${!isSelected && !deleteGymMutation.isPending ? "cursor-pointer" : ""}`}
+                onClick={() => !isSelected && !deleteGymMutation.isPending && handleSelectGym(gym.id)}
                 data-testid={`gym-card-${gym.id}`}
               >
                 <CardHeader>
@@ -628,10 +639,8 @@ export default function Gyms() {
                     variant="destructive"
                     className="w-full"
                     onClick={() => {
-                      if (confirm("Är du säker på att du vill radera detta gym? All utrustning kommer också raderas.")) {
-                        deleteGymMutation.mutate(editGymId);
-                        setEditGymId(null);
-                      }
+                      setGymToDelete(editGymId);
+                      setDeleteConfirmOpen(true);
                     }}
                     disabled={deleteGymMutation.isPending}
                     data-testid="button-delete-gym-edit"
@@ -714,6 +723,41 @@ export default function Gyms() {
         onClose={() => setScannerOpen(false)}
         onEquipmentDetected={editGymId ? handleEquipmentDetectedForEdit : handleEquipmentDetected}
       />
+
+      <AlertDialog 
+        open={deleteConfirmOpen} 
+        onOpenChange={(open) => {
+          setDeleteConfirmOpen(open);
+          if (!open) {
+            // Clear gymToDelete when dialog is closed (cancel or ESC)
+            setGymToDelete(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Är du säker?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Är du säker på att du vill radera detta gym? All utrustning kommer också raderas.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-delete">
+              Avbryt
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (!gymToDelete) return; // Guard against null
+                deleteGymMutation.mutate(gymToDelete);
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              data-testid="button-confirm-delete"
+            >
+              Radera Gym
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
