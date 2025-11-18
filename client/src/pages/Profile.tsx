@@ -1,17 +1,20 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Settings, Dumbbell, MapPin, Calendar, Clock, Target, LogOut } from "lucide-react";
+import { ArrowLeft, Settings, Dumbbell, MapPin, Calendar, Clock, Target, LogOut, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import ThemeSelector from "@/components/ThemeSelector";
 import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import type { UserProfile, Gym } from "@shared/schema";
 
 export default function Profile() {
   const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const [isExporting, setIsExporting] = useState(false);
 
   const { data: user } = useQuery<any>({
     queryKey: ["/api/auth/user"],
@@ -34,6 +37,49 @@ export default function Profile() {
       setLocation("/onboarding");
     }
   }, [profile, profileLoading, setLocation]);
+
+  const handleExportExercises = async () => {
+    setIsExporting(true);
+    let url: string | null = null;
+    
+    try {
+      const response = await fetch("/api/exercises/export", {
+        credentials: "include",
+      });
+      
+      if (!response.ok) {
+        throw new Error("Failed to export exercises");
+      }
+      
+      const blob = await response.blob();
+      url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      
+      const today = new Date().toISOString().split('T')[0];
+      a.download = `repcompanion-ovningar-${today}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      
+      toast({
+        title: "Export slutförd",
+        description: "Övningarna har laddats ner som CSV-fil",
+      });
+    } catch (error) {
+      console.error("Export failed:", error);
+      toast({
+        title: "Export misslyckades",
+        description: "Kunde inte exportera övningar. Försök igen.",
+        variant: "destructive",
+      });
+    } finally {
+      if (url) {
+        window.URL.revokeObjectURL(url);
+      }
+      setIsExporting(false);
+    }
+  };
 
   if (profileLoading) {
     return (
@@ -226,6 +272,17 @@ export default function Profile() {
           >
             <Settings className="w-5 h-5 mr-2" />
             Justera Träning
+          </Button>
+
+          <Button
+            className="w-full h-12"
+            variant="outline"
+            onClick={handleExportExercises}
+            disabled={isExporting}
+            data-testid="button-export-exercises"
+          >
+            <Download className="w-5 h-5 mr-2" />
+            {isExporting ? "Exporterar..." : "Exportera Övningar"}
           </Button>
 
           <Button

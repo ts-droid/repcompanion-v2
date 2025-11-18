@@ -1134,6 +1134,56 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
     }
   });
 
+  app.get("/api/exercises/export", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const allExercises = await db
+        .select({
+          swedish: exercises.name,
+          english: exercises.nameEn,
+          youtubeUrl: exercises.youtubeUrl,
+          videoType: exercises.videoType,
+        })
+        .from(exercises);
+
+      // Sort with Swedish locale for proper å, ä, ö ordering
+      allExercises.sort((a, b) => 
+        a.swedish.localeCompare(b.swedish, 'sv-SE', { sensitivity: 'base' })
+      );
+
+      // Helper function to escape CSV fields
+      const escapeCsvField = (field: string | null): string => {
+        if (!field) return '';
+        // Escape double quotes by doubling them
+        const escaped = field.replace(/"/g, '""');
+        // Wrap in quotes if contains comma, quote, or newline
+        if (escaped.includes(',') || escaped.includes('"') || escaped.includes('\n')) {
+          return `"${escaped}"`;
+        }
+        return escaped;
+      };
+
+      const csvHeader = 'Övning (Svenska),Övning (English),Video-länk,Video-typ\n';
+      const csvRows = allExercises.map(ex => {
+        return [
+          escapeCsvField(ex.swedish),
+          escapeCsvField(ex.english),
+          escapeCsvField(ex.youtubeUrl),
+          escapeCsvField(ex.videoType),
+        ].join(',');
+      }).join('\n');
+
+      const csv = csvHeader + csvRows;
+
+      const today = new Date().toISOString().split('T')[0];
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename=repcompanion-ovningar-${today}.csv`);
+      res.send(csv);
+    } catch (error) {
+      console.error("Error exporting exercises:", error);
+      res.status(500).json({ message: "Failed to export exercises" });
+    }
+  });
+
   // ========== ADMIN ROUTES ==========
   
   app.get("/api/admin/unmapped-exercises", isAuthenticatedOrDev, async (req: any, res) => {
