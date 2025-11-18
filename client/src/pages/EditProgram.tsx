@@ -11,8 +11,19 @@ import { getDayName, normalizeTestId } from "@/lib/utils";
 
 type TemplateWithExercises = ProgramTemplate & { exercises: ProgramTemplateExercise[] };
 
-function ExerciseVideoButton({ exerciseName, youtubeUrl }: { exerciseName: string; youtubeUrl: string | null }) {
+function ExerciseVideoButton({ 
+  exerciseName, 
+  youtubeUrl, 
+  videoType 
+}: { 
+  exerciseName: string; 
+  youtubeUrl: string | null; 
+  videoType: string | null;
+}) {
   if (!youtubeUrl) return null;
+
+  // Shorts open in new tab, regular videos play inline (future: embedded player)
+  const isShort = videoType === 'shorts';
 
   return (
     <Button
@@ -67,7 +78,7 @@ export default function EditProgram() {
     return exercises.map(e => e.exerciseName).sort();
   }, [exercises]);
 
-  const { data: exerciseVideos } = useQuery<Record<string, string | null>>({
+  const { data: exerciseVideos } = useQuery<Record<string, { youtubeUrl: string | null; videoType: string | null }>>({
     queryKey: ["/api/exercises/videos", exerciseNames.join("|")],
     queryFn: async () => {
       if (exerciseNames.length === 0) return {};
@@ -306,7 +317,8 @@ export default function EditProgram() {
                     <h3 className="font-semibold text-foreground">{exercise.exerciseName}</h3>
                     <ExerciseVideoButton 
                       exerciseName={exercise.exerciseName} 
-                      youtubeUrl={exerciseVideos?.[exercise.exerciseName] ?? null} 
+                      youtubeUrl={exerciseVideos?.[exercise.exerciseName]?.youtubeUrl ?? null}
+                      videoType={exerciseVideos?.[exercise.exerciseName]?.videoType ?? null} 
                     />
                   </div>
                   {exercise.muscles && exercise.muscles.length > 0 && (

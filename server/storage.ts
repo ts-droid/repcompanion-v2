@@ -112,8 +112,8 @@ export interface IStorage {
   upsertUserSubscription(subscription: InsertUserSubscription): Promise<UserSubscription>;
   
   // Exercise catalog operations
-  getExerciseByName(name: string): Promise<{ id: string; name: string; nameEn: string | null; youtubeUrl: string | null } | undefined>;
-  getExercisesByNames(names: string[]): Promise<{ id: string; name: string; nameEn: string | null; youtubeUrl: string | null }[]>;
+  getExerciseByName(name: string): Promise<{ id: string; name: string; nameEn: string | null; youtubeUrl: string | null; videoType: string | null } | undefined>;
+  getExercisesByNames(names: string[]): Promise<{ id: string; name: string; nameEn: string | null; youtubeUrl: string | null; videoType: string | null }[]>;
   
   // Program template operations
   getUserProgramTemplates(userId: string): Promise<ProgramTemplate[]>;
@@ -530,7 +530,7 @@ export class DatabaseStorage implements IStorage {
 
   // ========== Exercise catalog operations ==========
   
-  async getExerciseByName(name: string): Promise<{ id: string; name: string; nameEn: string | null; youtubeUrl: string | null } | undefined> {
+  async getExerciseByName(name: string): Promise<{ id: string; name: string; nameEn: string | null; youtubeUrl: string | null; videoType: string | null } | undefined> {
     const { exercises } = await import("@shared/schema");
     const [exercise] = await db
       .select({
@@ -538,6 +538,7 @@ export class DatabaseStorage implements IStorage {
         name: exercises.name,
         nameEn: exercises.nameEn,
         youtubeUrl: exercises.youtubeUrl,
+        videoType: exercises.videoType,
       })
       .from(exercises)
       .where(eq(exercises.name, name))
@@ -545,7 +546,7 @@ export class DatabaseStorage implements IStorage {
     return exercise;
   }
 
-  async getExercisesByNames(names: string[]): Promise<{ id: string; name: string; nameEn: string | null; youtubeUrl: string | null }[]> {
+  async getExercisesByNames(names: string[]): Promise<{ id: string; name: string; nameEn: string | null; youtubeUrl: string | null; videoType: string | null }[]> {
     if (names.length === 0) {
       return [];
     }
@@ -557,6 +558,7 @@ export class DatabaseStorage implements IStorage {
         name: exercises.name,
         nameEn: exercises.nameEn,
         youtubeUrl: exercises.youtubeUrl,
+        videoType: exercises.videoType,
       })
       .from(exercises)
       .where(inArray(exercises.name, names));

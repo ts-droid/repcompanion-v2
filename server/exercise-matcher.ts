@@ -175,7 +175,18 @@ export async function matchExercise(aiGeneratedName: string): Promise<MatchResul
     };
   }
 
-  // Step 4: No match found - log as unmapped
+  // Step 4: No match found - auto-expand catalog
+  const newExerciseName = await createExerciseFromAI(aiGeneratedName);
+  
+  if (newExerciseName) {
+    return {
+      matched: true,
+      exerciseName: newExerciseName,
+      confidence: 'none', // Auto-created, no prior match
+    };
+  }
+
+  // Fallback: log as unmapped if creation fails
   await logUnmappedExercise(aiGeneratedName, null);
 
   return {
@@ -183,6 +194,52 @@ export async function matchExercise(aiGeneratedName: string): Promise<MatchResul
     exerciseName: null,
     confidence: 'none',
   };
+}
+
+/**
+ * Auto-expand catalog: Create new exercise from AI-generated name
+ * Tries to determine if name is Swedish or English and populates accordingly
+ */
+async function createExerciseFromAI(aiGeneratedName: string): Promise<string | null> {
+  try {
+    // Check if exercise already exists (avoid duplicates)
+    const existing = await db
+      .select()
+      .from(exercises)
+      .where(eq(exercises.name, aiGeneratedName))
+      .limit(1);
+
+    if (existing.length > 0) {
+      return existing[0].name;
+    }
+
+    // Determine if name is likely Swedish or English based on character set
+    const hasSwedishChars = /[åäöÅÄÖ]/.test(aiGeneratedName);
+    const isSwedish = hasSwedishChars || aiGeneratedName.toLowerCase().includes('böj') || 
+                      aiGeneratedName.toLowerCase().includes('press') ||
+                      aiGeneratedName.toLowerCase().includes('lyft');
+
+    // Create new exercise with minimal metadata
+    const [newExercise] = await db.insert(exercises).values({
+      name: aiGeneratedName,
+      nameEn: isSwedish ? null : aiGeneratedName, // If English, use as nameEn
+      category: 'strength', // Default category
+      difficulty: 'intermediate',
+      primaryMuscles: ['unknown'], // Placeholder
+      secondaryMuscles: [],
+      requiredEquipment: ['unknown'], // Placeholder
+      isCompound: false,
+      youtubeUrl: null, // No video yet - admin can add later
+      videoType: null,
+    }).returning();
+
+    console.log(`[AUTO-EXPAND] Created new exercise: ${newExercise.name} (AI-generated)`);
+
+    return newExercise.name;
+  } catch (error) {
+    console.error(`[AUTO-EXPAND] Failed to create exercise "${aiGeneratedName}":`, error);
+    return null;
+  }
 }
 
 /**

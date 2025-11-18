@@ -1092,10 +1092,13 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
       
       const exercises = await storage.getExercisesByNames(exerciseNames);
       
-      const videoMap: Record<string, string | null> = {};
+      const videoMap: Record<string, { youtubeUrl: string | null; videoType: string | null }> = {};
       exerciseNames.forEach(name => {
         const exercise = exercises.find(e => e.name === name);
-        videoMap[name] = exercise?.youtubeUrl ?? null;
+        videoMap[name] = {
+          youtubeUrl: exercise?.youtubeUrl ?? null,
+          videoType: exercise?.videoType ?? null,
+        };
       });
       
       res.json(videoMap);
