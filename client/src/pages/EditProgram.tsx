@@ -2,11 +2,12 @@ import { useState, useEffect } from "react";
 import { useLocation, useRoute } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ArrowLeft, ChevronUp, ChevronDown, Plus, Trash2, Play } from "lucide-react";
+import { ArrowLeft, ChevronUp, ChevronDown, Plus, Trash2, Play, Calendar } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { ProgramTemplate, ProgramTemplateExercise, UserProfile } from "@shared/schema";
+import { getDayName } from "@/lib/utils";
 
 type TemplateWithExercises = ProgramTemplate & { exercises: ProgramTemplateExercise[] };
 
@@ -191,6 +192,14 @@ export default function EditProgram() {
           </Button>
           <div className="flex-1">
             <h1 className="text-xl font-bold text-foreground">{template.templateName}</h1>
+            {template.dayOfWeek && (
+              <div className="flex items-center gap-1.5 mt-1" data-testid="text-weekday">
+                <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
+                <span className="text-sm text-muted-foreground">
+                  {getDayName(template.dayOfWeek)}
+                </span>
+              </div>
+            )}
           </div>
         </div>
       </div>
