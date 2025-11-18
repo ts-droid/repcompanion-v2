@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Activity, Dumbbell, TrendingUp, Zap } from "lucide-react";
+import { Activity, Dumbbell, TrendingUp } from "lucide-react";
+import logoUrl from "@/assets/logo.png";
 
 export default function Landing() {
   return (
@@ -9,9 +10,11 @@ export default function Landing() {
         <div className="w-full max-w-md space-y-8">
           <div className="text-center space-y-4">
             <div className="flex justify-center">
-              <div className="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center">
-                <Zap className="w-12 h-12 text-primary" />
-              </div>
+              <img 
+                src={logoUrl} 
+                alt="RepCompanion" 
+                className="w-20 h-20 rounded-2xl"
+              />
             </div>
             <h1 className="text-4xl font-bold tracking-tight">RepCompanion</h1>
             <p className="text-lg text-muted-foreground">
