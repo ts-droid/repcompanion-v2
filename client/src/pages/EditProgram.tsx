@@ -125,32 +125,21 @@ export default function EditProgram() {
     setHasChanges(true);
   };
 
-  // Calculate estimated total time
+  // Calculate estimated total time using AI's duration (if available) or fallback to calculation
   const calculateTotalTime = () => {
     if (!exercises.length) return 0;
     
-    let totalTime = 0;
-    exercises.forEach((ex, idx) => {
-      const reps = parseInt(ex.targetReps) || 10;
-      const sets = ex.targetSets;
-      const repTime = reps * 3; // 3 seconds per rep
-      const restTime = 90; // 90 seconds rest between sets
-      
-      // Add time for sets
-      totalTime += sets * repTime;
-      
-      // Add rest time (sets - 1 rest between sets, plus rest before next exercise if not last)
-      if (sets > 1) {
-        totalTime += (sets - 1) * restTime;
-      }
-      
-      // Add rest before next exercise (not after last exercise)
-      if (idx < exercises.length - 1) {
-        totalTime += restTime;
-      }
-    });
+    // Use AI's estimate (1.5 min/set + warmup/cooldown) if available
+    if (template?.estimatedDurationMinutes && !hasChanges) {
+      return template.estimatedDurationMinutes;
+    }
     
-    return Math.round(totalTime / 60); // Convert to minutes
+    // Fallback: Calculate based on sets (used when user modifies the program)
+    // Formula: (total_sets × 1.5 min) + 10 min warmup + 8 min cooldown
+    const totalSets = exercises.reduce((sum, ex) => sum + ex.targetSets, 0);
+    const estimatedTime = Math.round((totalSets * 1.5) + 18);
+    
+    return estimatedTime;
   };
 
   const totalTime = calculateTotalTime();

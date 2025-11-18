@@ -712,20 +712,36 @@ export class DatabaseStorage implements IStorage {
       throw new Error("No weekly sessions found in generated program");
     }
     
+    // Weekday mapping: Swedish weekday → integer (1=Monday, 7=Sunday)
+    const weekdayToNumber: Record<string, number> = {
+      'måndag': 1, 'monday': 1,
+      'tisdag': 2, 'tuesday': 2,
+      'onsdag': 3, 'wednesday': 3,
+      'torsdag': 4, 'thursday': 4,
+      'fredag': 5, 'friday': 5,
+      'lördag': 6, 'saturday': 6,
+      'söndag': 7, 'sunday': 7,
+    };
+    
     const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
     
     for (let i = 0; i < weeklySessions.length; i++) {
       const session = weeklySessions[i];
       const templateName = `Pass ${letters[i] || i + 1}`;
       
-      console.log(`[STORAGE] Creating template ${i + 1}/${weeklySessions.length}: ${templateName} - ${session.session_name}`);
+      // Map AI's weekday to dayOfWeek integer
+      const weekdayStr = session.weekday?.toLowerCase() || '';
+      const dayOfWeek = weekdayToNumber[weekdayStr] || null;
+      
+      console.log(`[STORAGE] Creating template ${i + 1}/${weeklySessions.length}: ${templateName} - ${session.session_name} (${session.weekday} → dayOfWeek=${dayOfWeek}, ${session.estimated_duration_minutes}min)`);
       
       const [template] = await db
         .insert(programTemplates)
         .values({
           userId,
           templateName,
-          dayOfWeek: null,
+          dayOfWeek: dayOfWeek,
+          estimatedDurationMinutes: session.estimated_duration_minutes,
         })
         .returning();
       

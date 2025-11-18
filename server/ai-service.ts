@@ -459,11 +459,12 @@ export async function generateWorkoutProgram(
   const totalSetRange = `${adjustedMinSets}-${adjustedMaxSets}`;
   
   // Beräkna veckodagar baserat på antal pass per vecka
+  // Tunga ben-/styrkepass separeras med ≥48h
   const weekdaySchedule: Record<number, string[]> = {
     2: ["Måndag", "Torsdag"],
     3: ["Måndag", "Onsdag", "Fredag"],
-    4: ["Måndag", "Tisdag", "Torsdag", "Fredag"],
-    5: ["Måndag", "Tisdag", "Onsdag", "Fredag", "Lördag"],
+    4: ["Måndag", "Tisdag", "Torsdag", "Lördag"], // 48h mellan tunga leg days
+    5: ["Måndag", "Tisdag", "Torsdag", "Fredag", "Lördag"], // 48h mellan tunga leg days
     6: ["Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag"]
   };
   
@@ -471,7 +472,7 @@ export async function generateWorkoutProgram(
   const weekdays = weekdaySchedule[sessionsCount] || weekdaySchedule[3];
   const weekdayList = weekdays.join(", ");
   
-  const prompt = `Du är en expert-tränare som skapar träningsprogram. Generera ett personligt anpassat träningsprogram baserat på dessa preferenser:
+  const prompt = `Du är en expert-tränare med specialistkompetens inom tidsoptimering och träningsperiodisering. Generera ett personligt anpassat träningsprogram baserat på dessa preferenser:
 
 **Träningsmål:**
 - Styrka: ${profile.goalStrength}/100
@@ -481,23 +482,40 @@ export async function generateWorkoutProgram(
 
 **Schema:**
 - Pass per vecka: ${profile.sessionsPerWeek}
-- Passlängd: ${sessionDuration} minuter (INKLUDERAR uppvärmning och vila)
+- Passlängd: ${sessionDuration} minuter (MÅSTE efterföljas exakt ±10%)
 - Träningsdagar: ${weekdayList}
 
 **Tillgänglig utrustning:**
 ${equipmentList || "Endast kroppsvikt"}
 
-**SESSIONSLÄND-VÄGLEDNING:**
-För att matcha ${sessionDuration}-minuters målet:
-- Uppvärmning: ~5 minuter
-- Huvudarbete: ~${workTime} minuter (ungefär ${targetSets} set × 2,5 min per set)
-- Varje set inkluderar övningsutförande + vilotid
+**⚠️ KRITISK TIDSBERÄKNING (MÅSTE FÖLJAS EXAKT):**
 
-**VOLYM-MÅL (matematiskt konsistenta):**
+VARJE pass MÅSTE ha en 'estimated_duration_minutes' som beräknas enligt denna formel:
+
+1. **Standardtider:**
+   - 1 set = 1.5 minuter (30 sekunder arbete + 60 sekunder vila)
+   - Uppvärmning = EXAKT 10 minuter (FAST)
+   - Nedvarvning = EXAKT 8 minuter (FAST)
+
+2. **Matematisk formel för huvuddel:**
+   - Tillgänglig tid för övningar = ${sessionDuration} - 10 (uppvärmning) - 8 (nedvarvning) = ${sessionDuration - 18} minuter
+   - Antal set som ryms = ${sessionDuration - 18} min ÷ 1.5 min/set = ${Math.floor((sessionDuration - 18) / 1.5)} set
+
+3. **Beräkna estimated_duration_minutes:**
+   - Räkna totala set i main_work (summa av alla exercises.sets)
+   - estimated_duration_minutes = (totala_set × 1.5) + 10 + 8
+   - Exempel: 28 set → (28 × 1.5) + 18 = 60 minuter ✓
+
+4. **Tolerans:**
+   - MÅSTE vara inom ±10% av ${sessionDuration} min
+   - Acceptabelt: ${Math.floor(sessionDuration * 0.9)}-${Math.ceil(sessionDuration * 1.1)} minuter
+   - Om du hamnar utanför detta intervall, JUSTERA antalet set
+
+**VOLYM-MÅL (baserat på tidsberäkning):**
 - Sikta på ${exerciseRange} övningar per pass
 - Varje övning ska ha ${setsPerExerciseRange} set
-- Totala set per pass: ${totalSetRange}
-- Denna volym säkerställer att passet fyller ${sessionDuration}-minuters tidsramen
+- Totala set per pass: ${totalSetRange} (justerat för ${sessionDuration} min passlängd)
+- Denna volym säkerställer att estimated_duration_minutes = ${sessionDuration} min ±10%
 
 **VIKTIGA PRINCIPER FÖR PROGRAMDESIGN:**
 1. **Muskelgruppsfördelning:** Träna alla stora muskelgrupper så jämnt fördelat som möjligt över veckan

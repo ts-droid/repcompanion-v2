@@ -158,7 +158,8 @@ export const programTemplates = pgTable("program_templates", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   templateName: varchar("template_name", { length: 100 }).notNull(),
-  dayOfWeek: integer("day_of_week"),
+  dayOfWeek: integer("day_of_week"), // 1=Monday, 2=Tuesday, ..., 7=Sunday
+  estimatedDurationMinutes: integer("estimated_duration_minutes"), // AI's calculated session duration
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -171,7 +172,7 @@ export const programTemplateExercises = pgTable("program_template_exercises", {
   exerciseName: varchar("exercise_name", { length: 200 }).notNull(),
   orderIndex: integer("order_index").notNull(),
   targetSets: integer("target_sets").notNull(),
-  targetReps: varchar("target_reps", { length: 20 }).notNull(),
+  targetReps: varchar("target_reps", { length: 50 }).notNull(), // Increased from 20 to support longer strings like "5 x 20 sek intervaller"
   targetWeight: integer("target_weight"),
   requiredEquipment: text("required_equipment").array(),
   muscles: text("muscles").array(),
