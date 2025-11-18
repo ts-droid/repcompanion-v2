@@ -11,6 +11,37 @@ import { getDayName } from "@/lib/utils";
 
 type TemplateWithExercises = ProgramTemplate & { exercises: ProgramTemplateExercise[] };
 
+function ExerciseVideoButton({ exerciseName }: { exerciseName: string }) {
+  const { data: exerciseVideo } = useQuery<{ youtubeUrl: string | null }>({
+    queryKey: ["/api/exercises/video", exerciseName],
+    queryFn: async ({ queryKey }) => {
+      const [, name] = queryKey;
+      if (!name) return { youtubeUrl: null };
+      const response = await apiRequest("GET", `/api/exercises/video?name=${encodeURIComponent(name as string)}`);
+      const data = await response.json();
+      return data;
+    },
+    enabled: !!exerciseName,
+  });
+
+  if (!exerciseVideo?.youtubeUrl) return null;
+
+  return (
+    <Button
+      size="icon"
+      variant="ghost"
+      className="h-6 w-6 shrink-0"
+      onClick={(e) => {
+        e.stopPropagation();
+        window.open(exerciseVideo.youtubeUrl!, '_blank');
+      }}
+      data-testid={`button-video-${exerciseName}`}
+    >
+      <PlayCircle className="w-4 h-4 text-primary" />
+    </Button>
+  );
+}
+
 export default function EditProgram() {
   const [, params] = useRoute("/edit-program/:id");
   const [, setLocation] = useLocation();
