@@ -3,12 +3,14 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { isAuthenticatedOrDev } from "./devAuth";
-import { insertUserProfileSchema, updateUserProfileSchema, insertGymSchema, updateGymSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema, updateExerciseLogSchema, suggestAlternativeRequestSchema, suggestAlternativeResponseSchema, trackPromoImpressionSchema, trackAffiliateClickSchema, insertNotificationPreferencesSchema, promoIdParamSchema, promoPlacementParamSchema, generateProgramRequestSchema } from "@shared/schema";
+import { insertUserProfileSchema, updateUserProfileSchema, insertGymSchema, updateGymSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema, updateExerciseLogSchema, suggestAlternativeRequestSchema, suggestAlternativeResponseSchema, trackPromoImpressionSchema, trackAffiliateClickSchema, insertNotificationPreferencesSchema, promoIdParamSchema, promoPlacementParamSchema, generateProgramRequestSchema, exercises, exerciseLogs } from "@shared/schema";
 import { z, ZodError } from "zod";
 import { generateWorkoutProgram, generateWorkoutProgramWithReasoner } from "./ai-service";
 import { recognizeEquipmentFromImage } from "./roboflow-service";
 import { promoService } from "./promo-service";
 import { workoutGenerationService } from "./workout-generation-service";
+import { db } from "./db";
+import { eq, sql } from "drizzle-orm";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication
@@ -1138,6 +1140,49 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
     } catch (error) {
       console.error("Error fetching unmapped exercises:", error);
       res.status(500).json({ message: "Failed to fetch unmapped exercises" });
+    }
+  });
+
+  app.get("/api/admin/exercises/export-csv", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      // Get all exercises with usage count from exercise_logs
+      const exercisesWithUsage = await db
+        .select({
+          id: exercises.id,
+          swedish: exercises.name,
+          english: exercises.nameEn,
+          youtubeUrl: exercises.youtubeUrl,
+          videoType: exercises.videoType,
+          usageCount: sql<number>`COUNT(${exerciseLogs.id})`.as('usage_count'),
+        })
+        .from(exercises)
+        .leftJoin(
+          exerciseLogs,
+          eq(exercises.name, exerciseLogs.exerciseTitle)
+        )
+        .groupBy(exercises.id)
+        .orderBy(sql`COUNT(${exerciseLogs.id}) DESC`);
+
+      // Format as CSV
+      const csvHeader = 'Swedish,English,YouTube URL,Video Type,Usage Count,Status\n';
+      const csvRows = exercisesWithUsage.map(ex => {
+        const hasVideo = ex.youtubeUrl ? 'Has Video' : 'Missing Video';
+        const videoType = ex.videoType || 'N/A';
+        const english = ex.english || 'N/A';
+        const youtubeUrl = ex.youtubeUrl || 'N/A';
+        
+        return `"${ex.swedish}","${english}","${youtubeUrl}","${videoType}",${ex.usageCount},"${hasVideo}"`;
+      }).join('\n');
+
+      const csv = csvHeader + csvRows;
+
+      // Set CSV headers
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', 'attachment; filename=exercises-usage.csv');
+      res.send(csv);
+    } catch (error) {
+      console.error("Error exporting exercises CSV:", error);
+      res.status(500).json({ message: "Failed to export exercises CSV" });
     }
   });
 
