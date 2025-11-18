@@ -7,24 +7,12 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { ProgramTemplate, ProgramTemplateExercise, UserProfile } from "@shared/schema";
-import { getDayName } from "@/lib/utils";
+import { getDayName, normalizeTestId } from "@/lib/utils";
 
 type TemplateWithExercises = ProgramTemplate & { exercises: ProgramTemplateExercise[] };
 
-function ExerciseVideoButton({ exerciseName }: { exerciseName: string }) {
-  const { data: exerciseVideo } = useQuery<{ youtubeUrl: string | null }>({
-    queryKey: ["/api/exercises/video", exerciseName],
-    queryFn: async ({ queryKey }) => {
-      const [, name] = queryKey;
-      if (!name) return { youtubeUrl: null };
-      const response = await apiRequest("GET", `/api/exercises/video?name=${encodeURIComponent(name as string)}`);
-      const data = await response.json();
-      return data;
-    },
-    enabled: !!exerciseName,
-  });
-
-  if (!exerciseVideo?.youtubeUrl) return null;
+function ExerciseVideoButton({ exerciseName, youtubeUrl }: { exerciseName: string; youtubeUrl: string | null }) {
+  if (!youtubeUrl) return null;
 
   return (
     <Button
@@ -33,9 +21,9 @@ function ExerciseVideoButton({ exerciseName }: { exerciseName: string }) {
       className="h-6 w-6 shrink-0"
       onClick={(e) => {
         e.stopPropagation();
-        window.open(exerciseVideo.youtubeUrl!, '_blank');
+        window.open(youtubeUrl, '_blank');
       }}
-      data-testid={`button-video-${exerciseName}`}
+      data-testid={`button-video-${normalizeTestId(exerciseName)}`}
     >
       <PlayCircle className="w-4 h-4 text-primary" />
     </Button>
@@ -73,6 +61,23 @@ export default function EditProgram() {
 
   const { data: templatesData } = useQuery<Array<{ template: ProgramTemplate; exerciseCount: number; isNext: boolean }>>({
     queryKey: ["/api/program/templates"],
+  });
+
+  const { data: exerciseVideos } = useQuery<Record<string, string | null>>({
+    queryKey: ["/api/exercises/videos", exercises.map(e => e.exerciseName).join(",")],
+    queryFn: async () => {
+      if (exercises.length === 0) return {};
+      const names = exercises.map(e => e.exerciseName).join(",");
+      const response = await fetch(`/api/exercises/videos?names=${encodeURIComponent(names)}`, {
+        credentials: "include",
+      });
+      if (!response.ok) {
+        console.error("Failed to fetch exercise videos:", response.status);
+        return {};
+      }
+      return await response.json();
+    },
+    enabled: exercises.length > 0,
   });
 
   const isNextTemplate = templatesData?.find(t => t.template.id === templateId)?.isNext || false;
@@ -294,7 +299,10 @@ export default function EditProgram() {
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
                     <h3 className="font-semibold text-foreground">{exercise.exerciseName}</h3>
-                    <ExerciseVideoButton exerciseName={exercise.exerciseName} />
+                    <ExerciseVideoButton 
+                      exerciseName={exercise.exerciseName} 
+                      youtubeUrl={exerciseVideos?.[exercise.exerciseName] ?? null} 
+                    />
                   </div>
                   {exercise.muscles && exercise.muscles.length > 0 && (
                     <p className="text-xs text-muted-foreground mt-1">

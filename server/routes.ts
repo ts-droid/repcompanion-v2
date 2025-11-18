@@ -1072,6 +1072,35 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
 
   // ========== EXERCISE CATALOG ROUTES ==========
   
+  app.get("/api/exercises/videos", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const names = req.query.names as string;
+      
+      if (!names) {
+        return res.status(400).json({ message: "Exercise names are required" });
+      }
+      
+      const exerciseNames = names.split(',').map(n => n.trim()).filter(Boolean);
+      
+      if (exerciseNames.length === 0) {
+        return res.json({});
+      }
+      
+      const exercises = await storage.getExercisesByNames(exerciseNames);
+      
+      const videoMap: Record<string, string | null> = {};
+      exerciseNames.forEach(name => {
+        const exercise = exercises.find(e => e.name === name);
+        videoMap[name] = exercise?.youtubeUrl ?? null;
+      });
+      
+      res.json(videoMap);
+    } catch (error) {
+      console.error("Error fetching exercise videos:", error);
+      res.status(500).json({ message: "Failed to fetch exercise videos" });
+    }
+  });
+  
   app.get("/api/exercises/video", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const exerciseName = req.query.name as string;

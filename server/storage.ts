@@ -48,7 +48,7 @@ import {
   userSubscriptions,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, gte, sql } from "drizzle-orm";
+import { eq, desc, and, gte, sql, inArray } from "drizzle-orm";
 import { matchExercise } from "./exercise-matcher";
 
 export interface IStorage {
@@ -113,6 +113,7 @@ export interface IStorage {
   
   // Exercise catalog operations
   getExerciseByName(name: string): Promise<{ id: string; name: string; nameEn: string | null; youtubeUrl: string | null } | undefined>;
+  getExercisesByNames(names: string[]): Promise<{ id: string; name: string; nameEn: string | null; youtubeUrl: string | null }[]>;
   
   // Program template operations
   getUserProgramTemplates(userId: string): Promise<ProgramTemplate[]>;
@@ -542,6 +543,23 @@ export class DatabaseStorage implements IStorage {
       .where(eq(exercises.name, name))
       .limit(1);
     return exercise;
+  }
+
+  async getExercisesByNames(names: string[]): Promise<{ id: string; name: string; nameEn: string | null; youtubeUrl: string | null }[]> {
+    if (names.length === 0) {
+      return [];
+    }
+    
+    const { exercises } = await import("@shared/schema");
+    return await db
+      .select({
+        id: exercises.id,
+        name: exercises.name,
+        nameEn: exercises.nameEn,
+        youtubeUrl: exercises.youtubeUrl,
+      })
+      .from(exercises)
+      .where(inArray(exercises.name, names));
   }
 
   // ========== Program template operations ==========
