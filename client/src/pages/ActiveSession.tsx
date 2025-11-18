@@ -21,6 +21,7 @@ import RestTimer from "@/components/RestTimer";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { calculateWeight } from "@shared/weight-calculator";
+import { normalizeTestId } from "@/lib/utils";
 import type { UserProfile, ProgramTemplateExercise } from "@shared/schema";
 
 interface SetProgress {
@@ -555,11 +556,12 @@ export default function ActiveSession() {
     queryFn: async ({ queryKey }) => {
       const [, exerciseName] = queryKey;
       if (!exerciseName) return { youtubeUrl: null };
-      console.log('[EXERCISE VIDEO] Fetching video for:', exerciseName);
       const response = await apiRequest("GET", `/api/exercises/video?name=${encodeURIComponent(exerciseName as string)}`);
-      const data = await response.json();
-      console.log('[EXERCISE VIDEO] Response:', data);
-      return data;
+      if (!response.ok) {
+        console.error("Failed to fetch exercise video:", response.status);
+        return { youtubeUrl: null };
+      }
+      return await response.json();
     },
     enabled: !!currentExercise?.exerciseName,
   });
@@ -640,7 +642,7 @@ export default function ActiveSession() {
                         variant="ghost"
                         className="shrink-0"
                         onClick={() => window.open(exerciseVideo.youtubeUrl!, '_blank')}
-                        data-testid="button-exercise-video"
+                        data-testid={`button-video-${normalizeTestId(currentExercise.exerciseName)}`}
                       >
                         <PlayCircle className="w-5 h-5 text-primary" />
                       </Button>

@@ -1074,13 +1074,15 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
   
   app.get("/api/exercises/videos", isAuthenticatedOrDev, async (req: any, res) => {
     try {
-      const names = req.query.names as string;
+      const namesParam = req.query.names;
       
-      if (!names) {
+      if (!namesParam) {
         return res.status(400).json({ message: "Exercise names are required" });
       }
       
-      const exerciseNames = names.split(',').map(n => n.trim()).filter(Boolean);
+      const exerciseNames = Array.isArray(namesParam) 
+        ? namesParam.map(n => String(n).trim()).filter(Boolean)
+        : String(namesParam).split(',').map(n => n.trim()).filter(Boolean);
       
       if (exerciseNames.length === 0) {
         return res.json({});

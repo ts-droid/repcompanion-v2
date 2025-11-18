@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useLocation, useRoute } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -63,12 +63,17 @@ export default function EditProgram() {
     queryKey: ["/api/program/templates"],
   });
 
+  const exerciseNames = useMemo(() => {
+    return exercises.map(e => e.exerciseName).sort();
+  }, [exercises]);
+
   const { data: exerciseVideos } = useQuery<Record<string, string | null>>({
-    queryKey: ["/api/exercises/videos", exercises.map(e => e.exerciseName).join(",")],
+    queryKey: ["/api/exercises/videos", exerciseNames.join("|")],
     queryFn: async () => {
-      if (exercises.length === 0) return {};
-      const names = exercises.map(e => e.exerciseName).join(",");
-      const response = await fetch(`/api/exercises/videos?names=${encodeURIComponent(names)}`, {
+      if (exerciseNames.length === 0) return {};
+      const params = new URLSearchParams();
+      exerciseNames.forEach(name => params.append("names", name));
+      const response = await fetch(`/api/exercises/videos?${params.toString()}`, {
         credentials: "include",
       });
       if (!response.ok) {
@@ -77,7 +82,7 @@ export default function EditProgram() {
       }
       return await response.json();
     },
-    enabled: exercises.length > 0,
+    enabled: exerciseNames.length > 0,
   });
 
   const isNextTemplate = templatesData?.find(t => t.template.id === templateId)?.isNext || false;
