@@ -14,6 +14,7 @@ import BottomNav from "@/components/BottomNav";
 import { PromoCard } from "@/components/PromoCard";
 import ProgramBuildingAnimation from "@/components/ProgramBuildingAnimation";
 import HealthMetricsCard from "@/components/HealthMetricsCard";
+import { ResumeSessionDialog } from "@/components/ResumeSessionDialog";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { UserProfile, WorkoutSession, ProgramTemplate } from "@shared/schema";
@@ -28,6 +29,7 @@ export default function Dashboard() {
   const [activeTab, setActiveTab] = useState(tabFromUrl === "programs" ? "programs" : "home");
   const [showNotification, setShowNotification] = useState(true);
   const [currentTip, setCurrentTip] = useState<TrainingTip | null>(null);
+  const [showResumeDialog, setShowResumeDialog] = useState(false);
   const [, setLocation] = useLocation();
   const { toast } = useToast();
 
@@ -48,10 +50,22 @@ export default function Dashboard() {
     enabled: !!profile,
   });
 
+  const { data: activeSession } = useQuery<WorkoutSession | null>({
+    queryKey: ["/api/sessions/active"],
+    enabled: !!profile,
+  });
+
   const { data: programTemplates, isLoading: isLoadingTemplates } = useQuery<Array<{ template: ProgramTemplate; exerciseCount: number; isNext: boolean }>>({
     queryKey: ["/api/program/templates"],
     enabled: !!profile,
   });
+
+  // Show resume dialog when active session is detected
+  useEffect(() => {
+    if (activeSession && !showResumeDialog) {
+      setShowResumeDialog(true);
+    }
+  }, [activeSession, showResumeDialog]);
 
   const generateWorkoutMutation = useMutation({
     mutationFn: async () => {
@@ -192,6 +206,49 @@ export default function Dashboard() {
     }
   };
 
+  const handleResumeSession = () => {
+    if (activeSession) {
+      setShowResumeDialog(false);
+      // Navigate to active session with sessionId, templateId and warmupDone flag
+      setLocation(`/session/active?sessionId=${activeSession.id}&templateId=${activeSession.templateId}&warmupDone=true`);
+    }
+  };
+
+  const handleCancelResume = async () => {
+    if (activeSession) {
+      try {
+        // Close dialog immediately
+        setShowResumeDialog(false);
+        
+        // Optimistically update cache to null
+        queryClient.setQueryData(["/api/sessions/active"], null);
+        
+        // Mark the active session as completed to remove it from resume
+        await apiRequest("POST", `/api/sessions/${activeSession.id}/complete`, {
+          movergyScore: 0,
+        });
+        
+        // Invalidate queries to refetch from server
+        queryClient.invalidateQueries({ queryKey: ["/api/sessions/active"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/sessions"] });
+        
+        toast({
+          title: "Pass avbrutet",
+          description: "Det påbörjade passet har avslutats.",
+        });
+      } catch (error) {
+        console.error("Error canceling session:", error);
+        // Revert optimistic update on error
+        queryClient.invalidateQueries({ queryKey: ["/api/sessions/active"] });
+        toast({
+          title: "Ett fel uppstod",
+          description: "Kunde inte avbryta passet. Försök igen.",
+          variant: "destructive",
+        });
+      }
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -209,6 +266,14 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-background pb-20">
+      {/* Resume session dialog */}
+      <ResumeSessionDialog
+        session={activeSession || null}
+        open={showResumeDialog}
+        onResume={handleResumeSession}
+        onCancel={handleCancelResume}
+      />
+
       {/* Program regeneration animation overlay */}
       {regenerateProgramMutation.isPending && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-background">

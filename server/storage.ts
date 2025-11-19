@@ -48,7 +48,7 @@ import {
   userSubscriptions,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, gte, sql, inArray } from "drizzle-orm";
+import { eq, desc, and, gte, sql, inArray, isNull, isNotNull } from "drizzle-orm";
 import { matchExercise } from "./exercise-matcher";
 
 export interface IStorage {
@@ -87,6 +87,7 @@ export interface IStorage {
   getWorkoutSession(id: string): Promise<WorkoutSession | undefined>;
   completeWorkoutSession(id: string, movergyScore?: number): Promise<void>;
   getUserWorkoutSessions(userId: string, limit?: number): Promise<WorkoutSession[]>;
+  getActiveWorkoutSession(userId: string): Promise<WorkoutSession | undefined>;
   
   // Exercise log operations
   getExerciseLog(id: string): Promise<ExerciseLog | undefined>;
@@ -381,9 +382,29 @@ export class DatabaseStorage implements IStorage {
     return await db
       .select()
       .from(workoutSessions)
-      .where(eq(workoutSessions.userId, userId))
+      .where(
+        and(
+          eq(workoutSessions.userId, userId),
+          isNotNull(workoutSessions.completedAt)
+        )
+      )
       .orderBy(desc(workoutSessions.startedAt))
       .limit(limit);
+  }
+
+  async getActiveWorkoutSession(userId: string): Promise<WorkoutSession | undefined> {
+    const [session] = await db
+      .select()
+      .from(workoutSessions)
+      .where(
+        and(
+          eq(workoutSessions.userId, userId),
+          isNull(workoutSessions.completedAt)
+        )
+      )
+      .orderBy(desc(workoutSessions.startedAt))
+      .limit(1);
+    return session;
   }
 
   // ========== Exercise log operations ==========
