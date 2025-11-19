@@ -3,7 +3,9 @@ import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Card } from "@/components/ui/card";
-import { ArrowLeft, Heart, Flame, Activity, TrendingUp, Lock, Check, Scan, Sparkles, Grid3x3, Palette } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ArrowLeft, Heart, Flame, Activity, TrendingUp, Lock, Check, Scan, Sparkles, Grid3x3, Palette, User } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -23,6 +25,13 @@ export default function Onboarding() {
   const [specificSport, setSpecificSport] = useState<string>("");
   const [trainingLevel, setTrainingLevel] = useState<string>("");
   const [appleHealthConnected, setAppleHealthConnected] = useState(false);
+  
+  // Personal info
+  const [age, setAge] = useState<number | undefined>();
+  const [sex, setSex] = useState<string>("");
+  const [bodyWeight, setBodyWeight] = useState<number | undefined>();
+  const [height, setHeight] = useState<number | undefined>();
+  
   const [goalStrength, setGoalStrength] = useState(25);
   const [goalVolume, setGoalVolume] = useState(25);
   const [goalEndurance, setGoalEndurance] = useState(25);
@@ -37,7 +46,7 @@ export default function Onboarding() {
   const [selectedEquipment, setSelectedEquipment] = useState<string[]>([]);
   const [scannerOpen, setScannerOpen] = useState(false);
 
-  const totalSteps = motivationType === "sport" ? 8 : 7;
+  const totalSteps = motivationType === "sport" ? 9 : 8;
   const progressPercentage = (step / totalSteps) * 100;
 
   // Helper function to distribute values to sum to 100%
@@ -113,6 +122,11 @@ export default function Onboarding() {
       if (motivationType === "sport" && specificSport) {
         profile.specificSport = specificSport;
       }
+
+      if (age) profile.age = age;
+      if (sex) profile.sex = sex;
+      if (bodyWeight) profile.bodyWeight = bodyWeight;
+      if (height) profile.height = height;
 
       if (oneRmBench) profile.oneRmBench = oneRmBench;
       if (oneRmOhp) profile.oneRmOhp = oneRmOhp;
@@ -375,6 +389,110 @@ export default function Onboarding() {
         )}
 
         {step === 3 && motivationType !== "sport" && (
+          <div className="space-y-6">
+            <div className="text-center mb-8">
+              <div className="text-4xl mb-4">👤</div>
+              <h1 className="text-2xl font-bold text-foreground mb-2">
+                Personlig information
+              </h1>
+              <p className="text-muted-foreground">
+                Hjälper oss att skräddarsy ditt träningsprogram
+              </p>
+            </div>
+
+            <div className="space-y-6">
+              <div className="space-y-2">
+                <Label htmlFor="age" className="text-foreground">Ålder *</Label>
+                <Input
+                  id="age"
+                  type="number"
+                  placeholder="T.ex. 35"
+                  value={age || ""}
+                  onChange={(e) => setAge(e.target.value ? parseInt(e.target.value) : undefined)}
+                  min="15"
+                  max="100"
+                  data-testid="input-age"
+                  className="text-base"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-foreground">Kön *</Label>
+                <div className="grid grid-cols-2 gap-3">
+                  <Card
+                    className={`p-4 cursor-pointer hover-elevate active-elevate-2 transition-all ${
+                      sex === "man" ? "border-primary border-2" : ""
+                    }`}
+                    onClick={() => setSex("man")}
+                    data-testid="option-sex-man"
+                  >
+                    <p className="font-medium text-foreground text-center">Man</p>
+                  </Card>
+                  <Card
+                    className={`p-4 cursor-pointer hover-elevate active-elevate-2 transition-all ${
+                      sex === "kvinna" ? "border-primary border-2" : ""
+                    }`}
+                    onClick={() => setSex("kvinna")}
+                    data-testid="option-sex-kvinna"
+                  >
+                    <p className="font-medium text-foreground text-center">Kvinna</p>
+                  </Card>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="weight" className="text-foreground">Vikt (kg) *</Label>
+                <Input
+                  id="weight"
+                  type="number"
+                  placeholder="T.ex. 75"
+                  value={bodyWeight || ""}
+                  onChange={(e) => setBodyWeight(e.target.value ? parseInt(e.target.value) : undefined)}
+                  min="30"
+                  max="250"
+                  data-testid="input-weight"
+                  className="text-base"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="height" className="text-foreground">Längd (cm) *</Label>
+                <Input
+                  id="height"
+                  type="number"
+                  placeholder="T.ex. 175"
+                  value={height || ""}
+                  onChange={(e) => setHeight(e.target.value ? parseInt(e.target.value) : undefined)}
+                  min="120"
+                  max="250"
+                  data-testid="input-height"
+                  className="text-base"
+                />
+              </div>
+
+              {age && bodyWeight && height && (
+                <Card className="p-4 bg-muted/50">
+                  <p className="text-sm text-muted-foreground">
+                    BMI: <span className="font-semibold text-foreground">
+                      {(bodyWeight / Math.pow(height / 100, 2)).toFixed(1)}
+                    </span>
+                  </p>
+                </Card>
+              )}
+            </div>
+
+            <Button
+              className="w-full h-12 text-base font-semibold mt-6"
+              onClick={() => setStep(4)}
+              disabled={!age || !sex || !bodyWeight || !height}
+              data-testid="button-continue-personal-info"
+            >
+              Fortsätt
+            </Button>
+          </div>
+        )}
+
+        {step === 4 && motivationType !== "sport" && (
           <div className="min-h-[80vh] flex flex-col">
             <div className="flex-1 flex flex-col items-center justify-center text-center">
               <div className="w-20 h-20 bg-card rounded-3xl flex items-center justify-center mb-6">
@@ -421,7 +539,7 @@ export default function Onboarding() {
                 className="w-full h-12 text-base font-semibold"
                 onClick={() => {
                   setAppleHealthConnected(true);
-                  setStep(4);
+                  setStep(5);
                 }}
                 data-testid="button-allow-health"
               >
@@ -432,7 +550,7 @@ export default function Onboarding() {
                 className="w-full h-12 text-base font-semibold"
                 onClick={() => {
                   setAppleHealthConnected(false);
-                  setStep(4);
+                  setStep(5);
                 }}
                 data-testid="button-deny-health"
               >
@@ -443,6 +561,110 @@ export default function Onboarding() {
         )}
 
         {step === 4 && motivationType === "sport" && (
+          <div className="space-y-6">
+            <div className="text-center mb-8">
+              <div className="text-4xl mb-4">👤</div>
+              <h1 className="text-2xl font-bold text-foreground mb-2">
+                Personlig information
+              </h1>
+              <p className="text-muted-foreground">
+                Hjälper oss att skräddarsy ditt träningsprogram
+              </p>
+            </div>
+
+            <div className="space-y-6">
+              <div className="space-y-2">
+                <Label htmlFor="age-sport" className="text-foreground">Ålder *</Label>
+                <Input
+                  id="age-sport"
+                  type="number"
+                  placeholder="T.ex. 35"
+                  value={age || ""}
+                  onChange={(e) => setAge(e.target.value ? parseInt(e.target.value) : undefined)}
+                  min="15"
+                  max="100"
+                  data-testid="input-age-sport"
+                  className="text-base"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-foreground">Kön *</Label>
+                <div className="grid grid-cols-2 gap-3">
+                  <Card
+                    className={`p-4 cursor-pointer hover-elevate active-elevate-2 transition-all ${
+                      sex === "man" ? "border-primary border-2" : ""
+                    }`}
+                    onClick={() => setSex("man")}
+                    data-testid="option-sex-man-sport"
+                  >
+                    <p className="font-medium text-foreground text-center">Man</p>
+                  </Card>
+                  <Card
+                    className={`p-4 cursor-pointer hover-elevate active-elevate-2 transition-all ${
+                      sex === "kvinna" ? "border-primary border-2" : ""
+                    }`}
+                    onClick={() => setSex("kvinna")}
+                    data-testid="option-sex-kvinna-sport"
+                  >
+                    <p className="font-medium text-foreground text-center">Kvinna</p>
+                  </Card>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="weight-sport" className="text-foreground">Vikt (kg) *</Label>
+                <Input
+                  id="weight-sport"
+                  type="number"
+                  placeholder="T.ex. 75"
+                  value={bodyWeight || ""}
+                  onChange={(e) => setBodyWeight(e.target.value ? parseInt(e.target.value) : undefined)}
+                  min="30"
+                  max="250"
+                  data-testid="input-weight-sport"
+                  className="text-base"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="height-sport" className="text-foreground">Längd (cm) *</Label>
+                <Input
+                  id="height-sport"
+                  type="number"
+                  placeholder="T.ex. 175"
+                  value={height || ""}
+                  onChange={(e) => setHeight(e.target.value ? parseInt(e.target.value) : undefined)}
+                  min="120"
+                  max="250"
+                  data-testid="input-height-sport"
+                  className="text-base"
+                />
+              </div>
+
+              {age && bodyWeight && height && (
+                <Card className="p-4 bg-muted/50">
+                  <p className="text-sm text-muted-foreground">
+                    BMI: <span className="font-semibold text-foreground">
+                      {(bodyWeight / Math.pow(height / 100, 2)).toFixed(1)}
+                    </span>
+                  </p>
+                </Card>
+              )}
+            </div>
+
+            <Button
+              className="w-full h-12 text-base font-semibold mt-6"
+              onClick={() => setStep(5)}
+              disabled={!age || !sex || !bodyWeight || !height}
+              data-testid="button-continue-personal-info-sport"
+            >
+              Fortsätt
+            </Button>
+          </div>
+        )}
+
+        {step === 5 && motivationType === "sport" && (
           <div className="min-h-[80vh] flex flex-col">
             <div className="flex-1 flex flex-col items-center justify-center text-center">
               <div className="w-20 h-20 bg-card rounded-3xl flex items-center justify-center mb-6">
@@ -489,7 +711,7 @@ export default function Onboarding() {
                 className="w-full h-12 text-base font-semibold"
                 onClick={() => {
                   setAppleHealthConnected(true);
-                  setStep(5);
+                  setStep(6);
                 }}
                 data-testid="button-allow-health"
               >
@@ -500,7 +722,7 @@ export default function Onboarding() {
                 className="w-full h-12 text-base font-semibold"
                 onClick={() => {
                   setAppleHealthConnected(false);
-                  setStep(5);
+                  setStep(6);
                 }}
                 data-testid="button-deny-health"
               >
@@ -510,7 +732,7 @@ export default function Onboarding() {
           </div>
         )}
 
-        {step === 4 && motivationType !== "sport" && (
+        {step === 5 && motivationType !== "sport" && (
           <div className="space-y-6">
             <div className="mb-8">
               <h1 className="text-2xl font-bold text-foreground mb-2">
@@ -587,7 +809,7 @@ export default function Onboarding() {
 
             <Button
               className="w-full h-12 text-base font-semibold mt-6"
-              onClick={() => setStep(5)}
+              onClick={() => setStep(6)}
               data-testid="button-continue-goals"
             >
               Fortsätt
@@ -595,7 +817,7 @@ export default function Onboarding() {
           </div>
         )}
 
-        {step === 5 && motivationType === "sport" && (
+        {step === 6 && motivationType === "sport" && (
           <div className="space-y-6">
             <div className="mb-8">
               <h1 className="text-2xl font-bold text-foreground mb-2">
@@ -666,7 +888,7 @@ export default function Onboarding() {
 
             <Button
               className="w-full h-12 text-base font-semibold mt-6"
-              onClick={() => setStep(6)}
+              onClick={() => setStep(7)}
               data-testid="button-continue-sport-goals"
             >
               Fortsätt
@@ -674,74 +896,7 @@ export default function Onboarding() {
           </div>
         )}
 
-        {step === 5 && motivationType !== "sport" && (
-          <div className="space-y-6">
-            <div className="mb-8">
-              <h1 className="text-2xl font-bold text-foreground mb-2">
-                Träningsschema
-              </h1>
-              <p className="text-muted-foreground text-sm">
-                Hur ofta och hur länge vill du träna?
-              </p>
-            </div>
-
-            <div className="space-y-6">
-              <div className="space-y-3">
-                <label className="text-foreground font-medium">
-                  Pass per vecka
-                </label>
-                <div className="grid grid-cols-7 gap-2">
-                  {[1, 2, 3, 4, 5, 6, 7].map((num) => (
-                    <button
-                      key={num}
-                      onClick={() => setSessionsPerWeek(num)}
-                      className={`h-12 rounded-md border transition-all hover-elevate active-elevate-2 ${
-                        sessionsPerWeek === num
-                          ? "bg-primary text-primary-foreground border-primary"
-                          : "bg-card border-card-border text-foreground"
-                      }`}
-                      data-testid={`button-sessions-${num}`}
-                    >
-                      {num}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                <label className="text-foreground font-medium">
-                  Passlängd (minuter)
-                </label>
-                <div className="grid grid-cols-4 gap-2">
-                  {[30, 45, 60, 90].map((duration) => (
-                    <button
-                      key={duration}
-                      onClick={() => setSessionDuration(duration)}
-                      className={`h-12 rounded-md border transition-all hover-elevate active-elevate-2 ${
-                        sessionDuration === duration
-                          ? "bg-primary text-primary-foreground border-primary"
-                          : "bg-card border-card-border text-foreground"
-                      }`}
-                      data-testid={`button-duration-${duration}`}
-                    >
-                      {duration}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <Button
-              className="w-full h-12 text-base font-semibold mt-6"
-              onClick={() => setStep(6)}
-              data-testid="button-continue-schedule"
-            >
-              Fortsätt
-            </Button>
-          </div>
-        )}
-
-        {step === 6 && motivationType === "sport" && (
+        {step === 6 && motivationType !== "sport" && (
           <div className="space-y-6">
             <div className="mb-8">
               <h1 className="text-2xl font-bold text-foreground mb-2">
@@ -801,6 +956,73 @@ export default function Onboarding() {
             <Button
               className="w-full h-12 text-base font-semibold mt-6"
               onClick={() => setStep(7)}
+              data-testid="button-continue-schedule"
+            >
+              Fortsätt
+            </Button>
+          </div>
+        )}
+
+        {step === 7 && motivationType === "sport" && (
+          <div className="space-y-6">
+            <div className="mb-8">
+              <h1 className="text-2xl font-bold text-foreground mb-2">
+                Träningsschema
+              </h1>
+              <p className="text-muted-foreground text-sm">
+                Hur ofta och hur länge vill du träna?
+              </p>
+            </div>
+
+            <div className="space-y-6">
+              <div className="space-y-3">
+                <label className="text-foreground font-medium">
+                  Pass per vecka
+                </label>
+                <div className="grid grid-cols-7 gap-2">
+                  {[1, 2, 3, 4, 5, 6, 7].map((num) => (
+                    <button
+                      key={num}
+                      onClick={() => setSessionsPerWeek(num)}
+                      className={`h-12 rounded-md border transition-all hover-elevate active-elevate-2 ${
+                        sessionsPerWeek === num
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-card border-card-border text-foreground"
+                      }`}
+                      data-testid={`button-sessions-${num}`}
+                    >
+                      {num}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <label className="text-foreground font-medium">
+                  Passlängd (minuter)
+                </label>
+                <div className="grid grid-cols-4 gap-2">
+                  {[30, 45, 60, 90].map((duration) => (
+                    <button
+                      key={duration}
+                      onClick={() => setSessionDuration(duration)}
+                      className={`h-12 rounded-md border transition-all hover-elevate active-elevate-2 ${
+                        sessionDuration === duration
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-card border-card-border text-foreground"
+                      }`}
+                      data-testid={`button-duration-${duration}`}
+                    >
+                      {duration}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <Button
+              className="w-full h-12 text-base font-semibold mt-6"
+              onClick={() => setStep(8)}
               data-testid="button-continue-sport-schedule"
             >
               Fortsätt
@@ -808,7 +1030,7 @@ export default function Onboarding() {
           </div>
         )}
 
-        {step === 6 && motivationType !== "sport" && (
+        {step === 7 && motivationType !== "sport" && (
           <div className="space-y-6">
             <div className="mb-6">
               <div className="flex items-center gap-3 mb-3">
@@ -832,7 +1054,7 @@ export default function Onboarding() {
 
             <Button
               className="w-full h-12 text-base font-semibold mt-6"
-              onClick={() => setStep(7)}
+              onClick={() => setStep(8)}
               data-testid="button-continue-theme"
             >
               Fortsätt
@@ -840,7 +1062,7 @@ export default function Onboarding() {
           </div>
         )}
 
-        {step === 7 && motivationType !== "sport" && (
+        {step === 8 && motivationType !== "sport" && (
           <div className="space-y-6">
             <div className="mb-6">
               <h1 className="text-2xl font-bold text-foreground mb-2">
@@ -919,7 +1141,7 @@ export default function Onboarding() {
           </div>
         )}
 
-        {step === 7 && motivationType === "sport" && (
+        {step === 8 && motivationType === "sport" && (
           <div className="space-y-6">
             <div className="mb-6">
               <div className="flex items-center gap-3 mb-3">
@@ -943,7 +1165,7 @@ export default function Onboarding() {
 
             <Button
               className="w-full h-12 text-base font-semibold mt-6"
-              onClick={() => setStep(8)}
+              onClick={() => setStep(9)}
               data-testid="button-continue-theme"
             >
               Fortsätt
@@ -951,7 +1173,7 @@ export default function Onboarding() {
           </div>
         )}
 
-        {step === 8 && motivationType === "sport" && (
+        {step === 9 && motivationType === "sport" && (
           <div className="space-y-6">
             <div className="mb-6">
               <h1 className="text-2xl font-bold text-foreground mb-2">
