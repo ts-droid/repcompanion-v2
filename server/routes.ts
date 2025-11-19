@@ -9,8 +9,10 @@ import { generateWorkoutProgram, generateWorkoutProgramWithReasoner } from "./ai
 import { recognizeEquipmentFromImage } from "./roboflow-service";
 import { promoService } from "./promo-service";
 import { workoutGenerationService } from "./workout-generation-service";
+import { vitalService } from "./vital-service";
 import { db } from "./db";
-import { eq, sql } from "drizzle-orm";
+import { eq, sql, and, gte, lte, desc } from "drizzle-orm";
+import { healthConnections, healthMetrics } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication
@@ -1228,6 +1230,191 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
     } catch (error) {
       console.error("Error exporting exercises:", error);
       res.status(500).json({ message: "Failed to export exercises" });
+    }
+  });
+
+  // ========== HEALTH INTEGRATION (VITAL API) ==========
+  
+  // Generate Link token for Vital Link Widget OAuth flow
+  app.post("/api/health/connect", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const linkToken = await vitalService.generateLinkToken(userId);
+      
+      res.json({
+        success: true,
+        linkToken: linkToken.link_token,
+        linkUrl: linkToken.link_web_url,
+      });
+    } catch (error: any) {
+      console.error("[HEALTH] Link token generation error:", error);
+      res.status(500).json({ 
+        success: false,
+        message: "Failed to generate connection link",
+        error: error.message 
+      });
+    }
+  });
+
+  // Webhook endpoint for Vital to push health data
+  app.post("/api/health/webhook", async (req: any, res) => {
+    try {
+      const signature = req.headers['x-vital-signature'] as string;
+      const webhookSecret = process.env.VITAL_WEBHOOK_SECRET;
+
+      // Verify webhook signature if secret is configured
+      if (webhookSecret && signature) {
+        const payload = JSON.stringify(req.body);
+        const isValid = vitalService.verifyWebhookSignature(payload, signature, webhookSecret);
+        
+        if (!isValid) {
+          console.warn("[HEALTH] Invalid webhook signature");
+          return res.status(401).json({ message: "Invalid signature" });
+        }
+      }
+
+      // Process webhook data asynchronously
+      vitalService.processWebhookData(req.body).catch(error => {
+        console.error("[HEALTH] Webhook processing error:", error);
+      });
+
+      // Acknowledge webhook immediately
+      res.status(200).json({ received: true });
+    } catch (error: any) {
+      console.error("[HEALTH] Webhook handler error:", error);
+      res.status(500).json({ message: "Webhook processing failed" });
+    }
+  });
+
+  // Get user's health connections
+  app.get("/api/health/connections", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      const connections = await db
+        .select({
+          id: healthConnections.id,
+          platform: healthConnections.platform,
+          status: healthConnections.status,
+          connectedAt: healthConnections.connectedAt,
+          lastSyncAt: healthConnections.lastSyncAt,
+        })
+        .from(healthConnections)
+        .where(eq(healthConnections.userId, userId))
+        .orderBy(desc(healthConnections.connectedAt));
+
+      res.json(connections);
+    } catch (error: any) {
+      console.error("[HEALTH] Get connections error:", error);
+      res.status(500).json({ message: "Failed to fetch connections" });
+    }
+  });
+
+  // Disconnect a health platform
+  app.delete("/api/health/connections/:platform", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const platform = req.params.platform;
+
+      await vitalService.disconnectProvider(userId, platform);
+
+      res.json({ success: true, message: `Disconnected ${platform}` });
+    } catch (error: any) {
+      console.error("[HEALTH] Disconnect error:", error);
+      res.status(500).json({ 
+        success: false, 
+        message: "Failed to disconnect platform",
+        error: error.message 
+      });
+    }
+  });
+
+  // Get health metrics for a date range
+  app.get("/api/health/metrics", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { startDate, endDate, metricType } = req.query;
+
+      let query = db
+        .select()
+        .from(healthMetrics)
+        .where(eq(healthMetrics.userId, userId));
+
+      // Add date range filter if provided
+      if (startDate && endDate) {
+        const start = new Date(startDate as string);
+        const end = new Date(endDate as string);
+        query = query.where(and(
+          eq(healthMetrics.userId, userId),
+          gte(healthMetrics.date, start),
+          lte(healthMetrics.date, end)
+        )) as any;
+      }
+
+      // Add metric type filter if provided
+      if (metricType) {
+        query = query.where(and(
+          eq(healthMetrics.userId, userId),
+          eq(healthMetrics.metricType, metricType as string)
+        )) as any;
+      }
+
+      const metrics = await query.orderBy(desc(healthMetrics.date));
+
+      // Group metrics by type for easier consumption
+      const groupedMetrics = metrics.reduce((acc: any, metric: any) => {
+        if (!acc[metric.metricType]) {
+          acc[metric.metricType] = [];
+        }
+        acc[metric.metricType].push({
+          value: metric.value,
+          unit: metric.unit,
+          date: metric.date,
+          collectedAt: metric.collectedAt,
+        });
+        return acc;
+      }, {});
+
+      res.json({
+        raw: metrics,
+        grouped: groupedMetrics,
+      });
+    } catch (error: any) {
+      console.error("[HEALTH] Get metrics error:", error);
+      res.status(500).json({ message: "Failed to fetch health metrics" });
+    }
+  });
+
+  // Get latest metrics summary (today's data)
+  app.get("/api/health/metrics/today", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const todayMetrics = await db
+        .select()
+        .from(healthMetrics)
+        .where(and(
+          eq(healthMetrics.userId, userId),
+          gte(healthMetrics.date, today)
+        ))
+        .orderBy(desc(healthMetrics.collectedAt));
+
+      // Transform to object for easy access
+      const summary: any = {};
+      todayMetrics.forEach((metric: any) => {
+        summary[metric.metricType] = {
+          value: metric.value,
+          unit: metric.unit,
+          collectedAt: metric.collectedAt,
+        };
+      });
+
+      res.json(summary);
+    } catch (error: any) {
+      console.error("[HEALTH] Get today metrics error:", error);
+      res.status(500).json({ message: "Failed to fetch today's metrics" });
     }
   });
 

@@ -13,6 +13,7 @@ import ProgramCard from "@/components/ProgramCard";
 import BottomNav from "@/components/BottomNav";
 import { PromoCard } from "@/components/PromoCard";
 import ProgramBuildingAnimation from "@/components/ProgramBuildingAnimation";
+import HealthMetricsCard from "@/components/HealthMetricsCard";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { UserProfile, WorkoutSession, ProgramTemplate } from "@shared/schema";
@@ -269,6 +270,10 @@ export default function Dashboard() {
               activityPercent={calculateActivityPercent()}
               recoveryPercent={calculateRecoveryPercent()}
             />
+          </div>
+
+          <div className="px-4 mt-6">
+            <HealthMetricsCard />
           </div>
 
           {showNotification && currentTip && (

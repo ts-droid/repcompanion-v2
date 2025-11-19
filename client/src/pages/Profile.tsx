@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import ThemeSelector from "@/components/ThemeSelector";
+import HealthConnectButton from "@/components/HealthConnectButton";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { UserProfile, Gym } from "@shared/schema";
@@ -218,6 +219,23 @@ export default function Profile() {
         <Card>
           <CardContent className="pt-6">
             <ThemeSelector />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Settings className="w-5 h-5" />
+              Hälsointegration
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                Synka automatiskt träningsdata, steg, sömn och återhämtning från dina hälsoplattformar.
+              </p>
+              <HealthConnectButton variant="default" size="default" className="w-full" />
+            </div>
           </CardContent>
         </Card>
 

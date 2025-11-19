@@ -52,12 +52,51 @@ RepCompanion is built as a Progressive Web App (PWA) with a mobile-first design,
     - **Video Integration**: Videos play in a modal with adaptive aspect ratios, using `youtube-nocookie.com`.
     - **Exercise Export**: An API endpoint allows exporting the exercise catalog to a CSV file.
 
+## Health Data Integration
+RepCompanion integrates with multiple health platforms through **Vital API (Junction)** to sync fitness and wellness metrics automatically.
+
+### Vital API Integration (Active)
+- **Provider**: Vital Health (Junction.com) - Sandbox EU environment
+- **Purpose**: Multi-platform health data aggregation supporting Apple Health, Google Fit, Samsung Health, Fitbit, Oura, WHOOP, Garmin
+- **Authentication**: OAuth 2.0 flow via Vital Link Widget
+- **Key Features**:
+  - Automatic data syncing via webhooks
+  - Encrypted token storage using AES-256-GCM
+  - Support for activity metrics (steps, calories, active minutes, distance)
+  - Sleep tracking (duration, quality score)
+  - Heart rate data (avg, resting, HRV)
+  - VO2 Max and fitness metrics
+- **Database Schema**:
+  - `health_connections`: Stores platform connections with encrypted OAuth tokens
+  - `health_metrics`: Daily metrics with composite unique key (user_id, metric_type, date)
+  - `health_sync_logs`: Webhook processing audit trail
+- **API Endpoints**:
+  - `POST /api/health/connect` - Generate Link token for OAuth flow
+  - `POST /api/health/webhook` - Receive data updates from Vital
+  - `GET /api/health/connections` - List user's active connections
+  - `GET /api/health/metrics` - Query metrics with date range filters
+  - `GET /api/health/metrics/today` - Today's metrics summary
+  - `DELETE /api/health/connections/:platform` - Disconnect a platform
+- **UI Components**:
+  - `HealthConnectButton`: Platform connection management dialog
+  - `HealthMetricsCard`: Display synced health data on Dashboard
+  - Integration in Profile page for managing connections
+- **Security**: Webhook signature verification, token encryption, resource ownership validation
+
+### Future Alternative: Terra API
+- **Rationale**: For future scaling, Terra API offers broader device support (50+ wearables) but requires paid plans
+- **Migration Path**: Terra provides similar OAuth-based integration and webhook system
+- **Use Case**: Consider switching to Terra when requiring support for more niche wearables or enterprise-grade SLA
+
+### Manual Input Fallback
+Users who prefer not to connect health platforms can manually input weight, height, and other metrics via their profile settings.
+
 ## External Dependencies
 - **Replit Auth**: For OAuth authentication (Apple, Google, Email).
 - **Neon**: Provides the PostgreSQL database infrastructure.
 - **Roboflow AI**: For equipment recognition from images (using the FitFuel model).
 - **DeepSeek API**: For generating AI workout programs and suggesting alternative exercises.
-- **Apple Health Kit**: Planned integration for user metrics.
+- **Vital API (Junction)**: Multi-platform health data aggregation (Apple Health, Google Fit, Fitbit, Oura, WHOOP, Garmin, Samsung Health).
 - **html5-qrcode**: For QR code scanning.
 - **Firebase Cloud Messaging**: Planned for push notifications.
 - **Stripe**: Planned for premium subscription management.
