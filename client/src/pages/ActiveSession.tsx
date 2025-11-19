@@ -215,7 +215,6 @@ export default function ActiveSession() {
   const [pendingSetData, setPendingSetData] = useState<{ weight: number; reps: number } | null>(null);
   const [originalValues, setOriginalValues] = useState<{ weight: string; reps: string }>({ weight: "", reps: "" });
   const [plannedValues, setPlannedValues] = useState<{ weight: string; reps: string }>({ weight: "", reps: "" });
-  const [setCompleted, setSetCompleted] = useState(false);
 
   const { data: profile } = useQuery<UserProfile>({
     queryKey: ["/api/profile"],
@@ -511,75 +510,68 @@ export default function ActiveSession() {
     }
   }, [currentExerciseIdx, exercises]);
 
-  // Separat effekt för att resetta setCompleted när set ändras
-  useEffect(() => {
-    setSetCompleted(false);
-  }, [currentSetIdx]);
-
   const completeSingleSet = async (weight: number, reps: number) => {
-    if (!urlSessionId || setCompleted) {
-      throw new Error("Session saknas eller set redan komplett");
+    if (!urlSessionId) {
+      throw new Error("Session saknas");
+    }
+
+    // Förhindra dubbla klick genom att kolla mutation status - returnera tyst
+    if (createExerciseLogMutation.isPending || updateExerciseLogMutation.isPending) {
+      return;
     }
 
     const currentExercise = exercises[currentExerciseIdx];
-    setSetCompleted(true); // Markera som completed
+    const setNumber = currentSetIdx + 1;
+    const placeholderKey = `${currentExerciseIdx}-${setNumber}`;
+    const placeholderLogId = placeholderLogIds[placeholderKey];
 
-    try {
-      const setNumber = currentSetIdx + 1;
-      const placeholderKey = `${currentExerciseIdx}-${setNumber}`;
-      const placeholderLogId = placeholderLogIds[placeholderKey];
-
-      if (placeholderLogId) {
-        // Uppdatera befintligt placeholder log
-        await updateExerciseLogMutation.mutateAsync({
-          id: placeholderLogId,
-          data: {
-            reps,
-            weight,
-            completed: true,
-          },
-        });
-        
-        // Ta bort placeholder ID från state
-        setPlaceholderLogIds(prev => {
-          const updated = { ...prev };
-          delete updated[placeholderKey];
-          return updated;
-        });
-      } else {
-        // Skapa nytt log som vanligt
-        await createExerciseLogMutation.mutateAsync({
-          workoutSessionId: urlSessionId,
-          exerciseKey: `${currentExercise.exerciseName.toLowerCase().replace(/\s+/g, '-')}-${currentSetIdx}`,
-          exerciseTitle: currentExercise.exerciseName,
-          setNumber,
+    if (placeholderLogId) {
+      // Uppdatera befintligt placeholder log
+      await updateExerciseLogMutation.mutateAsync({
+        id: placeholderLogId,
+        data: {
           reps,
           weight,
           completed: true,
-        });
-      }
+        },
+      });
+      
+      // Ta bort placeholder ID från state
+      setPlaceholderLogIds(prev => {
+        const updated = { ...prev };
+        delete updated[placeholderKey];
+        return updated;
+      });
+    } else {
+      // Skapa nytt log som vanligt
+      await createExerciseLogMutation.mutateAsync({
+        workoutSessionId: urlSessionId,
+        exerciseKey: `${currentExercise.exerciseName.toLowerCase().replace(/\s+/g, '-')}-${currentSetIdx}`,
+        exerciseTitle: currentExercise.exerciseName,
+        setNumber,
+        reps,
+        weight,
+        completed: true,
+      });
+    }
 
-      // Uppdatera originalValues till just loggade värden för nästa set
-      setOriginalValues({ weight: weight.toString(), reps: reps.toString() });
+    // Uppdatera originalValues till just loggade värden för nästa set
+    setOriginalValues({ weight: weight.toString(), reps: reps.toString() });
 
-      const isLastSet = currentSetIdx >= (currentExercise.targetSets - 1);
-      const isLastExercise = currentExerciseIdx >= exercises.length - 1;
+    const isLastSet = currentSetIdx >= (currentExercise.targetSets - 1);
+    const isLastExercise = currentExerciseIdx >= exercises.length - 1;
 
-      if (isLastSet && isLastExercise) {
-        setLocation(`/session/complete?id=${urlSessionId}`);
-      } else if (isLastSet) {
-        // Sista setet i övning - 120 sek paus innan nästa övning
-        setRestType("exercise");
-        setCurrentPhase("rest");
-      } else {
-        // Vanligt set - 90 sek paus mellan sets
-        setCurrentSetIdx(currentSetIdx + 1);
-        setRestType("set");
-        setCurrentPhase("rest");
-      }
-    } catch (error) {
-      setSetCompleted(false); // Reset vid error
-      throw error; // Re-throw för att handleBulkUpdate ska kunna hantera
+    if (isLastSet && isLastExercise) {
+      setLocation(`/session/complete?id=${urlSessionId}`);
+    } else if (isLastSet) {
+      // Sista setet i övning - 120 sek paus innan nästa övning
+      setRestType("exercise");
+      setCurrentPhase("rest");
+    } else {
+      // Vanligt set - 90 sek paus mellan sets
+      setCurrentSetIdx(currentSetIdx + 1);
+      setRestType("set");
+      setCurrentPhase("rest");
     }
   };
 
@@ -597,7 +589,13 @@ export default function ActiveSession() {
     const weight = parseFloat(setProgress.weight) || 0;
     const reps = parseInt(setProgress.reps) || 0;
 
-    if (reps === 0) {
+    // Check if this is a time-based exercise
+    const repsValue = currentExercise.targetReps || "8-12";
+    const isTimeBased = typeof repsValue === 'string' && 
+      (repsValue.toLowerCase().includes('sec') || repsValue.toLowerCase().includes('sekund'));
+
+    // Validation: skip for time-based exercises (they can have 0 reps as they measure time)
+    if (!isTimeBased && reps === 0) {
       toast({
         title: "Fyll i reps",
         description: "Du måste fylla i antal repetitioner",
@@ -629,6 +627,20 @@ export default function ActiveSession() {
     // Om det är sista setet, spara direkt utan att fråga om bulk update
     const isLastSet = currentSetIdx >= (currentExercise.targetSets - 1);
     if (isLastSet) {
+      try {
+        await completeSingleSet(weight, reps);
+      } catch (error: any) {
+        toast({
+          title: "Fel vid sparning",
+          description: error?.message || "Kunde inte spara set. Försök igen.",
+          variant: "destructive",
+        });
+      }
+      return;
+    }
+
+    // Skip bulk update/smart rep dialogs for time-based exercises
+    if (isTimeBased) {
       try {
         await completeSingleSet(weight, reps);
       } catch (error: any) {
@@ -937,12 +949,31 @@ export default function ActiveSession() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Repetitioner:</span>
-                <span className="font-medium">{currentExercise.targetReps || "8-12"}</span>
-              </div>
+              {(() => {
+                const repsValue = currentExercise.targetReps || "8-12";
+                const isTimeBased = typeof repsValue === 'string' && 
+                  (repsValue.toLowerCase().includes('sec') || repsValue.toLowerCase().includes('sekund'));
+                
+                return (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">
+                      {isTimeBased ? "Tid:" : "Repetitioner:"}
+                    </span>
+                    <span className="font-medium">{repsValue}</span>
+                  </div>
+                );
+              })()}
               
               {(() => {
+                // Don't show weight suggestions for time-based exercises
+                const repsValue = currentExercise.targetReps || "8-12";
+                const isTimeBased = typeof repsValue === 'string' && 
+                  (repsValue.toLowerCase().includes('sec') || repsValue.toLowerCase().includes('sekund'));
+                
+                if (isTimeBased) {
+                  return null; // No weight suggestions for time-based exercises
+                }
+                
                 const oneRM = getOneRMForExercise(currentExercise.exerciseName, profile);
                 const targetRepsNum = typeof currentExercise.targetReps === 'string' 
                   ? parseInt(parseReps(currentExercise.targetReps))
@@ -1005,17 +1036,27 @@ export default function ActiveSession() {
                 />
               </div>
               <div>
-                <label className="text-sm font-medium mb-2 block">
-                  Repetitioner
-                </label>
-                <Input
-                  type="number"
-                  placeholder={currentExercise.targetReps || "0"}
-                  value={setProgress.reps}
-                  onChange={(e) => setSetProgress({ ...setProgress, reps: e.target.value })}
-                  data-testid="input-reps"
-                  className="text-lg"
-                />
+                {(() => {
+                  const repsValue = currentExercise.targetReps || "8-12";
+                  const isTimeBased = typeof repsValue === 'string' && 
+                    (repsValue.toLowerCase().includes('sec') || repsValue.toLowerCase().includes('sekund'));
+                  
+                  return (
+                    <>
+                      <label className="text-sm font-medium mb-2 block">
+                        {isTimeBased ? "Tid (sekunder)" : "Repetitioner"}
+                      </label>
+                      <Input
+                        type="number"
+                        placeholder={currentExercise.targetReps || "0"}
+                        value={setProgress.reps}
+                        onChange={(e) => setSetProgress({ ...setProgress, reps: e.target.value })}
+                        data-testid="input-reps"
+                        className="text-lg"
+                      />
+                    </>
+                  );
+                })()}
               </div>
             </CardContent>
           </Card>
@@ -1025,10 +1066,10 @@ export default function ActiveSession() {
               className="flex-1"
               size="lg"
               onClick={handleCompleteSet}
-              disabled={createExerciseLogMutation.isPending || !urlSessionId}
+              disabled={createExerciseLogMutation.isPending || updateExerciseLogMutation.isPending || !urlSessionId}
               data-testid="button-complete-set"
             >
-              {createExerciseLogMutation.isPending ? "Sparar..." : "Set avklarat"}
+              {(createExerciseLogMutation.isPending || updateExerciseLogMutation.isPending) ? "Sparar..." : "Set avklarat"}
             </Button>
             
             <Button
@@ -1036,7 +1077,7 @@ export default function ActiveSession() {
               variant="default"
               className="bg-primary hover:bg-primary/90 shrink-0 w-14"
               onClick={() => setShowAddSetDialog(true)}
-              disabled={createExerciseLogMutation.isPending || !urlSessionId}
+              disabled={createExerciseLogMutation.isPending || updateExerciseLogMutation.isPending || !urlSessionId}
               data-testid="button-add-extra-set"
             >
               <Plus className="w-6 h-6" />
