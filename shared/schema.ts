@@ -506,6 +506,147 @@ export type InsertExercise = z.infer<typeof insertExerciseSchema>;
 export type EquipmentCatalog = typeof equipmentCatalog.$inferSelect;
 export type InsertEquipmentCatalog = z.infer<typeof insertEquipmentCatalogSchema>;
 
+// ========== HEALTH DATA INTEGRATION (Vital API) ==========
+
+// Health platform enum (apple_health, google_fit, samsung_health)
+export const healthPlatformEnum = ["apple_health", "google_fit", "samsung_health", "fitbit", "oura", "whoop", "garmin"] as const;
+export const healthConnectionStatusEnum = ["active", "disconnected", "error", "pending"] as const;
+export const healthMetricTypeEnum = [
+  "steps",
+  "calories_burned",
+  "active_minutes",
+  "distance_meters",
+  "sleep_duration_minutes",
+  "sleep_quality_score",
+  "heart_rate_avg",
+  "heart_rate_resting",
+  "heart_rate_variability",
+  "vo2_max"
+] as const;
+
+// Health connections - OAuth connections to health platforms via Vital API
+export const healthConnections = pgTable("health_connections", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  
+  platform: varchar("platform", { length: 50 }).notNull(), // apple_health, google_fit, etc.
+  status: varchar("status", { length: 20 }).default("pending").notNull(), // active, disconnected, error, pending
+  
+  // Vital API user ID for this connection
+  vitalUserId: varchar("vital_user_id", { length: 200 }),
+  
+  // Encrypted OAuth tokens (application-level encryption recommended)
+  encryptedAccessToken: text("encrypted_access_token"),
+  encryptedRefreshToken: text("encrypted_refresh_token"),
+  tokenExpiresAt: timestamp("token_expires_at"),
+  
+  // Tracking
+  lastSyncAt: timestamp("last_sync_at"),
+  connectedAt: timestamp("connected_at").defaultNow().notNull(),
+  disconnectedAt: timestamp("disconnected_at"),
+  
+  // Error tracking
+  lastError: text("last_error"),
+  errorCount: integer("error_count").default(0).notNull(),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => ({
+  userIdIdx: index("health_connections_user_id_idx").on(table.userId),
+  platformIdx: index("health_connections_platform_idx").on(table.platform),
+  statusIdx: index("health_connections_status_idx").on(table.status),
+  vitalUserIdIdx: index("health_connections_vital_user_id_idx").on(table.vitalUserId),
+}));
+
+// Health metrics - Daily aggregated health data from connected platforms
+export const healthMetrics = pgTable("health_metrics", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  connectionId: varchar("connection_id").references(() => healthConnections.id, { onDelete: "set null" }),
+  
+  metricType: varchar("metric_type", { length: 50 }).notNull(), // steps, calories_burned, sleep_duration_minutes, etc.
+  value: integer("value").notNull(), // numeric value (convert floats to integers with scale)
+  unit: varchar("unit", { length: 20 }).notNull(), // steps, kcal, minutes, bpm, etc.
+  
+  // Date tracking (one record per day per metric type)
+  date: timestamp("date").notNull(), // Date of the metric (start of day)
+  collectedAt: timestamp("collected_at").defaultNow().notNull(), // When we received the data
+  
+  // Optional metadata (JSON for extensibility)
+  metadata: jsonb("metadata"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  // Unique constraint: one metric per user per type per day
+  uniqueUserMetricDate: unique().on(table.userId, table.metricType, table.date),
+  // Indexes for efficient queries
+  userMetricDateIdx: index("health_metrics_user_metric_date_idx").on(table.userId, table.metricType, table.date.desc()),
+  connectionCollectedIdx: index("health_metrics_connection_collected_idx").on(table.connectionId, table.collectedAt),
+  dateIdx: index("health_metrics_date_idx").on(table.date.desc()),
+}));
+
+// Health sync logs - Track sync operations for debugging and webhook replay
+export const healthSyncLogs = pgTable("health_sync_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  connectionId: varchar("connection_id").references(() => healthConnections.id, { onDelete: "set null" }),
+  
+  platform: varchar("platform", { length: 50 }).notNull(),
+  syncType: varchar("sync_type", { length: 50 }).notNull(), // webhook, manual, scheduled
+  status: varchar("status", { length: 20 }).notNull(), // success, error, partial
+  
+  metricsCount: integer("metrics_count").default(0).notNull(),
+  errorMessage: text("error_message"),
+  
+  // Webhook payload hash for deduplication
+  payloadHash: varchar("payload_hash", { length: 64 }),
+  
+  startedAt: timestamp("started_at").defaultNow().notNull(),
+  completedAt: timestamp("completed_at"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  userIdIdx: index("health_sync_logs_user_id_idx").on(table.userId),
+  connectionIdIdx: index("health_sync_logs_connection_id_idx").on(table.connectionId),
+  statusIdx: index("health_sync_logs_status_idx").on(table.status),
+  createdAtIdx: index("health_sync_logs_created_at_idx").on(table.createdAt.desc()),
+}));
+
+// Zod schemas for health connections
+export const insertHealthConnectionSchema = createInsertSchema(healthConnections).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const updateHealthConnectionSchema = insertHealthConnectionSchema.partial().extend({
+  status: z.enum(healthConnectionStatusEnum).optional(),
+  platform: z.enum(healthPlatformEnum).optional(),
+});
+
+// Zod schemas for health metrics
+export const insertHealthMetricSchema = createInsertSchema(healthMetrics).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Zod schemas for sync logs
+export const insertHealthSyncLogSchema = createInsertSchema(healthSyncLogs).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Types
+export type HealthConnection = typeof healthConnections.$inferSelect;
+export type InsertHealthConnection = z.infer<typeof insertHealthConnectionSchema>;
+export type UpdateHealthConnection = z.infer<typeof updateHealthConnectionSchema>;
+
+export type HealthMetric = typeof healthMetrics.$inferSelect;
+export type InsertHealthMetric = z.infer<typeof insertHealthMetricSchema>;
+
+export type HealthSyncLog = typeof healthSyncLogs.$inferSelect;
+export type InsertHealthSyncLog = z.infer<typeof insertHealthSyncLogSchema>;
+
 // AI Alternative Exercise Suggestion
 export const suggestAlternativeRequestSchema = z.object({
   originalExercise: z.object({
