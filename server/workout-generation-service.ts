@@ -228,6 +228,13 @@ Tillgänglig utrustning: ${equipmentList}
   - Exempel: 60 min målsatt tid = 54-66 min acceptabelt
   - Exempel: 45 min målsatt tid = 40-50 min acceptabelt
   - Justera antal övningar, set och vilotider för att matcha måltiden EXAKT.
+- **KRITISKT - REPS vs TID**:
+  - **Reps-baserade övningar**: Använd ALLTID repetitioner (t.ex. "8-12", "5", "10-15") för alla styrkeövningar som involverar rörelser upp och ner.
+    - Exempel: Dumbbell Press, Bench Press, Squats, Deadlifts, Rows, Curls, Push-ups, Pull-ups, Lunges
+  - **Tidsbaserade övningar**: Använd ENDAST tid (t.ex. "30 sec", "60 sec") för statiska hållövningar.
+    - Exempel ENDAST: Plank, Side Plank, Wall Sit, Dead Hang, Hollow Hold, L-Sit
+  - **Fel exempel**: "Dumbbell Press: 60 sec" eller "Bench Press: 45 sec" - dessa ska ha reps!
+  - **Rätt exempel**: "Dumbbell Press: 8-12", "Plank: 60 sec"
 - Svara med ENDAST valid JSON enligt schemat i systemmeddelandet.
 
 Börja nu med att analysera profilen och skapa ett fullständigt veckoschema som JSON.`;
@@ -252,6 +259,21 @@ KRITISKT - PASSLÄNGD (estimated_duration_minutes):
 - Exempel: Om användaren vill ha 45 min pass, accepteras 40-50 min (45 ±10%).
 - Justera antal övningar, set och vilotider för att matcha måltiden EXAKT.
 - Detta valideras automatiskt - program som inte följer detta AVVISAS.
+
+KRITISKT - REPS vs TID för "reps" fältet i main_work:
+- **Reps-baserade övningar** (alla dynamiska styrkeövningar): Använd ALLTID repetitioner som värde.
+  - Format: "8-12", "5", "10-15", "6-8", etc.
+  - Exempel övningar: Dumbbell Press, Bench Press, Barbell Squat, Deadlift, Bent-over Row, Lat Pulldown, Shoulder Press, Bicep Curl, Tricep Extension, Leg Press, Push-ups, Pull-ups, Lunges, Step-ups
+  - **ALDRIG** skriv tid (t.ex. "60 sec") för dessa övningar!
+  
+- **Tidsbaserade övningar** (endast statiska hållövningar): Använd tid som värde.
+  - Format: "30 sec", "60 sec", "45 sec", etc.
+  - Exempel övningar: Plank, Side Plank, Wall Sit, Dead Hang, Hollow Hold, L-Sit, Boat Pose
+  - Dessa är MYCKET SÄLLSYNTA i styrketräningsprogram!
+  
+- **Valideringsregel**: Om en övning involverar rörelse upp/ner/fram/tillbaka → REPS. Om den är statisk hållning → TID.
+- **Fel exempel**: "Dumbbell Press: 60 sec" ❌ (ska vara "8-12")
+- **Rätt exempel**: "Dumbbell Press: 8-12" ✅, "Plank: 60 sec" ✅
 
 JSON-SCHEMA:
 {
