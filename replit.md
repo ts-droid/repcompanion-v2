@@ -46,6 +46,7 @@ RepCompanion is built as a Progressive Web App (PWA) with a mobile-first design,
     - **State Restoration**: ActiveSession automatically restores correct exercise and set based on completed logs
     - **Optimistic Updates**: Cancel action immediately updates UI cache before server confirmation
     - **Training History Filter**: Only completed sessions (completedAt IS NOT NULL) appear in history
+    - **Technical Implementation**: Uses `urlSessionId` (from URL params) as the source of truth instead of asynchronous state synchronization. All queries, mutations, and API calls reference `urlSessionId` directly to avoid race conditions. Exercise logs are created immediately when sets are completed, enabling reliable session resumption.
 
 ### System Design Choices
 - **Security**: Protected routes enforce resource ownership checks (`userId` validation). Input validation uses Zod schemas with strict validation.

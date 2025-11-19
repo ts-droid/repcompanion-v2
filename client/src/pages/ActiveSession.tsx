@@ -202,16 +202,6 @@ export default function ActiveSession() {
   const urlTemplateId = searchParams.get("templateId");
   const urlWarmupDone = searchParams.get("warmupDone") === "true";
   
-  const [sessionId, setSessionId] = useState<string | null>(urlSessionId);
-  
-  // Sync sessionId when URL changes
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const newSessionId = params.get("sessionId");
-    if (newSessionId !== sessionId) {
-      setSessionId(newSessionId);
-    }
-  }, [location]);
   const [exercises, setExercises] = useState<ProgramTemplateExercise[]>([]);
   const [currentExerciseIdx, setCurrentExerciseIdx] = useState(0);
   const [currentSetIdx, setCurrentSetIdx] = useState(0);
@@ -284,8 +274,8 @@ export default function ActiveSession() {
     mutationFn: async ({ sessionId, exerciseTitle, data }: { sessionId: string; exerciseTitle: string; data: { weight?: number; reps?: number } }) => {
       return apiRequest("POST", `/api/sessions/${sessionId}/exercises/${encodeURIComponent(exerciseTitle)}/bulk-update`, data);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/sessions/${sessionId}/exercises`] });
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: [`/api/sessions/${variables.sessionId}/exercises`] });
     },
   });
 
@@ -312,11 +302,8 @@ export default function ActiveSession() {
   }, [urlSessionId, urlTemplateId, urlWarmupDone]);
 
   useEffect(() => {
-    console.log("[DEBUG] useEffect START - urlTemplateId:", urlTemplateId, "sessionLogs length:", sessionLogs?.length, "urlSessionId:", urlSessionId, "template:", !!template);
-    
     // Priority 1: If resuming without template, build from sessionLogs  
     if (!urlTemplateId && sessionLogs && sessionLogs.length > 0 && urlSessionId) {
-      console.log("[DEBUG] ENTERING RESUME BRANCH - will build", sessionLogs.length, "exercises");
       const exerciseMap = new Map<string, any>();
       
       sessionLogs.forEach((log: any) => {
@@ -339,9 +326,7 @@ export default function ActiveSession() {
       });
       
       const rebuiltExercises = Array.from(exerciseMap.values());
-      console.log("[DEBUG] RESUME: Built", rebuiltExercises.length, "exercises, calling setExercises:", rebuiltExercises);
       setExercises(rebuiltExercises);
-      console.log("[DEBUG] RESUME: setExercises called successfully");
       
       // Restore progress from completed logs
       const completedLogs = sessionLogs.filter((log: any) => log.completed);
@@ -503,7 +488,7 @@ export default function ActiveSession() {
       
       if (!urlSessionId) {
         createSessionMutation.mutate({
-          templateId: templateId,
+          templateId: urlTemplateId,
           sessionName: template.templateName || "Träningspass",
           sessionType: "strength",
           startedAt: new Date().toISOString(),
@@ -743,7 +728,7 @@ export default function ActiveSession() {
       // Kolla om nästa övning finns
       if (nextExerciseIdx >= exercises.length) {
         // Inga fler övningar - gå till session complete
-        setLocation(`/session/complete?id=${sessionId}`);
+        setLocation(`/session/complete?id=${urlSessionId}`);
         return;
       }
       
@@ -762,7 +747,7 @@ export default function ActiveSession() {
       // Kolla om nästa övning finns
       if (nextExerciseIdx >= exercises.length) {
         // Inga fler övningar - gå till session complete
-        setLocation(`/session/complete?id=${sessionId}`);
+        setLocation(`/session/complete?id=${urlSessionId}`);
         return;
       }
       
@@ -774,7 +759,7 @@ export default function ActiveSession() {
   };
 
   const handleAddExtraSet = async () => {
-    if (!sessionId) {
+    if (!urlSessionId) {
       toast({
         title: "Session saknas",
         description: "Kunde inte hitta träningssessionen",
