@@ -134,6 +134,7 @@ export const workoutSessions = pgTable("workout_sessions", {
   templateId: varchar("template_id").references(() => programTemplates.id, { onDelete: "set null" }),
   sessionType: varchar("session_type", { length: 10 }).notNull(),
   sessionName: varchar("session_name", { length: 200 }),
+  status: varchar("status", { length: 20 }).notNull().default("pending"),
   startedAt: timestamp("started_at").defaultNow().notNull(),
   completedAt: timestamp("completed_at"),
   notes: text("notes"),

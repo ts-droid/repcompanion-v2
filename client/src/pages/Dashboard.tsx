@@ -231,18 +231,16 @@ export default function Dashboard() {
         // Optimistically update cache to null
         queryClient.setQueryData(["/api/sessions/active"], null);
         
-        // Mark the active session as completed to remove it from resume
-        await apiRequest("POST", `/api/sessions/${activeSession.id}/complete`, {
-          movergyScore: 0,
-        });
+        // Cancel the active session (marks as cancelled, saves completed exercises)
+        await apiRequest("PATCH", `/api/sessions/${activeSession.id}/cancel`);
         
         // Invalidate queries to refetch from server
         queryClient.invalidateQueries({ queryKey: ["/api/sessions/active"] });
         queryClient.invalidateQueries({ queryKey: ["/api/sessions"] });
         
         toast({
-          title: "Pass avbrutet",
-          description: "Det påbörjade passet har avslutats.",
+          title: "Pass avslutat",
+          description: "Passet har avslutats och genomförda övningar har sparats.",
         });
       } catch (error) {
         console.error("Error canceling session:", error);
@@ -250,7 +248,7 @@ export default function Dashboard() {
         queryClient.invalidateQueries({ queryKey: ["/api/sessions/active"] });
         toast({
           title: "Ett fel uppstod",
-          description: "Kunde inte avbryta passet. Försök igen.",
+          description: "Kunde inte avsluta passet. Försök igen.",
           variant: "destructive",
         });
       }
@@ -546,15 +544,20 @@ export default function Dashboard() {
                             )}
                           </div>
                           <div className="ml-3">
-                            {session.completedAt ? (
-                              <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-primary/10 text-primary text-xs font-medium">
+                            {session.status === 'completed' ? (
+                              <Badge variant="default" className="gap-1">
                                 <CheckCircle2 className="w-3 h-3" />
-                                <span>Klar</span>
-                              </div>
+                                <span>Färdigt</span>
+                              </Badge>
+                            ) : session.status === 'cancelled' ? (
+                              <Badge variant="outline" className="gap-1 bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/20">
+                                <CheckCircle2 className="w-3 h-3" />
+                                <span>Avbrutet</span>
+                              </Badge>
                             ) : (
-                              <div className="px-2 py-1 rounded-full bg-muted text-muted-foreground text-xs font-medium">
-                                Pågående
-                              </div>
+                              <Badge variant="outline" className="gap-1">
+                                <span>Pågående</span>
+                              </Badge>
                             )}
                           </div>
                         </div>

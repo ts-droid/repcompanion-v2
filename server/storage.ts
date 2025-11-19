@@ -86,6 +86,7 @@ export interface IStorage {
   createWorkoutSession(session: InsertWorkoutSession): Promise<WorkoutSession>;
   getWorkoutSession(id: string): Promise<WorkoutSession | undefined>;
   completeWorkoutSession(id: string, movergyScore?: number): Promise<void>;
+  cancelWorkoutSession(id: string): Promise<void>;
   getUserWorkoutSessions(userId: string, limit?: number): Promise<WorkoutSession[]>;
   getActiveWorkoutSession(userId: string): Promise<WorkoutSession | undefined>;
   
@@ -372,8 +373,19 @@ export class DatabaseStorage implements IStorage {
     await db
       .update(workoutSessions)
       .set({ 
+        status: 'completed',
         completedAt: new Date(),
         movergyScore,
+      })
+      .where(eq(workoutSessions.id, id));
+  }
+
+  async cancelWorkoutSession(id: string): Promise<void> {
+    await db
+      .update(workoutSessions)
+      .set({ 
+        status: 'cancelled',
+        completedAt: new Date(),
       })
       .where(eq(workoutSessions.id, id));
   }
@@ -399,7 +411,7 @@ export class DatabaseStorage implements IStorage {
       .where(
         and(
           eq(workoutSessions.userId, userId),
-          isNull(workoutSessions.completedAt)
+          eq(workoutSessions.status, 'pending')
         )
       )
       .orderBy(desc(workoutSessions.startedAt))

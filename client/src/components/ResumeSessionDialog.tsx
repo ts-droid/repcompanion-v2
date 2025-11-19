@@ -50,7 +50,7 @@ export function ResumeSessionDialog({ session, open, onResume, onCancel }: Resum
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel onClick={onCancel} data-testid="button-cancel-resume">
-            Nej, börja nytt pass
+            Avsluta passet
           </AlertDialogCancel>
           <AlertDialogAction onClick={onResume} data-testid="button-confirm-resume">
             Ja, fortsätt träning

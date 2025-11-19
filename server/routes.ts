@@ -988,6 +988,36 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
     }
   });
 
+  app.patch("/api/sessions/:id/cancel", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const session = await storage.getWorkoutSession(req.params.id);
+      
+      if (!session) {
+        return res.status(404).json({ message: "Session not found" });
+      }
+      
+      if (session.userId !== userId) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+
+      // Only allow canceling pending sessions
+      if (session.status !== 'pending') {
+        return res.status(409).json({ 
+          message: "Endast pågående pass kan avbrytas",
+          currentStatus: session.status 
+        });
+      }
+
+      await storage.cancelWorkoutSession(req.params.id);
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error canceling session:", error);
+      res.status(500).json({ message: "Failed to cancel session" });
+    }
+  });
+
   // ========== EXERCISE LOG ROUTES ==========
   
   app.get("/api/sessions/:sessionId/exercises", isAuthenticatedOrDev, async (req: any, res) => {
