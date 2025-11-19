@@ -825,9 +825,15 @@ export class DatabaseStorage implements IStorage {
         
         const matchResult = await matchExercise(aiGeneratedName);
         
-        const finalExerciseName = matchResult.matched && matchResult.exerciseName 
-          ? matchResult.exerciseName 
-          : aiGeneratedName;
+        // CRITICAL: Only accept matched exercises with English names
+        // Do NOT fall back to aiGeneratedName if match fails
+        if (!matchResult.matched || !matchResult.exerciseName) {
+          console.error(`[VALIDATION ERROR] ❌ Exercise "${aiGeneratedName}" not matched to catalog - SKIPPING`);
+          console.warn(`[VALIDATION] Skipping unmatched exercise to enforce English-only policy`);
+          continue; // Skip this exercise
+        }
+        
+        const finalExerciseName = matchResult.exerciseName;
         
         const exerciseKey = finalExerciseName.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
         
@@ -852,6 +858,19 @@ export class DatabaseStorage implements IStorage {
           validatedReps = '8-12';
         }
         
+        // CRITICAL VALIDATION: Enforce English-only exercise names
+        const hasSwedishChars = /[åäöÅÄÖ]/.test(finalExerciseName);
+        const hasSwedishWords = finalExerciseName.toLowerCase().includes('böj') || 
+                                finalExerciseName.toLowerCase().includes('lyft') ||
+                                (finalExerciseName.toLowerCase().includes('press') && finalExerciseName.toLowerCase().includes('bänk'));
+        
+        if (hasSwedishChars || hasSwedishWords) {
+          console.error(`[VALIDATION ERROR] ❌ Swedish exercise name detected: "${finalExerciseName}" (AI="${aiGeneratedName}") - SKIPPING`);
+          console.warn(`[VALIDATION] Skipping Swedish exercise to enforce English-only policy`);
+          continue; // Skip this exercise - don't insert it
+        }
+        
+        console.log(`[VALIDATION] ✅ English exercise name confirmed: "${finalExerciseName}"`);
         console.log(`[STORAGE] Adding exercise ${j + 1}: AI="${aiGeneratedName}" → Matched="${finalExerciseName}" (${matchResult.confidence}), Reps="${validatedReps}"`);
         
         await db.insert(programTemplateExercises).values({

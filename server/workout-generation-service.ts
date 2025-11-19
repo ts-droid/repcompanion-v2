@@ -220,6 +220,7 @@ Tillgänglig utrustning: ${equipmentList}
 
 **Regler:**
 - **KRITISKT**: Använd ENDAST övningar från listan "Tillgängliga övningar" ovan. Använd de exakta namnen som anges.
+- **KRITISKT**: Alla övningsnamn MÅSTE vara på ENGELSKA (t.ex. "Bench Press", "Squat", "Deadlift")
 - Använd endast angiven utrustning.
 - Följ användarens träningsfördelning i schemat.
 - Anpassa volym och intensitet efter träningsnivå.

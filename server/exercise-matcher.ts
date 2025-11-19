@@ -110,60 +110,61 @@ interface MatchResult {
 export async function matchExercise(aiGeneratedName: string): Promise<MatchResult> {
   const normalized = normalizeName(aiGeneratedName);
   
-  // Step 1: Try exact match on normalized nameEn (prioritize English)
+  // Step 1: Try exact match on normalized nameEn (ENGLISH ONLY - nameEn must exist)
   const exactMatch = await db
     .select()
     .from(exercises)
     .where(
-      sql`LOWER(REGEXP_REPLACE(${exercises.nameEn}, '[^\\w\\s]', '', 'g')) = ${normalized}
-       OR LOWER(REGEXP_REPLACE(${exercises.name}, '[^\\w\\s]', '', 'g')) = ${normalized}`
+      sql`${exercises.nameEn} IS NOT NULL 
+       AND (LOWER(REGEXP_REPLACE(${exercises.nameEn}, '[^\\w\\s]', '', 'g')) = ${normalized}
+         OR LOWER(REGEXP_REPLACE(${exercises.name}, '[^\\w\\s]', '', 'g')) = ${normalized})`
     )
     .limit(1);
 
   if (exactMatch.length > 0) {
     return {
       matched: true,
-      exerciseName: exactMatch[0].nameEn || exactMatch[0].name, // Prefer English
+      exerciseName: exactMatch[0].nameEn!, // Always exists due to WHERE clause
       confidence: 'exact',
     };
   }
 
-  // Step 2: Try alias matching
+  // Step 2: Try alias matching (ENGLISH ONLY - nameEn must exist)
   const canonicalFromAlias = aliasToCanonical.get(normalized);
   if (canonicalFromAlias) {
     const aliasMatch = await db
       .select()
       .from(exercises)
-      .where(eq(exercises.nameEn, canonicalFromAlias))
+      .where(
+        sql`${exercises.nameEn} IS NOT NULL AND ${exercises.nameEn} = ${canonicalFromAlias}`
+      )
       .limit(1);
 
     if (aliasMatch.length > 0) {
       return {
         matched: true,
-        exerciseName: aliasMatch[0].nameEn || aliasMatch[0].name,
+        exerciseName: aliasMatch[0].nameEn!, // Always exists due to WHERE clause
         confidence: 'alias',
       };
     }
   }
 
-  // Step 3: Try fuzzy matching (Levenshtein distance) - prioritize English
-  const allExercises = await db.select().from(exercises);
+  // Step 3: Try fuzzy matching (Levenshtein distance) - ENGLISH ONLY
+  const allExercises = await db
+    .select()
+    .from(exercises)
+    .where(sql`${exercises.nameEn} IS NOT NULL`); // Only exercises with English names
   
   let bestMatch: typeof allExercises[0] | null = null;
   let bestDistance = Infinity;
   const threshold = 5; // Max edit distance to accept
 
   for (const exercise of allExercises) {
-    // Prioritize matching against English name
-    const distanceEnglish = exercise.nameEn 
-      ? levenshteinDistance(normalized, normalizeName(exercise.nameEn))
-      : Infinity;
-    const distanceSwedish = levenshteinDistance(normalized, normalizeName(exercise.name));
+    // Match against English name (nameEn guaranteed to exist)
+    const distanceEnglish = levenshteinDistance(normalized, normalizeName(exercise.nameEn!));
     
-    const minDistance = Math.min(distanceEnglish, distanceSwedish);
-    
-    if (minDistance < bestDistance && minDistance <= threshold) {
-      bestDistance = minDistance;
+    if (distanceEnglish < bestDistance && distanceEnglish <= threshold) {
+      bestDistance = distanceEnglish;
       bestMatch = exercise;
     }
   }
@@ -171,7 +172,7 @@ export async function matchExercise(aiGeneratedName: string): Promise<MatchResul
   if (bestMatch) {
     return {
       matched: true,
-      exerciseName: bestMatch.nameEn || bestMatch.name,
+      exerciseName: bestMatch.nameEn!, // Always exists due to WHERE clause
       confidence: 'fuzzy',
       distance: bestDistance,
     };
@@ -222,12 +223,18 @@ async function createExerciseFromAI(aiGeneratedName: string): Promise<string | n
     const isSwedish = hasSwedishChars || aiGeneratedName.toLowerCase().includes('böj') || 
                       aiGeneratedName.toLowerCase().includes('lyft');
 
-    // Create new exercise with minimal metadata
-    // If English, use as both name and nameEn (prefer English)
-    // If Swedish, use as name with null nameEn
+    // CRITICAL: Reject Swedish names - we only accept English exercises
+    if (isSwedish) {
+      console.warn(`[AUTO-EXPAND] Rejected Swedish exercise name: ${aiGeneratedName}`);
+      await logUnmappedExercise(aiGeneratedName, 'Rejected: Swedish name (English-only policy)');
+      return null;
+    }
+
+    // Create new exercise with English name
+    // Always populate nameEn for auto-created exercises (English-only policy)
     const [newExercise] = await db.insert(exercises).values({
-      name: isSwedish ? aiGeneratedName : aiGeneratedName, // Use AI name as fallback
-      nameEn: isSwedish ? null : aiGeneratedName, // If English, use as nameEn
+      name: aiGeneratedName, // Fallback for display
+      nameEn: aiGeneratedName, // CRITICAL: Always populate nameEn
       category: 'strength', // Default category
       difficulty: 'intermediate',
       primaryMuscles: ['unknown'], // Placeholder
@@ -357,12 +364,12 @@ export async function filterExercisesByUserEquipment(
 
     if (userEq.length === 0) {
       console.warn(`[EXERCISE FILTER] No equipment found for user ${userId}`);
-      console.warn(`[EXERCISE FILTER] Fallback: returning all bodyweight exercises`);
+      console.warn(`[EXERCISE FILTER] Fallback: returning all bodyweight exercises with English names`);
       
-      // Fallback: Return only bodyweight exercises
+      // Fallback: Return only bodyweight exercises with English names
       const allExercises = await db.select().from(exercises);
       const bodyweightExercises = allExercises.filter(ex => 
-        !ex.requiredEquipment || ex.requiredEquipment.length === 0
+        ex.nameEn && (!ex.requiredEquipment || ex.requiredEquipment.length === 0)
       );
       
       return bodyweightExercises.map(serializeExercise);
@@ -379,7 +386,13 @@ export async function filterExercisesByUserEquipment(
     const allExercises = await db.select().from(exercises);
 
     // Filter exercises where ALL required equipment is available
+    // AND exercise has English name (nameEn is not null)
     const matchingExercises = allExercises.filter(exercise => {
+      // CRITICAL: Only include exercises with English names
+      if (!exercise.nameEn) {
+        return false;
+      }
+      
       // If requiredEquipment is null/empty, it means bodyweight exercise - always available
       if (!exercise.requiredEquipment || exercise.requiredEquipment.length === 0) {
         return true;
@@ -409,12 +422,12 @@ export async function filterExercisesByUserEquipment(
 
     console.log(`[EXERCISE FILTER] ${matchingExercises.length} exercises match user's equipment`);
 
-    // Ultimate fallback: If no exercises match, return bodyweight exercises
+    // Ultimate fallback: If no exercises match, return bodyweight exercises with English names
     if (matchingExercises.length === 0) {
       console.warn(`[EXERCISE FILTER] No exercises matched equipment - falling back to bodyweight exercises`);
       const allExercises = await db.select().from(exercises);
       const bodyweightExercises = allExercises.filter(ex => 
-        !ex.requiredEquipment || ex.requiredEquipment.length === 0
+        ex.nameEn && (!ex.requiredEquipment || ex.requiredEquipment.length === 0)
       );
       console.log(`[EXERCISE FILTER] Returning ${bodyweightExercises.length} bodyweight exercises as fallback`);
       

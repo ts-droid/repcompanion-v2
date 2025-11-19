@@ -543,7 +543,7 @@ Generera ett komplett 4-veckors träningsprogram. Returnera ENDAST ett giltigt J
           "exercises": [
             {
               "exerciseKey": "barbell_bench_press",
-              "exerciseTitle": "Bänkpress med skivstång",
+              "exerciseTitle": "Bench Press",
               "sets": 4,
               "reps": "6-8",
               "restSeconds": 180,
@@ -571,7 +571,7 @@ Generera ett komplett 4-veckors träningsprogram. Returnera ENDAST ett giltigt J
   ${sessionsCount === 2 ? '  • Använd helkroppspass eller överkropp/underkropp split med minst 2 dagars vila mellan' : ''}
   ${sessionsCount === 3 ? '  • Använd push/pull/legs eller 3-vägs split (överkropp drag/tryck, ben)' : ''}
   ${sessionsCount >= 4 ? '  • Använd upper/lower split eller push/pull/legs med lämplig vila mellan samma muskelgrupper' : ''}
-- Använd svenska namn för övningar när det är möjligt
+- **KRITISKT**: Använd ENDAST ENGELSKA namn för alla övningar (t.ex. "Bench Press", "Squat", "Deadlift")
 - Svara ENDAST med giltig JSON, INGA förklaringar, INGEN markdown`;
 
   try {
