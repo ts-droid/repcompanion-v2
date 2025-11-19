@@ -81,57 +81,103 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.user.claims.sub;
       const validatedData = updateUserProfileSchema.parse(req.body);
       const { forceRegenerate, ...profileUpdates } = validatedData;
-      const profile = await storage.updateUserProfile(userId, profileUpdates);
       
-      // Check if training settings were updated OR forceRegenerate is true
-      const trainingSettingsChanged = !!(
-        validatedData.motivationType ||
-        validatedData.trainingLevel ||
-        validatedData.specificSport ||
-        validatedData.trainingGoals ||
-        validatedData.goalStrength !== undefined ||
-        validatedData.goalVolume !== undefined ||
-        validatedData.goalEndurance !== undefined ||
-        validatedData.goalCardio !== undefined ||
-        validatedData.sessionsPerWeek ||
-        validatedData.sessionDuration ||
+      // Get old profile to detect what changed
+      const oldProfile = await storage.getUserProfile(userId);
+      
+      // Detect MAJOR changes that require AI regeneration
+      const majorChanges = !!(
+        (validatedData.motivationType && validatedData.motivationType !== oldProfile?.motivationType) ||
+        (validatedData.trainingLevel && validatedData.trainingLevel !== oldProfile?.trainingLevel) ||
+        (validatedData.specificSport && validatedData.specificSport !== oldProfile?.specificSport) ||
+        (validatedData.trainingGoals && validatedData.trainingGoals !== oldProfile?.trainingGoals) ||
+        (validatedData.goalStrength !== undefined && validatedData.goalStrength !== oldProfile?.goalStrength) ||
+        (validatedData.goalVolume !== undefined && validatedData.goalVolume !== oldProfile?.goalVolume) ||
+        (validatedData.goalEndurance !== undefined && validatedData.goalEndurance !== oldProfile?.goalEndurance) ||
+        (validatedData.goalCardio !== undefined && validatedData.goalCardio !== oldProfile?.goalCardio) ||
+        (validatedData.sessionsPerWeek && validatedData.sessionsPerWeek !== oldProfile?.sessionsPerWeek) ||
+        (validatedData.selectedGymId !== undefined && validatedData.selectedGymId !== oldProfile?.selectedGymId) ||
         forceRegenerate
       );
       
-      // Regenerate program if training settings changed and user hasn't exceeded weekly limit
+      // Detect MINOR changes (only session duration changed)
+      const onlyDurationChanged = !majorChanges && !!(
+        validatedData.sessionDuration && 
+        validatedData.sessionDuration !== oldProfile?.sessionDuration
+      );
+      
+      if (onlyDurationChanged) {
+        console.log("[PROFILE UPDATE] Only session duration changed");
+        console.log("[PROFILE UPDATE] TODO (Task 6): Will implement local adjustment in future");
+        console.log("[PROFILE UPDATE] For now, triggering AI regeneration to avoid stale programs");
+      }
+      
+      // Trigger AI regeneration for major changes OR duration changes (until Task 6 is implemented)
+      const trainingSettingsChanged = majorChanges || onlyDurationChanged;
+      
+      // Check generation limit BEFORE updating profile
       if (trainingSettingsChanged) {
         const generationStatus = await workoutGenerationService.canGenerateProgram(userId);
-        if (generationStatus.allowed) {
-          try {
-            console.log("[PROFILE UPDATE] Regenerating workout program due to training settings change");
-            
-            const workoutData = await workoutGenerationService.getUserWorkoutData(userId);
-            if (workoutData) {
-              const systemPrompt = workoutGenerationService.getSystemPrompt();
-              const userPrompt = workoutGenerationService.buildUserPrompt(workoutData);
-              
-              const program = await generateWorkoutProgramWithReasoner(
-                systemPrompt, 
-                userPrompt, 
-                workoutData.session_length_minutes
-              );
-              await storage.clearUserProgramTemplates(userId);
-              await storage.createProgramTemplatesFromDeepSeek(userId, program);
-              await storage.incrementProgramGeneration(userId);
-              
-              console.log("[PROFILE UPDATE] Successfully regenerated", program.weekly_sessions.length, "workout templates");
-              console.log("[PROFILE UPDATE] Program generations remaining this week:", generationStatus.remaining - 1);
-            }
-          } catch (programError) {
-            console.error("[PROFILE UPDATE] Failed to regenerate workout program:", programError);
-          }
-        } else {
+        if (!generationStatus.allowed) {
           const resetDate = generationStatus.resetDate?.toLocaleDateString('sv-SE');
           console.log(`[PROFILE UPDATE] Weekly generation limit reached (0/5 remaining). Resets: ${resetDate}`);
           return res.status(429).json({ 
             message: "Du har nått gränsen för programgenerering denna vecka (5 st). Försök igen nästa vecka.", 
             remaining: 0,
             resetDate: generationStatus.resetDate
+          });
+        }
+      }
+      
+      // Update profile in database
+      const profile = await storage.updateUserProfile(userId, profileUpdates);
+      
+      // Regenerate program if training settings changed
+      if (trainingSettingsChanged) {
+        try {
+          console.log("[PROFILE UPDATE] Regenerating workout program due to training settings change");
+          
+          const workoutData = await workoutGenerationService.getUserWorkoutData(userId);
+          if (workoutData) {
+            const systemPrompt = workoutGenerationService.getSystemPrompt();
+            const userPrompt = workoutGenerationService.buildUserPrompt(workoutData);
+            
+            const program = await generateWorkoutProgramWithReasoner(
+              systemPrompt, 
+              userPrompt, 
+              workoutData.session_length_minutes
+            );
+            await storage.clearUserProgramTemplates(userId);
+            await storage.createProgramTemplatesFromDeepSeek(userId, program);
+            await storage.incrementProgramGeneration(userId);
+            
+            const generationStatus = await workoutGenerationService.canGenerateProgram(userId);
+            console.log("[PROFILE UPDATE] Successfully regenerated", program.weekly_sessions.length, "workout templates");
+            console.log("[PROFILE UPDATE] Program generations remaining this week:", generationStatus.remaining);
+          }
+        } catch (programError) {
+          console.error("[PROFILE UPDATE] Failed to regenerate workout program:", programError);
+          
+          // Rollback profile to old values since AI generation failed
+          if (oldProfile) {
+            console.warn("[PROFILE UPDATE] Rolling back profile changes due to AI generation failure");
+            // Restore fields that were actually updated to prevent partial updates
+            const rollbackData: any = {};
+            for (const key of Object.keys(profileUpdates)) {
+              if (key !== 'forceRegenerate' && key in oldProfile && oldProfile[key as keyof typeof oldProfile] !== undefined) {
+                rollbackData[key] = (oldProfile as any)[key];
+              }
+            }
+            if (Object.keys(rollbackData).length > 0) {
+              await storage.updateUserProfile(userId, rollbackData);
+            }
+          } else {
+            console.error("[PROFILE UPDATE] Cannot rollback - no old profile found");
+          }
+          
+          return res.status(500).json({ 
+            message: "AI-genereringen misslyckades. Profilen kunde inte uppdateras.", 
+            error: programError instanceof Error ? programError.message : "Unknown error"
           });
         }
       }

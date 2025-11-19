@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { userProfiles, userEquipment, equipmentCatalog, programTemplates } from "@shared/schema";
 import { eq, desc } from "drizzle-orm";
+import { filterExercisesByUserEquipment } from "./exercise-matcher";
 
 /**
  * Workout Generation Service
@@ -31,6 +32,7 @@ export interface WorkoutGenerationInput {
   sessions_per_week: number;
   session_length_minutes: number;
   available_equipment: string[];
+  filtered_exercises?: string[]; // Pre-filtered exercise names from catalog
   one_rm_values?: {
     bench?: number;
     ohp?: number;
@@ -110,6 +112,17 @@ export class WorkoutGenerationService {
       training_level = 'Van';
     }
 
+    // Get filtered exercises based on user's equipment
+    const filteredExercises = await filterExercisesByUserEquipment(userId, profile.selectedGymId || undefined);
+    const filteredExerciseNames = filteredExercises.map(ex => ex.nameEn);
+
+    console.log(`[WORKOUT GENERATION] Filtered ${filteredExerciseNames.length} exercises for user ${userId}`);
+    
+    // Fallback: If no exercises match, warn but don't block AI generation
+    if (filteredExerciseNames.length === 0) {
+      console.warn(`[WORKOUT GENERATION] No filtered exercises for user ${userId} - AI will use equipment list only`);
+    }
+
     return {
       gender,
       age: profile.age || 30,
@@ -128,6 +141,7 @@ export class WorkoutGenerationService {
       sessions_per_week: profile.sessionsPerWeek || 3,
       session_length_minutes: profile.sessionDuration || 60,
       available_equipment: availableEquipment,
+      filtered_exercises: filteredExerciseNames,
       one_rm_values: {
         bench: profile.oneRmBench || undefined,
         ohp: profile.oneRmOhp || undefined,
@@ -167,6 +181,15 @@ Max passlängd: ${data.session_length_minutes} minuter
 Tillgänglig utrustning: ${equipmentList}
 `;
 
+    // Add filtered exercises list if available (improves AI matching)
+    if (data.filtered_exercises && data.filtered_exercises.length > 0) {
+      prompt += `\nTillgängliga övningar (${data.filtered_exercises.length} st - använd dessa namn exakt):\n`;
+      prompt += data.filtered_exercises.join(', ') + '\n';
+    } else {
+      // No filtered exercises - AI will generate based on equipment list only
+      console.warn(`[PROMPT] No filtered exercises provided - AI will generate based on equipment`);
+    }
+
     // Add sport-specific info if applicable
     if (data.motivation_type === "sport" && data.specific_sport) {
       prompt += `\nSpecifik sport: ${data.specific_sport} (anpassa programmet för denna sport)\n`;
@@ -196,6 +219,7 @@ Tillgänglig utrustning: ${equipmentList}
 6. I slutet: Ge 2–3 korta, individanpassade råd om t.ex. återhämtning, sömn, progression, eller tekniktips.
 
 **Regler:**
+- **KRITISKT**: Använd ENDAST övningar från listan "Tillgängliga övningar" ovan. Använd de exakta namnen som anges.
 - Använd endast angiven utrustning.
 - Följ användarens träningsfördelning i schemat.
 - Anpassa volym och intensitet efter träningsnivå.
