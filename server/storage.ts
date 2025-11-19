@@ -92,6 +92,7 @@ export interface IStorage {
   getExerciseLog(id: string): Promise<ExerciseLog | undefined>;
   createExerciseLog(log: InsertExerciseLog): Promise<ExerciseLog>;
   updateExerciseLog(id: string, data: Partial<InsertExerciseLog>): Promise<void>;
+  bulkUpdateExerciseLogs(sessionId: string, exerciseTitle: string, data: { weight?: number; reps?: number }): Promise<void>;
   getSessionExerciseLogs(sessionId: string): Promise<ExerciseLog[]>;
   
   // Promo operations
@@ -408,6 +409,19 @@ export class DatabaseStorage implements IStorage {
       .update(exerciseLogs)
       .set(data)
       .where(eq(exerciseLogs.id, id));
+  }
+
+  async bulkUpdateExerciseLogs(sessionId: string, exerciseTitle: string, data: { weight?: number; reps?: number }): Promise<void> {
+    await db
+      .update(exerciseLogs)
+      .set(data)
+      .where(
+        and(
+          eq(exerciseLogs.workoutSessionId, sessionId),
+          eq(exerciseLogs.exerciseTitle, exerciseTitle),
+          eq(exerciseLogs.completed, false)
+        )
+      );
   }
 
   async getSessionExerciseLogs(sessionId: string): Promise<ExerciseLog[]> {

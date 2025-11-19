@@ -32,8 +32,14 @@ RepCompanion is built as a Progressive Web App (PWA) with a mobile-first design,
 - **Theme System**: Comprehensive 8-theme customization (magenta, purple, cyan, fire, forest, sunset, rose, slate) with light/dark mode support, applied via CSS custom properties and `data-theme` attribute. Themes are selectable during onboarding and via the Profile page, persisted in the database, and synced via local storage.
 - **Components**: Utilizes Shadcn/UI for consistent design and Lucide React for icons.
 - **User Flow**: Includes a multi-step onboarding process for user preferences and equipment setup.
-- **Key Features**: OAuth authentication, multi-gym support with equipment management, AI-generated personalized workout programs, robust workout session tracking, equipment recognition (Roboflow AI/QR scanning), and a foundational freemium model.
+- **Key Features**: OAuth authentication, multi-gym support with equipment management, AI-generated personalized workout programs, robust workout session tracking with flexible bulk editing, equipment recognition (Roboflow AI/QR scanning), and a foundational freemium model.
 - **Personalized Training Tips & Contextual Advertising**: A smart notification system provides personalized training advice based on user profiles, linking to relevant promotional content for contextual advertising.
+- **Flexible Workout Session Editing**: During active workout sessions, users can adjust sets/reps/weight with smart bulk-update functionality:
+    - **Bulk Update Dialog**: When modifying weight/reps during a set, users are prompted to apply changes to all remaining sets
+    - **Smart Rep Dialog**: When reps increase >3 from planned values, AI recommends increasing weight instead, with option to keep planned reps
+    - **State Management**: Separates `plannedValues` (template baseline) from `originalValues` (last logged) for accurate change detection
+    - **Error Handling**: Robust error handling prevents inconsistent bulk updates if set completion fails
+    - **Backend Implementation**: Bulk update API filters by `exerciseTitle` to update all incomplete sets for an exercise
 
 ### System Design Choices
 - **Security**: Protected routes enforce resource ownership checks (`userId` validation). Input validation uses Zod schemas with strict validation.

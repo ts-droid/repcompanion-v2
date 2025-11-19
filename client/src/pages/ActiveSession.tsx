@@ -209,6 +209,12 @@ export default function ActiveSession() {
   const [setProgress, setSetProgress] = useState<SetProgress>({ weight: "", reps: "" });
   const [showAddSetDialog, setShowAddSetDialog] = useState(false);
   const [placeholderLogIds, setPlaceholderLogIds] = useState<Record<string, string>>({});
+  const [showBulkUpdateDialog, setShowBulkUpdateDialog] = useState(false);
+  const [showSmartRepDialog, setShowSmartRepDialog] = useState(false);
+  const [pendingSetData, setPendingSetData] = useState<{ weight: number; reps: number } | null>(null);
+  const [originalValues, setOriginalValues] = useState<{ weight: string; reps: string }>({ weight: "", reps: "" });
+  const [plannedValues, setPlannedValues] = useState<{ weight: string; reps: string }>({ weight: "", reps: "" });
+  const [setCompleted, setSetCompleted] = useState(false);
 
   const { data: profile } = useQuery<UserProfile>({
     queryKey: ["/api/profile"],
@@ -260,6 +266,15 @@ export default function ActiveSession() {
     },
     onSuccess: () => {
       // Invalidera sessionLogs för att uppdatera progress
+      queryClient.invalidateQueries({ queryKey: [`/api/sessions/${sessionId}/exercises`] });
+    },
+  });
+
+  const bulkUpdateExerciseLogsMutation = useMutation({
+    mutationFn: async ({ sessionId, exerciseTitle, data }: { sessionId: string; exerciseTitle: string; data: { weight?: number; reps?: number } }) => {
+      return apiRequest("POST", `/api/sessions/${sessionId}/exercises/${encodeURIComponent(exerciseTitle)}/bulk-update`, data);
+    },
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/sessions/${sessionId}/exercises`] });
     },
   });
@@ -362,6 +377,7 @@ export default function ActiveSession() {
     }
   }, [template, sessionLogs, sessionId]);
 
+  // Effekt för att sätta initial values när övning ändras
   useEffect(() => {
     const currentExercise = exercises[currentExerciseIdx];
     if (currentExercise) {
@@ -370,31 +386,23 @@ export default function ActiveSession() {
         : "";
       const reps = parseReps(currentExercise.targetReps);
       setSetProgress({ weight, reps });
+      setOriginalValues({ weight, reps }); // Bara första gången för övningen
+      setPlannedValues({ weight, reps }); // Planned values från template
     }
   }, [currentExerciseIdx, exercises]);
 
-  const handleCompleteSet = async () => {
-    if (!sessionId) {
-      toast({
-        title: "Session saknas",
-        description: "Kunde inte hitta träningssessionen",
-        variant: "destructive",
-      });
-      return;
+  // Separat effekt för att resetta setCompleted när set ändras
+  useEffect(() => {
+    setSetCompleted(false);
+  }, [currentSetIdx]);
+
+  const completeSingleSet = async (weight: number, reps: number) => {
+    if (!sessionId || setCompleted) {
+      throw new Error("Session saknas eller set redan komplett");
     }
 
     const currentExercise = exercises[currentExerciseIdx];
-    const weight = parseFloat(setProgress.weight) || 0;
-    const reps = parseInt(setProgress.reps) || 0;
-
-    if (reps === 0) {
-      toast({
-        title: "Fyll i reps",
-        description: "Du måste fylla i antal repetitioner",
-        variant: "destructive",
-      });
-      return;
-    }
+    setSetCompleted(true); // Markera som completed
 
     try {
       const setNumber = currentSetIdx + 1;
@@ -431,6 +439,9 @@ export default function ActiveSession() {
         });
       }
 
+      // Uppdatera originalValues till just loggade värden för nästa set
+      setOriginalValues({ weight: weight.toString(), reps: reps.toString() });
+
       const isLastSet = currentSetIdx >= (currentExercise.targetSets - 1);
       const isLastExercise = currentExerciseIdx >= exercises.length - 1;
 
@@ -447,11 +458,145 @@ export default function ActiveSession() {
         setCurrentPhase("rest");
       }
     } catch (error) {
+      setSetCompleted(false); // Reset vid error
+      throw error; // Re-throw för att handleBulkUpdate ska kunna hantera
+    }
+  };
+
+  const handleCompleteSet = async () => {
+    if (!sessionId) {
       toast({
-        title: "Fel vid sparning",
-        description: "Kunde inte spara set. Försök igen.",
+        title: "Session saknas",
+        description: "Kunde inte hitta träningssessionen",
         variant: "destructive",
       });
+      return;
+    }
+
+    const currentExercise = exercises[currentExerciseIdx];
+    const weight = parseFloat(setProgress.weight) || 0;
+    const reps = parseInt(setProgress.reps) || 0;
+
+    if (reps === 0) {
+      toast({
+        title: "Fyll i reps",
+        description: "Du måste fylla i antal repetitioner",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Kolla om värden har ändrats jämfört med föregående set
+    const originalWeight = parseFloat(originalValues.weight) || 0;
+    const originalReps = parseInt(originalValues.reps) || 0;
+    const weightChanged = weight !== originalWeight;
+    const repsChanged = reps !== originalReps;
+    
+    // Om inga ändringar, bara spara setet
+    if (!weightChanged && !repsChanged) {
+      try {
+        await completeSingleSet(weight, reps);
+      } catch (error: any) {
+        toast({
+          title: "Fel vid sparning",
+          description: error?.message || "Kunde inte spara set. Försök igen.",
+          variant: "destructive",
+        });
+      }
+      return;
+    }
+
+    // Om det är sista setet, spara direkt utan att fråga om bulk update
+    const isLastSet = currentSetIdx >= (currentExercise.targetSets - 1);
+    if (isLastSet) {
+      try {
+        await completeSingleSet(weight, reps);
+      } catch (error: any) {
+        toast({
+          title: "Fel vid sparning",
+          description: error?.message || "Kunde inte spara set. Försök igen.",
+          variant: "destructive",
+        });
+      }
+      return;
+    }
+
+    // Spara pending data och visa rätt dialog
+    setPendingSetData({ weight, reps });
+
+    // Kolla om reps ökade med mer än 3 jämfört med PLANNED values
+    const plannedReps = parseInt(plannedValues.reps) || 0;
+    const repIncrease = reps - plannedReps;
+    if (repIncrease > 3) {
+      setShowSmartRepDialog(true);
+    } else {
+      setShowBulkUpdateDialog(true);
+    }
+  };
+
+  const handleBulkUpdate = async (applyToAll: boolean, keepOriginalReps: boolean = false) => {
+    if (!pendingSetData || !sessionId) return;
+
+    const { weight, reps } = pendingSetData;
+    const currentExercise = exercises[currentExerciseIdx];
+
+    // Spara nuvarande set först - avbryt vid error
+    try {
+      await completeSingleSet(weight, reps);
+    } catch (error: any) {
+      toast({
+        title: "Fel vid sparning av set",
+        description: error?.message || "Kunde inte spara nuvarande set. Försök igen.",
+        variant: "destructive",
+      });
+      return; // Avbryt bulk update om set completion failar
+    }
+
+    // Om användaren valde att uppdatera alla sets
+    if (applyToAll) {
+      try {
+        // Använd exerciseTitle för bulk update (inte exerciseKey som är per-set)
+        const exerciseTitle = currentExercise.exerciseName;
+        
+        // Om smart dialog och användaren vill behålla planerade reps, använd plannedValues
+        // Annars skicka både weight och reps som användes
+        const updateData = keepOriginalReps 
+          ? { weight, reps: parseInt(plannedValues.reps) || reps }
+          : { weight, reps };
+        
+        await bulkUpdateExerciseLogsMutation.mutateAsync({
+          sessionId,
+          exerciseTitle,
+          data: updateData,
+        });
+
+        // Vid framgång, rensa pending data och stäng dialog
+        setPendingSetData(null);
+        setShowBulkUpdateDialog(false);
+        setShowSmartRepDialog(false);
+
+        toast({
+          title: "Alla set uppdaterade",
+          description: keepOriginalReps 
+            ? `Vikten uppdaterades för alla återstående set`
+            : `Vikt och reps uppdaterades för alla återstående set`,
+        });
+      } catch (error: any) {
+        console.error("Bulk update error:", error);
+        
+        // Vid fel, behåll dialog open och visa error
+        toast({
+          title: "Fel vid bulk-uppdatering",
+          description: error?.message || "Kunde inte uppdatera alla sets. Försök igen.",
+          variant: "destructive",
+        });
+        return; // Avbryt utan att stänga dialog
+      }
+    } else {
+      // Användaren valde att inte uppdatera alla sets
+      setPendingSetData(null);
+      setShowBulkUpdateDialog(false);
+      setShowSmartRepDialog(false);
     }
   };
 
@@ -793,6 +938,56 @@ export default function ActiveSession() {
                   data-testid="button-confirm-extra-set"
                 >
                   Ja
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+
+          <AlertDialog open={showBulkUpdateDialog} onOpenChange={setShowBulkUpdateDialog}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Uppdatera andra set?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Vill du uppdatera dina andra set med samma värden (vikt & reps)?
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel 
+                  onClick={() => handleBulkUpdate(false)}
+                  data-testid="button-cancel-bulk-update"
+                >
+                  Nej, bara detta set
+                </AlertDialogCancel>
+                <AlertDialogAction 
+                  onClick={() => handleBulkUpdate(true)}
+                  data-testid="button-confirm-bulk-update"
+                >
+                  Ja, uppdatera alla
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+
+          <AlertDialog open={showSmartRepDialog} onOpenChange={setShowSmartRepDialog}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Öka vikten istället?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Med dina nuvarande träningsinställningar rekommenderar jag att du ökar vikten istället för antalet repetitioner. Vill du ändå uppdatera antal repetitioner på framtida set?
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel 
+                  onClick={() => handleBulkUpdate(true, true)}
+                  data-testid="button-cancel-smart-rep"
+                >
+                  Nej, behåll planerade reps
+                </AlertDialogCancel>
+                <AlertDialogAction 
+                  onClick={() => handleBulkUpdate(true, false)}
+                  data-testid="button-confirm-smart-rep"
+                >
+                  Ja, uppdatera ändå
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

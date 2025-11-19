@@ -1009,6 +1009,43 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
     }
   });
 
+  const bulkUpdateSchema = z.object({
+    weight: z.number().optional(),
+    reps: z.number().optional(),
+  });
+
+  app.post("/api/sessions/:sessionId/exercises/:exerciseTitle/bulk-update", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { sessionId, exerciseTitle } = req.params;
+      
+      const session = await storage.getWorkoutSession(sessionId);
+      if (!session) {
+        return res.status(404).json({ message: "Session not found" });
+      }
+      
+      if (session.userId !== userId) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      
+      const validatedData = bulkUpdateSchema.parse(req.body);
+      
+      // Validate at least one field is provided
+      if (!validatedData.weight && !validatedData.reps) {
+        return res.status(400).json({ message: "At least one of weight or reps must be provided" });
+      }
+      
+      await storage.bulkUpdateExerciseLogs(sessionId, decodeURIComponent(exerciseTitle), validatedData);
+      res.json({ success: true });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      console.error("Error bulk updating exercise logs:", error);
+      res.status(500).json({ message: "Failed to bulk update exercise logs" });
+    }
+  });
+
   // ========== PROMO & MONETIZATION ROUTES ==========
   
   app.get("/api/promos/:placement", isAuthenticatedOrDev, async (req: any, res) => {
