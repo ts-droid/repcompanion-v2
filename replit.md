@@ -47,6 +47,13 @@ RepCompanion is built as a Progressive Web App (PWA) with a mobile-first design,
     - **Optimistic Updates**: Cancel action immediately updates UI cache before server confirmation
     - **Training History Filter**: Only completed sessions (completedAt IS NOT NULL) appear in history
     - **Technical Implementation**: Uses `urlSessionId` (from URL params) as the source of truth instead of asynchronous state synchronization. All queries, mutations, and API calls reference `urlSessionId` directly to avoid race conditions. Exercise logs are created immediately when sets are completed, enabling reliable session resumption.
+- **Strict Workout Completion Validation**: Sessions cannot be marked complete unless all planned exercises and sets are finished:
+    - **Frontend Validation**: SessionComplete page validates completed vs planned exercises before allowing completion
+    - **Backend Validation**: POST /api/sessions/:id/complete verifies all template exercises/sets are logged before setting completedAt
+    - **Three UI States**: Loading (validating template), Complete (all sets done), Incomplete (shows missing exercises list)
+    - **Graceful Handling**: Deleted templates allow completion with existing logs; storage errors don't block users
+    - **User Feedback**: Missing exercises clearly listed with planned vs completed set counts and "Fortsätt träna" button to resume
+    - **Free-form Sessions**: Workouts without templates (no templateId) can be completed anytime
 
 ### System Design Choices
 - **Security**: Protected routes enforce resource ownership checks (`userId` validation). Input validation uses Zod schemas with strict validation.
