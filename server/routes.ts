@@ -930,6 +930,48 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
       if (session.userId !== userId) {
         return res.status(403).json({ message: "Forbidden" });
       }
+
+      // Validate that all exercises are completed if session has a template
+      if (session.templateId) {
+        try {
+          const template = await storage.getProgramTemplate(session.templateId);
+          
+          // If template is deleted (null), allow completion with existing logs (soft warning)
+          // This handles historical sessions where templates may have been deleted
+          if (template) {
+            const exercises = await storage.getTemplateExercises(session.templateId);
+            const sessionLogs = await storage.getSessionExerciseLogs(req.params.id);
+
+            const missingExercises: Array<{ title: string; plannedSets: number; completedSets: number }> = [];
+
+            exercises.forEach(plannedEx => {
+              const completedLogs = sessionLogs.filter(log => log.exerciseTitle === plannedEx.exerciseName);
+              const completedSets = completedLogs.length;
+              const plannedSets = plannedEx.targetSets;
+
+              if (completedSets < plannedSets) {
+                missingExercises.push({
+                  title: plannedEx.exerciseName,
+                  plannedSets,
+                  completedSets,
+                });
+              }
+            });
+
+            if (missingExercises.length > 0) {
+              return res.status(400).json({ 
+                message: "Inte alla övningar är genomförda",
+                missingExercises 
+              });
+            }
+          }
+          // If template is null, we fall through and allow completion
+        } catch (error) {
+          // Storage error - log but allow completion to avoid blocking users
+          console.error("Error validating template exercises:", error);
+          // Continue to completion - don't block user on storage errors
+        }
+      }
       
       const movergyScore = req.body.movergyScore;
       await storage.completeWorkoutSession(req.params.id, movergyScore);
