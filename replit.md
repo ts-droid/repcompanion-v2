@@ -29,9 +29,23 @@ RepCompanion is built as a Progressive Web App (PWA) with a mobile-first design,
 - **Validation**: Zod, Drizzle-Zod
 
 ### UI/UX Decisions
+- **Landing Page**: Professional marketing page with hero section, features showcase, and CTA sections:
+    - **Hero Section**: Gradient background with primary color, app logo, headline ("Din AI-drivna träningspartner"), description, dual CTA buttons ("Kom igång gratis" + "Läs mer"), and stats grid (AI Personalisering, 24/7 Tillgänglig, ∞ Variationer)
+    - **Features Section**: 6 feature cards showcasing: AI-generated programs, goal-based training, multi-gym support, progress tracking, health integration, and smart bulk updates
+    - **CTA Section**: Final call-to-action encouraging users to start their fitness journey
+    - **Footer**: Copyright notice and links to terms, privacy, and support
+    - **All interactive elements include data-testid attributes for automated testing**
+- **AI Program Generation Timeout System**: Robust error handling for AI workout generation with multi-stage user feedback:
+    - **60-Second Timeout Notification**: After 60 seconds, displays amber alert box with Clock icon and message: "Många tränar just nu – det tar lite längre tid än vanligt"
+    - **120-Second Cancel Button**: After 2 minutes, shows "Avbryt och gå vidare" button (XCircle icon) allowing users to cancel generation
+    - **5-Minute Auto-Timeout**: Frontend automatically aborts generation after 5 minutes, shows error toast, and navigates to Dashboard
+    - **AbortController Integration**: Uses browser AbortController to properly abort in-flight HTTP requests when user cancels or timeout fires
+    - **State Management**: `generationCancelled` flag resets on each new generation attempt, ensuring overlay reappears for retries
+    - **Error Handling**: Distinguishes AbortError from real failures to suppress destructive toasts for manual cancellations
+    - **User Experience**: Users never get stuck - always have escape route via cancel button or auto-timeout
 - **Theme System**: Comprehensive 8-theme customization (magenta, purple, cyan, fire, forest, sunset, rose, slate) with light/dark mode support, applied via CSS custom properties and `data-theme` attribute. Themes are selectable during onboarding and via the Profile page, persisted in the database, and synced via local storage.
 - **Components**: Utilizes Shadcn/UI for consistent design and Lucide React for icons.
-- **User Flow**: Includes a multi-step onboarding process for user preferences and equipment setup.
+- **User Flow**: Includes a multi-step onboarding process for user preferences and equipment setup, redirecting authenticated users from Landing page to Dashboard or Onboarding based on profile completion status.
 - **Key Features**: OAuth authentication, multi-gym support with equipment management, AI-generated personalized workout programs, robust workout session tracking with flexible bulk editing, equipment recognition (Roboflow AI/QR scanning), and a foundational freemium model.
 - **Personalized Training Tips & Contextual Advertising**: A smart notification system provides personalized training advice based on user profiles, linking to relevant promotional content for contextual advertising.
 - **Flexible Workout Session Editing**: During active workout sessions, users can adjust sets/reps/weight with smart bulk-update functionality:
