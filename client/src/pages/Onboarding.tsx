@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
@@ -20,6 +20,8 @@ export default function Onboarding() {
   const { toast } = useToast();
   const { theme } = useTheme();
   const [step, setStep] = useState(1);
+  const [generationCancelled, setGenerationCancelled] = useState(false);
+  const abortControllerRef = useRef<AbortController | null>(null);
   
   const [motivationType, setMotivationType] = useState<string>("");
   const [specificSport, setSpecificSport] = useState<string>("");
@@ -99,9 +101,15 @@ export default function Onboarding() {
 
   const completeMutation = useMutation({
     mutationFn: async () => {
+      // Reset cancelled flag for new generation attempt
+      setGenerationCancelled(false);
+      
       if (!motivationType || !trainingLevel || sessionsPerWeek < 1 || sessionsPerWeek > 7 || sessionDuration < 15) {
         throw new Error("Please complete all required fields correctly");
       }
+
+      // Create new AbortController for this request
+      abortControllerRef.current = new AbortController();
 
       const profile: any = {
         motivationType,
@@ -139,9 +147,10 @@ export default function Onboarding() {
         equipment: selectedEquipment,
       };
 
-      return await apiRequest("POST", "/api/onboarding/complete", payload);
+      return await apiRequest("POST", "/api/onboarding/complete", payload, abortControllerRef.current.signal);
     },
     onSuccess: () => {
+      setGenerationCancelled(false); // Reset flag on success
       toast({
         title: "Profile created",
         description: "Your training profile has been set up successfully",
@@ -149,13 +158,70 @@ export default function Onboarding() {
       setLocation("/");
     },
     onError: (error: any) => {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to complete setup",
-        variant: "destructive",
-      });
+      // Check if error is from manual abort (don't show error toast for user cancellation)
+      const isAbortError = error?.name === 'AbortError' || error?.message?.includes('abort');
+      
+      if (!isAbortError) {
+        toast({
+          title: "Error",
+          description: error.message || "Failed to complete setup",
+          variant: "destructive",
+        });
+      }
+      
+      // After error, allow user to retry or continue
+      setGenerationCancelled(true);
     },
   });
+
+  const handleCancelGeneration = () => {
+    // Abort the in-flight HTTP request
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    
+    // Reset mutation state
+    completeMutation.reset();
+    setGenerationCancelled(true);
+    
+    toast({
+      title: "Generering avbruten",
+      description: "Du kan alltid generera ett nytt program senare från Dashboard",
+    });
+    
+    // Navigate to dashboard
+    setLocation("/");
+  };
+
+  // Add 5-minute frontend timeout
+  useEffect(() => {
+    if (!completeMutation.isPending) {
+      return;
+    }
+
+    // Set a 5-minute (300000ms) timeout
+    const maxTimeout = setTimeout(() => {
+      // Abort the in-flight HTTP request
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+      
+      completeMutation.reset();
+      setGenerationCancelled(true);
+      
+      toast({
+        title: "Timeout",
+        description: "Programgenereringen tog för lång tid. Försök igen senare från Dashboard.",
+        variant: "destructive",
+      });
+      
+      setLocation("/");
+    }, 300000);
+
+    return () => {
+      clearTimeout(maxTimeout);
+    };
+  }, [completeMutation.isPending]);
 
   const toggleEquipment = (equipment: string) => {
     setSelectedEquipment((prev) =>
@@ -178,9 +244,9 @@ export default function Onboarding() {
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      {completeMutation.isPending && (
+      {completeMutation.isPending && !generationCancelled && (
         <div className="fixed inset-0 bg-background/95 backdrop-blur-sm z-50 flex items-center justify-center">
-          <ProgramBuildingAnimation />
+          <ProgramBuildingAnimation onCancel={handleCancelGeneration} />
         </div>
       )}
       

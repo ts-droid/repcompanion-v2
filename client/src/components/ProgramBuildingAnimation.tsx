@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Dumbbell, Sparkles, Target, Calendar, Clock } from "lucide-react";
+import { Dumbbell, Sparkles, Target, Calendar, Clock, XCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 const buildingSteps = [
   { text: "Analyserar dina mål...", icon: Target },
@@ -8,9 +9,14 @@ const buildingSteps = [
   { text: "Bygger ditt träningsprogram...", icon: Sparkles },
 ];
 
-export default function ProgramBuildingAnimation() {
+interface ProgramBuildingAnimationProps {
+  onCancel?: () => void;
+}
+
+export default function ProgramBuildingAnimation({ onCancel }: ProgramBuildingAnimationProps) {
   const [stepIndex, setStepIndex] = useState(0);
   const [showTimeoutMessage, setShowTimeoutMessage] = useState(false);
+  const [showCancelButton, setShowCancelButton] = useState(false);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -22,9 +28,15 @@ export default function ProgramBuildingAnimation() {
       setShowTimeoutMessage(true);
     }, 60000);
 
+    // Show cancel button after 2 minutes (120 seconds)
+    const cancelTimer = setTimeout(() => {
+      setShowCancelButton(true);
+    }, 120000);
+
     return () => {
       clearInterval(interval);
       clearTimeout(timeoutTimer);
+      clearTimeout(cancelTimer);
     };
   }, []);
 
@@ -75,6 +87,20 @@ export default function ProgramBuildingAnimation() {
             />
           ))}
         </div>
+
+        {showCancelButton && onCancel && (
+          <div className="pt-6">
+            <Button
+              variant="outline"
+              onClick={onCancel}
+              className="w-full"
+              data-testid="button-cancel-generation"
+            >
+              <XCircle className="w-4 h-4 mr-2" />
+              Avbryt och gå vidare
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );
