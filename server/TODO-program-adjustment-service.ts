@@ -1,56 +1,60 @@
 /**
  * TODO: LOCAL PROGRAM ADJUSTMENT SERVICE (NOT PRODUCTION READY)
- * 
+ *
  * This file contains an initial implementation of local program duration adjustment
  * to avoid AI regeneration for minor duration changes. However, architect review
  * identified critical issues that must be resolved before production use.
- * 
+ *
  * CRITICAL ISSUES IDENTIFIED BY ARCHITECT:
- * 
+ *
  * 1. VOLUME MANAGEMENT MISSING:
  *    - adjustProgramDuration() only counts exercise count, not sets/reps/volume
  *    - Duration calculations don't account for actual training time per exercise
  *    - Add/remove operations ignore targetSets/targetReps, causing volume drift
  *    - Solution: Implement volume-based budgeting (sets × reps × rest time)
- * 
+ *
  * 2. TEMPLATE STRUCTURE IGNORED:
  *    - addExercisesToProgram() injects exercises without respecting workout structure
  *    - Ignores warmup → main → cooldown ordering
  *    - Breaks weekly session split and progression logic
  *    - Solution: Work at template/session granularity with explicit structure preservation
- * 
+ *
  * 3. ORDER INDEX GAPS:
  *    - removeExercisesFromProgram() deletes exercises but doesn't resequence orderIndex
  *    - Leaves gaps that break UI sorting and future insertions
  *    - Solution: Atomic orderIndex updates after add/remove operations
- * 
+ *
  * RECOMMENDED REDESIGN:
- * 
+ *
  * 1. Volume-based budgeting:
  *    - Calculate time budget per session: (sessionDuration / templates.length)
  *    - Estimate time per exercise: sets × reps × 3s + rest × (sets-1)
  *    - Add/remove exercises to match time budget while preserving balance
- * 
+ *
  * 2. Template-aware operations:
  *    - Preserve session metadata (focus, progression, split type)
  *    - Respect exercise ordering (compound first, isolation last)
  *    - Maintain weekly structure (push/pull/legs, upper/lower, etc.)
- * 
+ *
  * 3. Atomic database operations:
  *    - Use transactions for add/remove + orderIndex resequencing
  *    - Validate program integrity after modifications
  *    - Rollback on validation failures
- * 
+ *
  * CURRENT STATUS: Reverted from production use
  * - Duration changes now trigger AI regeneration (safe, tested)
  * - This file preserved as reference for future robust implementation
  * - Estimated effort for robust solution: 2.5-3.5 hours
- * 
+ *
  * See replit.md "Future Work" section for full implementation plan.
  */
 
 import { db } from "./db";
-import { programTemplates, programTemplateExercises, exercises } from "@shared/schema";
+import {
+  programTemplates,
+  programTemplateExercises,
+  exercises,
+} from "@shared/schema";
 import { eq, and, sql, inArray } from "drizzle-orm";
 
 /**
@@ -73,7 +77,9 @@ interface MuscleGroupAnalysis {
 /**
  * Analyze muscle group balance in user's current program
  */
-export async function analyzeMusclGroupBalance(userId: string): Promise<MuscleGroupAnalysis> {
+export async function analyzeMusclGroupBalance(
+  userId: string,
+): Promise<MuscleGroupAnalysis> {
   // Get all exercises from user's program templates
   const userTemplates = await db
     .select({ id: programTemplates.id })
@@ -130,7 +136,10 @@ export async function analyzeMusclGroupBalance(userId: string): Promise<MuscleGr
       muscleGroup,
       exerciseCount: Math.round(data.count * 10) / 10, // Round to 1 decimal
       totalSets: Math.round(data.sets),
-      percentage: totalExercises > 0 ? Math.round((data.count / totalExercises) * 100) : 0,
+      percentage:
+        totalExercises > 0
+          ? Math.round((data.count / totalExercises) * 100)
+          : 0,
     }))
     .sort((a, b) => b.exerciseCount - a.exerciseCount);
 
@@ -138,7 +147,8 @@ export async function analyzeMusclGroupBalance(userId: string): Promise<MuscleGr
     stats,
     totalExercises,
     totalSets,
-    avgExercisesPerMuscle: muscleGroupMap.size > 0 ? totalExercises / muscleGroupMap.size : 0,
+    avgExercisesPerMuscle:
+      muscleGroupMap.size > 0 ? totalExercises / muscleGroupMap.size : 0,
   };
 }
 
@@ -148,7 +158,7 @@ export async function analyzeMusclGroupBalance(userId: string): Promise<MuscleGr
 function calculateExerciseAdjustment(
   currentDuration: number,
   newDuration: number,
-  currentExerciseCount: number
+  currentExerciseCount: number,
 ): number {
   // Estimate ~4-6 minutes per exercise (including sets, reps, rest)
   const minutesPerExercise = 5;
@@ -166,7 +176,7 @@ function calculateExerciseAdjustment(
 export async function adjustProgramDuration(
   userId: string,
   newDuration: number,
-  selectedGymId?: string
+  selectedGymId?: string,
 ): Promise<void> {
   // Get current program analysis
   const analysis = await analyzeMusclGroupBalance(userId);
@@ -188,7 +198,7 @@ export async function adjustProgramDuration(
   const exerciseAdjustment = calculateExerciseAdjustment(
     currentDuration,
     newDuration,
-    analysis.totalExercises
+    analysis.totalExercises,
   );
 
   // No adjustment needed if change is too small
@@ -204,14 +214,25 @@ export async function adjustProgramDuration(
 
   if (exerciseAdjustment > 0) {
     // ADD exercises - prioritize underrepresented muscle groups
-    await addExercisesToProgram(userId, exerciseAdjustment, analysis, selectedGymId);
+    await addExercisesToProgram(
+      userId,
+      exerciseAdjustment,
+      analysis,
+      selectedGymId,
+    );
   } else {
     // REMOVE exercises - prioritize overrepresented muscle groups
-    await removeExercisesFromProgram(userId, Math.abs(exerciseAdjustment), analysis);
+    await removeExercisesFromProgram(
+      userId,
+      Math.abs(exerciseAdjustment),
+      analysis,
+    );
   }
 
   // Update estimated duration for all templates
-  const durationPerTemplate = Math.round(newDuration / Math.max(userTemplates.length, 1));
+  const durationPerTemplate = Math.round(
+    newDuration / Math.max(userTemplates.length, 1),
+  );
   for (const template of userTemplates) {
     await db
       .update(programTemplates)
@@ -227,7 +248,7 @@ async function addExercisesToProgram(
   userId: string,
   count: number,
   analysis: MuscleGroupAnalysis,
-  selectedGymId?: string
+  selectedGymId?: string,
 ): Promise<void> {
   // Get user's available equipment
   const userEquipment = await db.query.userEquipment.findMany({
@@ -237,7 +258,9 @@ async function addExercisesToProgram(
         : eq(equipment.userId, userId),
   });
 
-  const availableEquipmentTypes = userEquipment.map((e: any) => e.equipmentName);
+  const availableEquipmentTypes = userEquipment.map(
+    (e: any) => e.equipmentName,
+  );
 
   // Find underrepresented muscle groups (below average)
   const avgExercisesPerMuscle = analysis.avgExercisesPerMuscle;
@@ -246,15 +269,16 @@ async function addExercisesToProgram(
     .map((stat) => stat.muscleGroup);
 
   // If no underrepresented muscles, target all muscles proportionally
-  const targetMuscles = underrepresentedMuscles.length > 0 ? underrepresentedMuscles : analysis.stats.map((s: any) => s.muscleGroup);
+  const targetMuscles =
+    underrepresentedMuscles.length > 0
+      ? underrepresentedMuscles
+      : analysis.stats.map((s: any) => s.muscleGroup);
 
   // Get suitable exercises from catalog
   const suitableExercises = await db
     .select()
     .from(exercises)
-    .where(
-      sql`${exercises.primaryMuscles} && ${targetMuscles}::text[]`
-    )
+    .where(sql`${exercises.primaryMuscles} && ${targetMuscles}::text[]`)
     .limit(count * 3); // Get extra options
 
   // Filter by available equipment
@@ -263,7 +287,9 @@ async function addExercisesToProgram(
     return ex.requiredEquipment.some(
       (req: any) =>
         req.toLowerCase() === "bodyweight" ||
-        availableEquipmentTypes.some((avail: any) => avail.toLowerCase().includes(req.toLowerCase()))
+        availableEquipmentTypes.some((avail: any) =>
+          avail.toLowerCase().includes(req.toLowerCase()),
+        ),
     );
   });
 
@@ -281,7 +307,9 @@ async function addExercisesToProgram(
 
     // Get current max order index for this template
     const maxOrderResult = await db
-      .select({ maxOrder: sql<number>`COALESCE(MAX(${programTemplateExercises.orderIndex}), 0)` })
+      .select({
+        maxOrder: sql<number>`COALESCE(MAX(${programTemplateExercises.orderIndex}), 0)`,
+      })
       .from(programTemplateExercises)
       .where(eq(programTemplateExercises.templateId, template.id));
 
@@ -310,7 +338,7 @@ async function addExercisesToProgram(
 async function removeExercisesFromProgram(
   userId: string,
   count: number,
-  analysis: MuscleGroupAnalysis
+  analysis: MuscleGroupAnalysis,
 ): Promise<void> {
   // Find overrepresented muscle groups (above average)
   const avgExercisesPerMuscle = analysis.avgExercisesPerMuscle;
