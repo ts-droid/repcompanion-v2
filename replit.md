@@ -40,6 +40,12 @@ RepCompanion is built as a Progressive Web App (PWA) with a mobile-first design,
     - **State Management**: Separates `plannedValues` (template baseline) from `originalValues` (last logged) for accurate change detection
     - **Error Handling**: Robust error handling prevents inconsistent bulk updates if set completion fails
     - **Backend Implementation**: Bulk update API filters by `exerciseTitle` to update all incomplete sets for an exercise
+- **Resume Session Functionality**: If users start a workout and lose connection or navigate away, they can seamlessly resume where they left off:
+    - **Automatic Detection**: Dashboard checks for active sessions (startedAt exists, completedAt is null) on load
+    - **Resume Dialog**: Shows session name and start time, asking user to continue or cancel
+    - **State Restoration**: ActiveSession automatically restores correct exercise and set based on completed logs
+    - **Optimistic Updates**: Cancel action immediately updates UI cache before server confirmation
+    - **Training History Filter**: Only completed sessions (completedAt IS NOT NULL) appear in history
 
 ### System Design Choices
 - **Security**: Protected routes enforce resource ownership checks (`userId` validation). Input validation uses Zod schemas with strict validation.
