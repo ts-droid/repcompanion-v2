@@ -1,3 +1,54 @@
+/**
+ * TODO: LOCAL PROGRAM ADJUSTMENT SERVICE (NOT PRODUCTION READY)
+ * 
+ * This file contains an initial implementation of local program duration adjustment
+ * to avoid AI regeneration for minor duration changes. However, architect review
+ * identified critical issues that must be resolved before production use.
+ * 
+ * CRITICAL ISSUES IDENTIFIED BY ARCHITECT:
+ * 
+ * 1. VOLUME MANAGEMENT MISSING:
+ *    - adjustProgramDuration() only counts exercise count, not sets/reps/volume
+ *    - Duration calculations don't account for actual training time per exercise
+ *    - Add/remove operations ignore targetSets/targetReps, causing volume drift
+ *    - Solution: Implement volume-based budgeting (sets × reps × rest time)
+ * 
+ * 2. TEMPLATE STRUCTURE IGNORED:
+ *    - addExercisesToProgram() injects exercises without respecting workout structure
+ *    - Ignores warmup → main → cooldown ordering
+ *    - Breaks weekly session split and progression logic
+ *    - Solution: Work at template/session granularity with explicit structure preservation
+ * 
+ * 3. ORDER INDEX GAPS:
+ *    - removeExercisesFromProgram() deletes exercises but doesn't resequence orderIndex
+ *    - Leaves gaps that break UI sorting and future insertions
+ *    - Solution: Atomic orderIndex updates after add/remove operations
+ * 
+ * RECOMMENDED REDESIGN:
+ * 
+ * 1. Volume-based budgeting:
+ *    - Calculate time budget per session: (sessionDuration / templates.length)
+ *    - Estimate time per exercise: sets × reps × 3s + rest × (sets-1)
+ *    - Add/remove exercises to match time budget while preserving balance
+ * 
+ * 2. Template-aware operations:
+ *    - Preserve session metadata (focus, progression, split type)
+ *    - Respect exercise ordering (compound first, isolation last)
+ *    - Maintain weekly structure (push/pull/legs, upper/lower, etc.)
+ * 
+ * 3. Atomic database operations:
+ *    - Use transactions for add/remove + orderIndex resequencing
+ *    - Validate program integrity after modifications
+ *    - Rollback on validation failures
+ * 
+ * CURRENT STATUS: Reverted from production use
+ * - Duration changes now trigger AI regeneration (safe, tested)
+ * - This file preserved as reference for future robust implementation
+ * - Estimated effort for robust solution: 2.5-3.5 hours
+ * 
+ * See replit.md "Future Work" section for full implementation plan.
+ */
+
 import { db } from "./db";
 import { programTemplates, programTemplateExercises, exercises } from "@shared/schema";
 import { eq, and, sql, inArray } from "drizzle-orm";

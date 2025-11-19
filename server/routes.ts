@@ -9,7 +9,6 @@ import { generateWorkoutProgram, generateWorkoutProgramWithReasoner } from "./ai
 import { recognizeEquipmentFromImage } from "./roboflow-service";
 import { promoService } from "./promo-service";
 import { workoutGenerationService } from "./workout-generation-service";
-import { adjustProgramDuration } from "./program-adjustment-service";
 import { db } from "./db";
 import { eq, sql } from "drizzle-orm";
 
@@ -107,8 +106,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         validatedData.sessionDuration !== oldProfile?.sessionDuration
       );
       
-      // Trigger AI regeneration only for major changes
-      const trainingSettingsChanged = majorChanges;
+      if (onlyDurationChanged) {
+        console.log("[PROFILE UPDATE] Only session duration changed");
+        console.log("[PROFILE UPDATE] TODO: Implement robust local adjustment (see server/TODO-program-adjustment-service.ts)");
+        console.log("[PROFILE UPDATE] For now, triggering AI regeneration to ensure program consistency");
+      }
+      
+      // Trigger AI regeneration for major changes OR duration changes
+      // TODO: Implement local duration adjustment to avoid AI calls for minor changes
+      const trainingSettingsChanged = majorChanges || onlyDurationChanged;
       
       // Check generation limit BEFORE updating profile
       if (trainingSettingsChanged) {
@@ -126,23 +132,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Update profile in database
       const profile = await storage.updateUserProfile(userId, profileUpdates);
-      
-      // Handle duration-only changes with local adjustment (no AI call)
-      if (onlyDurationChanged && validatedData.sessionDuration) {
-        try {
-          console.log("[PROFILE UPDATE] Only session duration changed - using local adjustment");
-          console.log(`[PROFILE UPDATE] Old duration: ${oldProfile?.sessionDuration}min, New duration: ${validatedData.sessionDuration}min`);
-          
-          await adjustProgramDuration(userId, validatedData.sessionDuration, oldProfile?.selectedGymId || undefined);
-          
-          console.log("[PROFILE UPDATE] Successfully adjusted program duration locally (no AI regeneration)");
-        } catch (adjustError) {
-          console.error("[PROFILE UPDATE] Failed to adjust program duration:", adjustError);
-          
-          // Non-critical error - profile is already updated, just log warning
-          console.warn("[PROFILE UPDATE] Continuing with profile update despite adjustment failure");
-        }
-      }
       
       // Regenerate program if training settings changed
       if (trainingSettingsChanged) {
