@@ -75,11 +75,15 @@ RepCompanion is built as a Progressive Web App (PWA) with a mobile-first design,
   - **Contextual advertising**: Each tip links to `relatedPromoPlacement` key (e.g., "tip-nutrition", "tip-recovery") enabling relevant product/affiliate placement
 - **Affiliate Integration Architecture**: Tips are connected to promotional placements through `relatedPromoPlacement` field. Dashboard renders PromoCard below active tip when placement content exists. Tracking includes impression logging (promo_impressions) and click tracking (affiliate_clicks) with full attribution. See `AFFILIATE_SETUP_GUIDE.md` for implementation details and best practices.
 - **Exercise Video Library with Fuzzy Matching** (Strategy B): Comprehensive system for matching AI-generated exercise names to a curated catalog with YouTube instruction videos:
-  - **Exercise Catalog**: 123 exercises seeded from `server/data/exercises.json` into `exercises` table with Swedish names, English names, and YouTube video URLs (32 with @DeltaBolic videos, 91 with YouTube search placeholders)
+  - **Exercise Catalog**: 144 exercises (deduplicated from 155) in `exercises` table with Swedish names (name), English names (nameEn), and YouTube video URLs (32 with @DeltaBolic videos, 91 with YouTube search placeholders)
+  - **English Name Prioritization**: System uses English names (nameEn) throughout for better AI matching consistency. Exercise-matcher.ts matches against nameEn, AI prompts use English names, frontend displays English names after program generation.
+  - **Equipment-Based Filtering**: `filterExercisesByUserEquipment(userId, gymId)` pre-filters exercises based on user's gym-specific equipment before sending to AI, reducing token usage and improving matching accuracy. Multi-level fallback: gym-specific → aggregate equipment → bodyweight exercises.
+  - **Smart Regeneration Detection**: PATCH `/api/profile` distinguishes major changes (goals, motivation, sessions/week, selectedGymId) that trigger AI regeneration from minor changes (sessionDuration). Generation limits enforced before profile updates, with automatic rollback on AI failure.
   - **Fuzzy Matching** (`server/exercise-matcher.ts`): Multi-tier matching system for AI-generated exercise names:
-    1. Exact match: Normalized name comparison (Swedish & English)
-    2. Alias matching: ~50 common variations (e.g., "bench press" → "Bänkpress med skivstång")
+    1. Exact match: Normalized name comparison (English nameEn prioritized)
+    2. Alias matching: ~50 common English/Swedish variations (e.g., "bench press" → "Bänkpress med skivstång")
     3. Levenshtein distance: Fuzzy matching with threshold=5 for typos/variations
+    4. serializeExercise() helper ensures nameEn is never undefined (falls back to name || 'Unknown Exercise')
   - **Unmapped Exercise Logging**: Exercises that don't match catalog are logged to `unmapped_exercises` table with occurrence count for admin review
   - **Admin Endpoint**: GET `/api/admin/unmapped-exercises` returns frequently unmapped exercises sorted by count
   - **Video Integration**: Videos play in VideoPlayerDialog modal with adaptive aspect ratios (16:9 for regular, 9:16 for shorts), using youtube-nocookie.com for privacy. Displays clickable PlayCircle icon next to exercise names when YouTube video exists.
