@@ -209,8 +209,16 @@ export default function Dashboard() {
   const handleResumeSession = () => {
     if (activeSession) {
       setShowResumeDialog(false);
-      // Navigate to active session with sessionId, templateId and warmupDone flag
-      setLocation(`/session/active?sessionId=${activeSession.id}&templateId=${activeSession.templateId}&warmupDone=true`);
+      // Navigate to active session with sessionId and warmupDone flag
+      // Only include templateId if it exists (avoid setting templateId=null)
+      const params = new URLSearchParams({
+        sessionId: activeSession.id,
+        warmupDone: 'true',
+      });
+      if (activeSession.templateId) {
+        params.set('templateId', activeSession.templateId);
+      }
+      setLocation(`/session/active?${params.toString()}`);
     }
   };
 

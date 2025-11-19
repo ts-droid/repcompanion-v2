@@ -192,15 +192,26 @@ function getOneRMForExercise(exerciseName: string, profile: UserProfile | undefi
 }
 
 export default function ActiveSession() {
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   const { toast } = useToast();
   
+  // Parse search params directly from window.location.search
+  // This ensures they're available immediately on render
   const searchParams = new URLSearchParams(window.location.search);
-  const templateId = searchParams.get("templateId");
-  const warmupDone = searchParams.get("warmupDone") === "true";
   const urlSessionId = searchParams.get("sessionId");
+  const urlTemplateId = searchParams.get("templateId");
+  const urlWarmupDone = searchParams.get("warmupDone") === "true";
   
   const [sessionId, setSessionId] = useState<string | null>(urlSessionId);
+  
+  // Sync sessionId when URL changes
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const newSessionId = params.get("sessionId");
+    if (newSessionId !== sessionId) {
+      setSessionId(newSessionId);
+    }
+  }, [location]);
   const [exercises, setExercises] = useState<ProgramTemplateExercise[]>([]);
   const [currentExerciseIdx, setCurrentExerciseIdx] = useState(0);
   const [currentSetIdx, setCurrentSetIdx] = useState(0);
@@ -221,8 +232,8 @@ export default function ActiveSession() {
   });
 
   const { data: template } = useQuery<any>({
-    queryKey: [`/api/program/${templateId}`],
-    enabled: !!templateId,
+    queryKey: [`/api/program/${urlTemplateId}`],
+    enabled: !!urlTemplateId,
   });
 
   const { data: session } = useQuery<any>({
@@ -280,7 +291,12 @@ export default function ActiveSession() {
   });
 
   useEffect(() => {
-    if (!templateId) {
+    // Skip validation if resuming an existing session
+    if (urlSessionId) {
+      return;
+    }
+
+    if (!urlTemplateId) {
       toast({
         title: "Ingen template vald",
         description: "Kunde inte hitta träningspass",
@@ -290,14 +306,70 @@ export default function ActiveSession() {
       return;
     }
 
-    if (!warmupDone) {
-      setLocation(`/warmup?templateId=${templateId}`);
+    if (!urlWarmupDone) {
+      setLocation(`/warmup?templateId=${urlTemplateId}`);
       return;
     }
-  }, [templateId, warmupDone]);
+  }, [urlSessionId, urlTemplateId, urlWarmupDone]);
 
   useEffect(() => {
-    if (template?.exercises && sessionLogs && sessionId) {
+    console.log("[ActiveSession] useEffect triggered - template:", !!template, "sessionLogs:", sessionLogs?.length, "urlSessionId:", urlSessionId, "sessionLogs data:", sessionLogs);
+    
+    // Priority 1: If resuming without template, build from sessionLogs  
+    if (!urlTemplateId && sessionLogs && sessionLogs.length > 0 && urlSessionId) {
+      console.log("[ActiveSession] RESUME MODE: Building exercises from sessionLogs");
+      const exerciseMap = new Map<string, any>();
+      
+      sessionLogs.forEach((log: any) => {
+        if (!exerciseMap.has(log.exerciseTitle)) {
+          exerciseMap.set(log.exerciseTitle, {
+            exerciseName: log.exerciseTitle,
+            exerciseKey: log.exerciseKey,
+            targetSets: log.setNumber,
+            targetReps: log.reps || "",
+            targetWeight: log.weight || null,
+            orderIndex: exerciseMap.size,
+            requiredEquipment: [],
+            muscles: [],
+            notes: null,
+          });
+        } else {
+          const existing = exerciseMap.get(log.exerciseTitle);
+          existing.targetSets = Math.max(existing.targetSets, log.setNumber);
+        }
+      });
+      
+      const rebuiltExercises = Array.from(exerciseMap.values());
+      console.log("[ActiveSession] RESUME: Rebuilt", rebuiltExercises.length, "exercises:", rebuiltExercises);
+      setExercises(rebuiltExercises);
+      
+      // Restore progress from completed logs
+      const completedLogs = sessionLogs.filter((log: any) => log.completed);
+      if (completedLogs.length > 0) {
+        const sortedLogs = [...completedLogs].sort((a: any, b: any) => 
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+        const lastLog = sortedLogs[0];
+        const exerciseIdx = rebuiltExercises.findIndex(
+          (ex: ProgramTemplateExercise) => ex.exerciseName === lastLog.exerciseTitle
+        );
+        
+        if (exerciseIdx >= 0) {
+          const exercise = rebuiltExercises[exerciseIdx];
+          if (lastLog.setNumber >= exercise.targetSets) {
+            setCurrentExerciseIdx(Math.min(exerciseIdx + 1, rebuiltExercises.length - 1));
+            setCurrentSetIdx(0);
+          } else {
+            setCurrentExerciseIdx(exerciseIdx);
+            setCurrentSetIdx(lastLog.setNumber);
+          }
+        }
+      }
+      return; // Exit early, don't continue to template logic
+    }
+    
+    if (template?.exercises && sessionLogs && urlSessionId) {
+      console.log("[ActiveSession] Building exercises from template");
       // Återställ exercises baserat på exercise logs från databasen
       const exercisesWithAdjustedSets = template.exercises.map((exercise: ProgramTemplateExercise, idx: number) => {
         // Hitta alla logs för denna övning
@@ -363,6 +435,72 @@ export default function ActiveSession() {
           }
         }
       }
+    } else if (!template && sessionLogs && sessionLogs.length > 0 && urlSessionId) {
+      console.log("[ActiveSession] Building exercises from sessionLogs - count:", sessionLogs.length);
+      // Resume session without template: build exercises from sessionLogs
+      const exerciseMap = new Map<string, any>();
+      
+      sessionLogs.forEach((log: any) => {
+        if (!exerciseMap.has(log.exerciseTitle)) {
+          exerciseMap.set(log.exerciseTitle, {
+            exerciseName: log.exerciseTitle,
+            exerciseKey: log.exerciseKey,
+            targetSets: log.setNumber,
+            targetReps: log.reps || "",
+            targetWeight: log.weight || null,
+            orderIndex: exerciseMap.size,
+            requiredEquipment: [],
+            muscles: [],
+            notes: null,
+          });
+        } else {
+          const existing = exerciseMap.get(log.exerciseTitle);
+          existing.targetSets = Math.max(existing.targetSets, log.setNumber);
+        }
+      });
+      
+      const rebuiltExercises = Array.from(exerciseMap.values());
+      console.log("[ActiveSession] Rebuilt exercises:", rebuiltExercises);
+      setExercises(rebuiltExercises);
+      
+      // Återställ placeholderLogIds för incomplete logs
+      const placeholders: Record<string, string> = {};
+      sessionLogs.forEach((log: any) => {
+        if (!log.completed) {
+          const exerciseIdx = rebuiltExercises.findIndex(
+            (ex: ProgramTemplateExercise) => ex.exerciseName === log.exerciseTitle
+          );
+          if (exerciseIdx >= 0) {
+            const key = `${exerciseIdx}-${log.setNumber}`;
+            placeholders[key] = log.id;
+          }
+        }
+      });
+      setPlaceholderLogIds(placeholders);
+      
+      // Återställ progress från completed logs
+      const completedLogs = sessionLogs.filter((log: any) => log.completed);
+      if (completedLogs.length > 0) {
+        const sortedLogs = [...completedLogs].sort((a: any, b: any) => 
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+        const lastLog = sortedLogs[0];
+        
+        const exerciseIdx = rebuiltExercises.findIndex(
+          (ex: ProgramTemplateExercise) => ex.exerciseName === lastLog.exerciseTitle
+        );
+        
+        if (exerciseIdx >= 0) {
+          const exercise = rebuiltExercises[exerciseIdx];
+          if (lastLog.setNumber >= exercise.targetSets) {
+            setCurrentExerciseIdx(Math.min(exerciseIdx + 1, rebuiltExercises.length - 1));
+            setCurrentSetIdx(0);
+          } else {
+            setCurrentExerciseIdx(exerciseIdx);
+            setCurrentSetIdx(lastLog.setNumber);
+          }
+        }
+      }
     } else if (template?.exercises && !sessionLogs) {
       setExercises(template.exercises);
       
@@ -375,7 +513,7 @@ export default function ActiveSession() {
         });
       }
     }
-  }, [template, sessionLogs, sessionId]);
+  }, [template, sessionLogs, urlSessionId]);
 
   // Effekt för att sätta initial values när övning ändras
   useEffect(() => {
