@@ -819,7 +819,28 @@ export class DatabaseStorage implements IStorage {
         
         const exerciseKey = finalExerciseName.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
         
-        console.log(`[STORAGE] Adding exercise ${j + 1}: AI="${aiGeneratedName}" → Matched="${finalExerciseName}" (${matchResult.confidence})`);
+        // POST-VALIDATION: Fix AI errors where time-based values are used for reps-based exercises
+        let validatedReps = exercise.reps || '8-12';
+        const repsValue = validatedReps.toLowerCase();
+        const isTimeValue = repsValue.includes('sec') || repsValue.includes('sekund');
+        
+        // Known reps-based exercises that should NEVER have time values
+        const repsBasedKeywords = [
+          'press', 'push', 'pull', 'row', 'curl', 'extension', 'raise', 'fly', 'flye',
+          'squat', 'lunge', 'deadlift', 'rdl', 'pulldown', 'pullup', 'pull-up',
+          'dip', 'shrug', 'raise', 'lateral', 'front', 'rear', 'skull', 'tricep',
+          'bicep', 'hammer', 'preacher', 'leg press', 'calf', 'crunch'
+        ];
+        
+        const exerciseNameLower = finalExerciseName.toLowerCase();
+        const isRepsBasedExercise = repsBasedKeywords.some(keyword => exerciseNameLower.includes(keyword));
+        
+        if (isTimeValue && isRepsBasedExercise) {
+          console.warn(`[STORAGE] AI ERROR DETECTED: "${finalExerciseName}" has time value "${validatedReps}" - correcting to "8-12"`);
+          validatedReps = '8-12';
+        }
+        
+        console.log(`[STORAGE] Adding exercise ${j + 1}: AI="${aiGeneratedName}" → Matched="${finalExerciseName}" (${matchResult.confidence}), Reps="${validatedReps}"`);
         
         await db.insert(programTemplateExercises).values({
           templateId: template.id,
@@ -827,7 +848,7 @@ export class DatabaseStorage implements IStorage {
           exerciseName: finalExerciseName,
           orderIndex: j,
           targetSets: exercise.sets || 3,
-          targetReps: exercise.reps || '8-12',
+          targetReps: validatedReps,
           targetWeight: exercise.suggested_weight_kg ? Math.round(exercise.suggested_weight_kg) : null,
           requiredEquipment: exercise.required_equipment || [],
           muscles: exercise.target_muscles || [],
