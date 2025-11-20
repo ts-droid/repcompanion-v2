@@ -217,6 +217,7 @@ export default function ActiveSession() {
   const [plannedValues, setPlannedValues] = useState<{ weight: string; reps: string }>({ weight: "", reps: "" });
   const [bulkState, setBulkState] = useState<{ weight: string; reps: string; exerciseIdx: number } | null>(null);
   const [skippedExercises, setSkippedExercises] = useState<number[]>([]);
+  const [optimisticallyCompleted, setOptimisticallyCompleted] = useState<Set<number>>(new Set());
 
   const { data: profile } = useQuery<UserProfile>({
     queryKey: ["/api/profile"],
@@ -288,10 +289,19 @@ export default function ActiveSession() {
       if (Array.isArray(skipped) && skipped.every(idx => Number.isFinite(idx))) {
         // Bounds check: only include indices within exercise list
         const validSkipped = skipped.filter(idx => idx >= 0 && idx < exercises.length);
-        setSkippedExercises(validSkipped);
+        
+        // Reconcile: remove exercises that are already complete
+        const reconciledSkipped = validSkipped.filter(idx => !isExerciseComplete(idx));
+        
+        // Only persist if we removed some (avoid unnecessary PATCH)
+        if (reconciledSkipped.length < validSkipped.length && urlSessionId) {
+          persistSkipQueue(reconciledSkipped);
+        }
+        
+        setSkippedExercises(reconciledSkipped);
       }
     }
-  }, [session, exercises.length]);
+  }, [session, exercises.length, sessionLogs]);
 
   useEffect(() => {
     // Skip validation if resuming an existing session
@@ -552,6 +562,9 @@ export default function ActiveSession() {
 
   // Helper: Check if an exercise has all sets completed
   const isExerciseComplete = (exerciseIdx: number): boolean => {
+    // Check optimistic completion first (for just-completed exercises)
+    if (optimisticallyCompleted.has(exerciseIdx)) return true;
+    
     if (!sessionLogs || !exercises[exerciseIdx]) return false;
     
     const exercise = exercises[exerciseIdx];
@@ -562,26 +575,6 @@ export default function ActiveSession() {
     return completedLogsForExercise.length >= exercise.targetSets;
   };
 
-  // Helper: Find next exercise to navigate to
-  // Priority: 1) Next template exercise that isn't complete, 2) Skipped exercises that aren't complete
-  const getNextExerciseIndex = (fromIndex: number): number | null => {
-    // First, continue forward in template order
-    for (let i = fromIndex + 1; i < exercises.length; i++) {
-      if (!isExerciseComplete(i)) {
-        return i;
-      }
-    }
-    
-    // Then, if no more exercises ahead, return to skipped exercises
-    for (const skippedIdx of skippedExercises) {
-      if (!isExerciseComplete(skippedIdx)) {
-        return skippedIdx;
-      }
-    }
-    
-    // No more exercises to do
-    return null;
-  };
 
   const completeSingleSet = async (weight: number, reps: number) => {
     if (!urlSessionId) {
@@ -637,9 +630,23 @@ export default function ActiveSession() {
     // Användaren ser istället "Slutför pass" knapp när alla sets är klara
     if (isLastSet) {
       // Sista setet i övning - 120 sek paus innan nästa övning
+      // Mark exercise as optimistically complete to prevent revisiting
+      setOptimisticallyCompleted(prev => new Set(prev).add(currentExerciseIdx));
+      
+      // Ta bort övningen från skip queue om den finns där (den är nu färdig!)
+      if (skippedExercises.includes(currentExerciseIdx)) {
+        const cleanedQueue = skippedExercises.filter(idx => idx !== currentExerciseIdx);
+        const previousQueue = [...skippedExercises]; // Copy for rollback
+        setSkippedExercises(cleanedQueue);
+        // Persist cleaned queue to backend with error handling
+        persistSkipQueue(cleanedQueue).catch(() => {
+          // Rollback on failure to keep frontend/backend in sync
+          setSkippedExercises(previousQueue);
+        });
+      }
       setRestType("exercise");
       setCurrentPhase("rest");
-    } else {
+    } else{
       // Vanligt set - 90 sek paus mellan sets
       setCurrentSetIdx(currentSetIdx + 1);
       setRestType("set");
@@ -822,30 +829,49 @@ export default function ActiveSession() {
 
   const handleRestComplete = () => {
     if (restType === "exercise") {
-      // Efter övningspaus - använd smart navigation
-      const nextExerciseIdx = getNextExerciseIndex(currentExerciseIdx);
+      // Find next incomplete exercise (Solution C with completion-awareness)
+      const nextExercise = findNextIncompleteExercise(currentExerciseIdx);
       
-      if (nextExerciseIdx === null) {
-        // Inga fler övningar - lås upp UI så "Slutför pass" knapp kan visas
+      if (nextExercise) {
+        setCurrentExerciseIdx(nextExercise.exerciseIdx);
+        setCurrentSetIdx(0);
+        setSetProgress({ weight: "", reps: "" });
+        setBulkState(null);
+      } else {
+        // All exercises complete!
         setCurrentPhase("exercise");
+        toast({
+          title: "Alla övningar klara!",
+          description: "Klicka på 'Slutför pass' för att avsluta träningen",
+        });
         return;
       }
-      
-      // Ta bort övningen från skipped list om vi navigerar till den
-      if (skippedExercises.includes(nextExerciseIdx)) {
-        setSkippedExercises(prev => prev.filter(idx => idx !== nextExerciseIdx));
-      }
-      
-      setCurrentExerciseIdx(nextExerciseIdx);
-      setCurrentSetIdx(0);
-      setSetProgress({ weight: "", reps: "" });
-      // Rensa bulk state när vi byter övning
-      setBulkState(null);
     } else if (bulkState && bulkState.exerciseIdx === currentExerciseIdx) {
       // Bulk update aktiv: återställ setProgress till bulk-värden för ALLA återstående sets
       setSetProgress({ weight: bulkState.weight, reps: bulkState.reps });
     }
     setCurrentPhase("exercise");
+  };
+
+  // Helper: Find next incomplete exercise
+  // Returns: { exerciseIdx, source: 'template' | 'skipped' } | null
+  const findNextIncompleteExercise = (fromIndex: number): { exerciseIdx: number; source: 'template' | 'skipped' } | null => {
+    // First, check forward in template order
+    for (let i = fromIndex + 1; i < exercises.length; i++) {
+      if (!isExerciseComplete(i)) {
+        return { exerciseIdx: i, source: 'template' };
+      }
+    }
+    
+    // Then, check skipped exercises
+    for (const skippedIdx of skippedExercises) {
+      if (!isExerciseComplete(skippedIdx)) {
+        return { exerciseIdx: skippedIdx, source: 'skipped' };
+      }
+    }
+    
+    // No incomplete exercises found
+    return null;
   };
 
   // Shared function to persist skip queue to backend
@@ -870,44 +896,23 @@ export default function ActiveSession() {
 
   const handleSkipRest = async () => {
     if (restType === "exercise") {
-      // Hoppa över övningspaus - lägg till i skip queue och använd smart navigation
-      const newSkippedList = skippedExercises.includes(currentExerciseIdx)
-        ? skippedExercises
-        : [...skippedExercises, currentExerciseIdx];
+      // Find next incomplete exercise (Solution C with completion-awareness)
+      const nextExercise = findNextIncompleteExercise(currentExerciseIdx);
       
-      setSkippedExercises(newSkippedList);
-      
-      // Persist to backend - block navigation if fails
-      const success = await persistSkipQueue(newSkippedList);
-      if (!success) {
-        // Rollback local state and stay on current exercise
-        setSkippedExercises(skippedExercises);
-        setCurrentPhase("exercise"); // End rest phase but stay on exercise
-        return;
-      }
-      
-      const nextExerciseIdx = getNextExerciseIndex(currentExerciseIdx);
-      
-      if (nextExerciseIdx === null) {
-        // Inga fler övningar - lås upp UI så "Slutför pass" knapp kan visas
+      if (nextExercise) {
+        setCurrentExerciseIdx(nextExercise.exerciseIdx);
+        setCurrentSetIdx(0);
+        setSetProgress({ weight: "", reps: "" });
+        setBulkState(null);
+      } else {
+        // All exercises complete!
         setCurrentPhase("exercise");
         toast({
-          title: "Inga fler övningar",
-          description: "Du har hoppat över alla övningar. Gå tillbaka till dem för att slutföra passet.",
+          title: "Alla övningar klara!",
+          description: "Klicka på 'Slutför pass' för att avsluta träningen",
         });
         return;
       }
-      
-      // Ta bort övningen från skipped list om vi navigerar till den
-      if (skippedExercises.includes(nextExerciseIdx)) {
-        setSkippedExercises(prev => prev.filter(idx => idx !== nextExerciseIdx));
-      }
-      
-      setCurrentExerciseIdx(nextExerciseIdx);
-      setCurrentSetIdx(0);
-      setSetProgress({ weight: "", reps: "" });
-      // Rensa bulk state när vi byter övning
-      setBulkState(null);
     } else if (bulkState && bulkState.exerciseIdx === currentExerciseIdx) {
       // Bulk update aktiv: återställ setProgress till bulk-värden för ALLA återstående sets
       setSetProgress({ weight: bulkState.weight, reps: bulkState.reps });
@@ -920,53 +925,40 @@ export default function ActiveSession() {
 
     // Add current exercise to skipped queue
     const newSkippedList = skippedExercises.includes(currentExerciseIdx)
-      ? skippedExercises
+      ? [...skippedExercises] // Copy to avoid mutation issues
       : [...skippedExercises, currentExerciseIdx];
 
     setSkippedExercises(newSkippedList);
-
-    // Find next exercise to navigate to
-    const nextExerciseIdx = getNextExerciseIndex(currentExerciseIdx);
-    
-    if (nextExerciseIdx === null) {
-      // No more exercises - show completion UI
-      toast({
-        title: "Inga fler övningar",
-        description: "Du har hoppat över alla övningar. Gå tillbaka till dem för att slutföra passet.",
-      });
-      return;
-    }
 
     // Persist skipped exercises to backend
     const success = await persistSkipQueue(newSkippedList);
     if (!success) {
       // Rollback local state on failure
-      setSkippedExercises(skippedExercises);
+      setSkippedExercises([...skippedExercises]); // Copy to avoid reference issues
       return;
     }
 
-    // Navigate to next exercise
-    const updatedSkippedList = newSkippedList.filter(idx => idx !== nextExerciseIdx);
-    setSkippedExercises(updatedSkippedList);
+    // Find next incomplete exercise (Solution C with completion-awareness)
+    const nextExercise = findNextIncompleteExercise(currentExerciseIdx);
     
-    setCurrentExerciseIdx(nextExerciseIdx);
-    setCurrentSetIdx(0);
-    setSetProgress({ weight: "", reps: "" });
-    setBulkState(null);
-    setCurrentPhase("exercise");
+    if (nextExercise) {
+      setCurrentExerciseIdx(nextExercise.exerciseIdx);
+      setCurrentSetIdx(0);
+      setSetProgress({ weight: "", reps: "" });
+      setBulkState(null);
+      setCurrentPhase("exercise");
 
-    toast({
-      title: "Övning överhoppad",
-      description: `Du återkommer till ${exercises[currentExerciseIdx]?.exerciseName} senare`,
-    });
-
-    // Update backend with new skipped list (after removing current)
-    try {
-      await apiRequest("PATCH", `/api/sessions/${urlSessionId}/snapshot`, {
-        skippedExercises: updatedSkippedList,
+      toast({
+        title: "Övning överhoppad",
+        description: `Du återkommer till ${exercises[currentExerciseIdx]?.exerciseName} senare`,
       });
-    } catch (error) {
-      console.error("Error updating skipped exercises:", error);
+    } else {
+      // All exercises complete or skipped!
+      setCurrentPhase("exercise");
+      toast({
+        title: "Alla övningar klara!",
+        description: "Klicka på 'Slutför pass' för att avsluta träningen",
+      });
     }
   };
 
@@ -1178,7 +1170,7 @@ export default function ActiveSession() {
                   variant="outline"
                   size="sm"
                   onClick={handleSkipExercise}
-                  disabled={getNextExerciseIndex(currentExerciseIdx) === null}
+                  disabled={currentExerciseIdx + 1 >= exercises.length && skippedExercises.length === 0}
                   className="w-full"
                   data-testid="button-skip-exercise"
                 >
