@@ -118,22 +118,14 @@ export default function SessionComplete() {
     }
   }, [sessionId]);
 
-  if (!session || !exercises) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="text-center">
-          <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Laddar resultat...</p>
-        </div>
-      </div>
-    );
-  }
-
-  // Run validation after loading guard ensures session and exercises exist
-  const validation = validateCompletion(session, exercises);
-
   // Trigger epic confetti celebration ONCE when validation completes successfully
+  // MUST be before early return to satisfy Rules of Hooks
   useEffect(() => {
+    // Guard: only run if data is loaded
+    if (!session || !exercises) return;
+
+    const validation = validateCompletion(session, exercises);
+    
     if (!validation.isComplete || validation.isLoading || confettiTriggered) return;
 
     setConfettiTriggered(true);
@@ -174,7 +166,21 @@ export default function SessionComplete() {
     }, 250);
 
     return () => clearInterval(interval);
-  }, [validation.isComplete, validation.isLoading, confettiTriggered]);
+  }, [session, exercises, confettiTriggered, program, programError, programLoading]);
+
+  if (!session || !exercises) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="text-center">
+          <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Laddar resultat...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Run validation after loading guard ensures session and exercises exist
+  const validation = validateCompletion(session, exercises);
 
   const totalExercises = new Set(exercises.map(e => e.exerciseTitle)).size;
   const totalSets = exercises.length;
