@@ -153,6 +153,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
             await storage.clearUserProgramTemplates(userId);
             await storage.createProgramTemplatesFromDeepSeek(userId, program);
             await storage.incrementProgramGeneration(userId);
+            // Reset pass counter to 1 for new program cycle
+            await storage.updateUserProfile(userId, { currentPassNumber: 1 });
             
             const generationStatus = await workoutGenerationService.canGenerateProgram(userId);
             console.log("[PROFILE UPDATE] Successfully regenerated", program.weekly_sessions.length, "workout templates");
@@ -273,6 +275,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
             workoutData.session_length_minutes
           );
           await storage.createProgramTemplatesFromDeepSeek(userId, program);
+          // Reset pass counter to 1 for new program cycle
+          await storage.updateUserProfile(userId, { currentPassNumber: 1 });
           
           console.log("[ONBOARDING] Successfully generated", program.weekly_sessions.length, "workout templates");
         }
@@ -713,6 +717,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Save new templates to database
       await storage.createProgramTemplatesFromDeepSeek(userId, program);
       
+      // Reset pass counter to 1 for new program cycle
+      await storage.updateUserProfile(userId, { currentPassNumber: 1 });
+      
       // Also save program to gym_programs for selected gym
       const profile = await storage.getUserProfile(userId);
       if (profile?.selectedGymId) {
@@ -976,9 +983,9 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
       const movergyScore = req.body.movergyScore;
       await storage.completeWorkoutSession(req.params.id, movergyScore);
       
-      // Update lastCompletedTemplateId for automatic program rotation
+      // Auto-increment pass number when session completed (1→2→3→4→1)
       if (session.templateId) {
-        await storage.updateLastCompletedTemplate(userId, session.templateId);
+        await storage.incrementPassNumber(userId);
       }
       
       res.json({ success: true });

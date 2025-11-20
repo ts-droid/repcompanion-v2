@@ -363,6 +363,7 @@ export const updateUserProfileSchema = z.object({
   oneRmSquat: z.number().min(0).optional(),
   oneRmLatpull: z.number().min(0).optional(),
   selectedGymId: z.string().nullable().optional(), // Allow clearing/updating selected gym
+  currentPassNumber: z.number().min(1).max(10).optional(), // Automatic pass progression (1→2→3→4→1)
   forceRegenerate: z.boolean().optional(), // Force program regeneration even if settings unchanged
 }).strict();
 

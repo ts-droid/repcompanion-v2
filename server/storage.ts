@@ -197,6 +197,28 @@ export class DatabaseStorage implements IStorage {
     return profile;
   }
 
+  async incrementPassNumber(userId: string): Promise<UserProfile> {
+    const profile = await this.getUserProfile(userId);
+    const templates = await this.getUserProgramTemplates(userId);
+    
+    if (!profile) {
+      throw new Error("Profile not found");
+    }
+    
+    // If no templates exist (e.g., during regeneration), keep at 1
+    if (templates.length === 0) {
+      return this.updateUserProfile(userId, { currentPassNumber: 1 });
+    }
+    
+    const currentPass = profile.currentPassNumber || 1;
+    const totalPasses = templates.length;
+    
+    // Increment and wrap around (1→2→3→4→1)
+    const nextPass = (currentPass % totalPasses) + 1;
+    
+    return this.updateUserProfile(userId, { currentPassNumber: nextPass });
+  }
+
   // ========== Gym operations ==========
   
   async createGym(gymData: InsertGym): Promise<Gym> {
@@ -676,19 +698,18 @@ export class DatabaseStorage implements IStorage {
     const profile = await this.getUserProfile(userId);
     const templates = await this.getUserProgramTemplates(userId);
     
+    // Early return if no templates to avoid modulo by zero
     if (templates.length === 0) {
       return null;
     }
     
-    let nextTemplate: ProgramTemplate;
+    // Use currentPassNumber to determine which template to show (1-based index)
+    const currentPassNumber = profile?.currentPassNumber || 1;
+    const templateIndex = currentPassNumber - 1;
     
-    if (!profile?.lastCompletedTemplateId) {
-      nextTemplate = templates[0];
-    } else {
-      const lastIndex = templates.findIndex(t => t.id === profile.lastCompletedTemplateId);
-      const nextIndex = (lastIndex + 1) % templates.length;
-      nextTemplate = templates[nextIndex];
-    }
+    // Wrap around if pass number exceeds template count
+    const safeIndex = templateIndex % templates.length;
+    const nextTemplate = templates[safeIndex];
     
     const exercises = await this.getTemplateExercises(nextTemplate.id);
     
@@ -931,18 +952,16 @@ export class DatabaseStorage implements IStorage {
     const profile = await this.getUserProfile(userId);
     const templates = await this.getUserProgramTemplates(userId);
     
+    // Early return if no templates to avoid modulo by zero
     if (templates.length === 0) {
       return [];
     }
     
-    let nextTemplateId: string;
-    if (!profile?.lastCompletedTemplateId) {
-      nextTemplateId = templates[0].id;
-    } else {
-      const lastIndex = templates.findIndex(t => t.id === profile.lastCompletedTemplateId);
-      const nextIndex = (lastIndex + 1) % templates.length;
-      nextTemplateId = templates[nextIndex].id;
-    }
+    // Use currentPassNumber to determine next template (1-based index)
+    const currentPassNumber = profile?.currentPassNumber || 1;
+    const nextTemplateIndex = currentPassNumber - 1;
+    const safeIndex = nextTemplateIndex % templates.length;
+    const nextTemplateId = templates[safeIndex]?.id;
     
     const result = await Promise.all(
       templates.map(async (template) => {

@@ -60,6 +60,12 @@ export default function Dashboard() {
     enabled: !!profile,
   });
 
+  // Fetch next template for the smart CTA button
+  const { data: nextTemplate } = useQuery<{ template: ProgramTemplate; exercises: any[] } | null>({
+    queryKey: ["/api/program/next"],
+    enabled: !!profile && !activeSession,
+  });
+
   // Show resume dialog when active session is detected
   useEffect(() => {
     if (activeSession && !showResumeDialog) {
@@ -131,6 +137,36 @@ export default function Dashboard() {
 
   const handlePassClick = (templateId: string, isNext: boolean) => {
     setLocation(`/edit-program/${templateId}`);
+  };
+
+  // Smart CTA: Start next workout or resume active session
+  const handleStartWorkout = async () => {
+    if (activeSession) {
+      // Resume active session
+      handleResumeSession();
+      return;
+    }
+
+    if (!nextTemplate) {
+      toast({
+        title: "Inget program tillgängligt",
+        description: "Generera ett träningsprogram först.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      // Start new session with next template
+      setLocation(`/session/start?templateId=${nextTemplate.template.id}`);
+    } catch (error) {
+      console.error("Error starting workout:", error);
+      toast({
+        title: "Ett fel uppstod",
+        description: "Kunde inte starta träningspass. Försök igen.",
+        variant: "destructive",
+      });
+    }
   };
 
   // Calculate activity percentage
@@ -336,7 +372,82 @@ export default function Dashboard() {
 
       {activeTab === "home" && (
         <>
-          <div className="px-4 pt-4">
+          {/* Smart CTA Card - Start/Resume Training */}
+          <div className="px-4 pt-6">
+            <Card className="border-primary" data-testid="card-main-cta">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  {activeSession ? (
+                    <>
+                      <CheckCircle2 className="w-5 h-5 text-primary" />
+                      Fortsätt ditt pass
+                    </>
+                  ) : nextTemplate ? (
+                    <>
+                      <Sparkles className="w-5 h-5 text-primary" />
+                      Dags att träna!
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-5 h-5 text-primary" />
+                      Kom igång
+                    </>
+                  )}
+                </CardTitle>
+                <CardDescription>
+                  {activeSession ? (
+                    `Du har ett pågående träningspass`
+                  ) : nextTemplate ? (
+                    `${nextTemplate.template.templateName} • ${nextTemplate.exercises.length} övningar`
+                  ) : (
+                    `Generera ditt personliga träningsprogram`
+                  )}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {programTemplates && programTemplates.length > 0 ? (
+                  <Button
+                    className="w-full"
+                    onClick={handleStartWorkout}
+                    data-testid="button-main-cta"
+                  >
+                    {activeSession ? (
+                      <>
+                        <CheckCircle2 className="mr-2 h-4 w-4" />
+                        Fortsätt pass
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="mr-2 h-4 w-4" />
+                        Starta träning
+                      </>
+                    )}
+                  </Button>
+                ) : (
+                  <Button
+                    className="w-full"
+                    onClick={() => generateWorkoutMutation.mutate()}
+                    disabled={generateWorkoutMutation.isPending}
+                    data-testid="button-generate-program"
+                  >
+                    {generateWorkoutMutation.isPending ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin mr-2" />
+                        Genererar...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="mr-2 h-4 w-4" />
+                        Generera program
+                      </>
+                    )}
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="px-4 mt-6">
             <ActivityRecoveryGauges 
               activityPercent={calculateActivityPercent()}
               recoveryPercent={calculateRecoveryPercent()}
@@ -376,7 +487,8 @@ export default function Dashboard() {
       {activeTab === "programs" && (
         <div className="px-4 pt-6">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-bold text-foreground">Dina träningspass</h2>
+            <h2 className="text-lg font-bold text-foreground">Träningscykel</h2>
+            <p className="text-sm text-muted-foreground">Pass {profile?.currentPassNumber || 1}/4</p>
           </div>
           
           {/* Warning if program count doesn't match profile */}
@@ -410,47 +522,56 @@ export default function Dashboard() {
           )}
           
           {programTemplates && programTemplates.length > 0 ? (
-            <div className="grid grid-cols-2 gap-3">
-              {programTemplates.map(({ template, exerciseCount, isNext }) => (
-                <Card 
-                  key={template.id} 
-                  className={`hover-elevate cursor-pointer relative ${isNext ? 'border-primary' : ''}`}
-                  data-testid={`card-pass-${template.templateName}`}
-                  onClick={() => handlePassClick(template.id, isNext)}
-                >
-                  <CardHeader className="pb-3">
-                    {isNext && (
-                      <Badge 
-                        className="absolute top-2 right-2 text-xs"
-                        data-testid="badge-next"
-                      >
-                        Nästa
-                      </Badge>
-                    )}
-                    <CardTitle className="text-lg">
-                      {template.templateName}
-                    </CardTitle>
-                    <CardDescription className="text-sm">
-                      {template.dayOfWeek && (
-                        <span className="font-medium text-foreground" data-testid={`text-day-${template.id}`}>
-                          {getShortDayName(template.dayOfWeek)} • 
-                        </span>
-                      )}{' '}
-                      {exerciseCount} övningar
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <Button 
-                      className="w-full" 
-                      size="sm"
-                      variant={isNext ? "default" : "outline"}
-                      data-testid={`button-start-${template.templateName}`}
-                    >
-                      {isNext ? "Starta nästa pass!" : "Välj pass"}
-                    </Button>
-                  </CardContent>
-                </Card>
-              ))}
+            <div className="space-y-3">
+              {programTemplates.map(({ template, exerciseCount }, idx) => {
+                const passNumber = idx + 1;
+                const isCurrent = passNumber === (profile?.currentPassNumber || 1);
+                
+                return (
+                  <Card 
+                    key={template.id} 
+                    className={`hover-elevate cursor-pointer ${isCurrent ? 'border-primary bg-primary/5' : ''}`}
+                    data-testid={`card-pass-${template.templateName}`}
+                    onClick={() => handlePassClick(template.id, isCurrent)}
+                  >
+                    <CardContent className="pt-4">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-1">
+                            <h3 className="font-bold text-foreground">
+                              {template.templateName}
+                            </h3>
+                            {isCurrent && (
+                              <Badge variant="default" className="text-xs" data-testid="badge-current">
+                                Nästa
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="text-sm text-muted-foreground">
+                            {template.dayOfWeek && (
+                              <span className="font-medium" data-testid={`text-day-${template.id}`}>
+                                {getShortDayName(template.dayOfWeek)} • 
+                              </span>
+                            )}{' '}
+                            {exerciseCount} övningar • {template.estimatedDurationMinutes || 60} min
+                          </p>
+                        </div>
+                        <Button 
+                          variant="ghost" 
+                          size="sm"
+                          data-testid={`button-view-${template.templateName}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setLocation(`/edit-program/${template.id}`);
+                          }}
+                        >
+                          Visa
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
             </div>
           ) : isLoadingTemplates ? (
             <div className="text-center py-12">
