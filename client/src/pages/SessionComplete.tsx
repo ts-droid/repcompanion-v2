@@ -9,6 +9,7 @@ import { PromoCard } from "@/components/PromoCard";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import confetti from "canvas-confetti";
+import celebrationGif from "@assets/Celebration Colorful GIF_1763669703451.gif";
 import type { WorkoutSession, ExerciseLog, ProgramTemplate, ProgramTemplateExercise } from "@shared/schema";
 
 type TemplateWithExercises = ProgramTemplate & {
@@ -62,9 +63,10 @@ export default function SessionComplete() {
 
     const missingExercises: Array<{ title: string; plannedSets: number; completedSets: number }> = [];
 
-    program.exercises.forEach((plannedEx: ProgramTemplateExercise) => {
+    // Match exercises by exerciseOrderIndex (position in template) for accuracy
+    program.exercises.forEach((plannedEx: ProgramTemplateExercise, index: number) => {
       const completedLogs = currentExercises.filter(
-        log => log.exerciseTitle === plannedEx.exerciseName && log.completed === true
+        log => log.exerciseOrderIndex === index && log.completed === true
       );
       const completedSets = completedLogs.length;
       const plannedSets = plannedEx.targetSets;
@@ -209,6 +211,12 @@ export default function SessionComplete() {
               <div className="absolute inset-0 flex items-center justify-center">
                 <Sparkles className="w-20 h-20 text-primary/20 animate-pulse" />
               </div>
+              <img 
+                src={celebrationGif} 
+                alt="Celebration" 
+                className="w-48 h-48 mx-auto mb-4 relative z-10" 
+                data-testid="img-celebration-gif"
+              />
               <Trophy className={`w-16 h-16 text-primary mx-auto mb-3 relative z-10 ${showConfetti ? 'animate-bounce' : ''}`} />
               <h1 className="text-3xl font-bold text-foreground mb-2">Bra jobbat!</h1>
               <p className="text-base text-muted-foreground">

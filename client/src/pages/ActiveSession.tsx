@@ -714,50 +714,6 @@ export default function ActiveSession() {
     return false; // No navigation occurred
   };
 
-  // Play celebration sound with Web Audio API (called from user gesture - click event)
-  const playCelebrationSound = () => {
-    try {
-      const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
-      const now = audioContext.currentTime;
-
-      // Create a fanfare melody with trumpet-like tones
-      const notes = [
-        { freq: 523.25, time: 0.0, duration: 0.15 },    // C5
-        { freq: 659.25, time: 0.15, duration: 0.15 },   // E5
-        { freq: 783.99, time: 0.3, duration: 0.2 },     // G5
-        { freq: 1046.50, time: 0.5, duration: 0.4 },    // C6 (triumphant!)
-      ];
-
-      notes.forEach(note => {
-        const oscillator = audioContext.createOscillator();
-        const gainNode = audioContext.createGain();
-
-        oscillator.connect(gainNode);
-        gainNode.connect(audioContext.destination);
-
-        // Use sawtooth for trumpet-like timbre
-        oscillator.type = 'sawtooth';
-        oscillator.frequency.value = note.freq;
-
-        // Envelope: quick attack, sustained hold, gentle release
-        gainNode.gain.setValueAtTime(0, now + note.time);
-        gainNode.gain.linearRampToValueAtTime(0.3, now + note.time + 0.02);
-        gainNode.gain.linearRampToValueAtTime(0.25, now + note.time + note.duration * 0.7);
-        gainNode.gain.linearRampToValueAtTime(0, now + note.time + note.duration);
-
-        oscillator.start(now + note.time);
-        oscillator.stop(now + note.time + note.duration);
-      });
-
-      // Close audio context after sound finishes to prevent memory leak
-      setTimeout(() => {
-        audioContext.close();
-      }, 1000);
-    } catch (error) {
-      console.log("Could not play celebration sound:", error);
-    }
-  };
-
   const handleCompleteSet = async () => {
     if (!urlSessionId) {
       toast({
@@ -792,21 +748,16 @@ export default function ActiveSession() {
     const nextExercise = isLastSet ? findNextIncompleteExercise(currentExerciseIdx) : null;
     const isFinalSetOfFinalExercise = isLastSet && !nextExercise;
 
-    // Play celebration sound on user gesture (button click) if this is the final set
-    if (isFinalSetOfFinalExercise) {
-      playCelebrationSound();
-    }
-
     // Kolla om värden har ändrats jämfört med föregående set
     const originalWeight = parseFloat(originalValues.weight) || 0;
     const originalReps = parseInt(originalValues.reps) || 0;
     const weightChanged = weight !== originalWeight;
     const repsChanged = reps !== originalReps;
     
-    // Om inga ändringar, bara spara setet (with navigation flag if final)
+    // Om inga ändringar, bara spara setet
     if (!weightChanged && !repsChanged) {
       try {
-        await completeSingleSet(weight, reps, isFinalSetOfFinalExercise);
+        await completeSingleSet(weight, reps);
       } catch (error: any) {
         toast({
           title: "Fel vid sparning",
@@ -818,7 +769,7 @@ export default function ActiveSession() {
     }
     if (isLastSet) {
       try {
-        await completeSingleSet(weight, reps, isFinalSetOfFinalExercise);
+        await completeSingleSet(weight, reps);
       } catch (error: any) {
         toast({
           title: "Fel vid sparning",
@@ -832,7 +783,7 @@ export default function ActiveSession() {
     // Skip bulk update/smart rep dialogs for time-based exercises
     if (isTimeBased) {
       try {
-        await completeSingleSet(weight, reps, isFinalSetOfFinalExercise);
+        await completeSingleSet(weight, reps);
       } catch (error: any) {
         toast({
           title: "Fel vid sparning",
@@ -870,7 +821,7 @@ export default function ActiveSession() {
     // Spara nuvarande set först - avbryt vid error
     let didNavigate = false;
     try {
-      didNavigate = await completeSingleSet(weight, reps, isFinalSetOfFinalExercise);
+      didNavigate = await completeSingleSet(weight, reps);
     } catch (error: any) {
       toast({
         title: "Fel vid sparning av set",
