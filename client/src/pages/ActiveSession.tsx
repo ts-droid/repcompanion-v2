@@ -281,6 +281,13 @@ export default function ActiveSession() {
     },
   });
 
+  // Reset optimistic completion when session changes
+  // This prevents stale completion data from previous sessions/tests
+  // Note: Page refresh automatically resets state via component unmount/remount
+  useEffect(() => {
+    setOptimisticallyCompleted(new Set());
+  }, [urlSessionId]);
+
   // Load skipped exercises from session snapshot on resume
   useEffect(() => {
     if (session?.snapshotData?.skippedExercises) {
