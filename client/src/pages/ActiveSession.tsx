@@ -215,6 +215,7 @@ export default function ActiveSession() {
   const [pendingSetData, setPendingSetData] = useState<{ weight: number; reps: number } | null>(null);
   const [originalValues, setOriginalValues] = useState<{ weight: string; reps: string }>({ weight: "", reps: "" });
   const [plannedValues, setPlannedValues] = useState<{ weight: string; reps: string }>({ weight: "", reps: "" });
+  const [bulkState, setBulkState] = useState<{ weight: string; reps: string; exerciseIdx: number } | null>(null);
 
   const { data: profile } = useQuery<UserProfile>({
     queryKey: ["/api/profile"],
@@ -420,14 +421,19 @@ export default function ActiveSession() {
       }
     } else if (!template && sessionLogs && sessionLogs.length > 0 && urlSessionId) {
       // Resume session without template: build exercises from sessionLogs
+      // Räkna antal sets per övning (både completed och incomplete logs)
       const exerciseMap = new Map<string, any>();
+      const setCountMap = new Map<string, number>();
       
       sessionLogs.forEach((log: any) => {
+        const count = setCountMap.get(log.exerciseTitle) || 0;
+        setCountMap.set(log.exerciseTitle, count + 1);
+        
         if (!exerciseMap.has(log.exerciseTitle)) {
           exerciseMap.set(log.exerciseTitle, {
             exerciseName: log.exerciseTitle,
             exerciseKey: log.exerciseKey,
-            targetSets: log.setNumber,
+            targetSets: 1, // Will be updated below
             targetReps: log.reps || "",
             targetWeight: log.weight || null,
             orderIndex: exerciseMap.size,
@@ -435,10 +441,12 @@ export default function ActiveSession() {
             muscles: [],
             notes: null,
           });
-        } else {
-          const existing = exerciseMap.get(log.exerciseTitle);
-          existing.targetSets = Math.max(existing.targetSets, log.setNumber);
         }
+      });
+      
+      // Uppdatera targetSets med faktiskt antal logs per övning
+      exerciseMap.forEach((exercise, title) => {
+        exercise.targetSets = setCountMap.get(title) || 1;
       });
       
       const rebuiltExercises = Array.from(exerciseMap.values());
@@ -507,8 +515,11 @@ export default function ActiveSession() {
       setSetProgress({ weight, reps });
       setOriginalValues({ weight, reps }); // Bara första gången för övningen
       setPlannedValues({ weight, reps }); // Planned values från template
+      // Rensa bulk state när övning ändras
+      setBulkState(null);
     }
   }, [currentExerciseIdx, exercises]);
+
 
   const completeSingleSet = async (weight: number, reps: number) => {
     if (!urlSessionId) {
@@ -707,6 +718,13 @@ export default function ActiveSession() {
         
         // Uppdatera även setProgress så nästa set visar rätt värden direkt
         setSetProgress({ weight: weight.toString(), reps: updatedReps.toString() });
+        
+        // Spara bulk state för att propagera till ALLA återstående sets i denna övning
+        setBulkState({ 
+          weight: weight.toString(), 
+          reps: updatedReps.toString(),
+          exerciseIdx: currentExerciseIdx 
+        });
 
         // Rensa pending data och stäng dialog
         setPendingSetData(null);
@@ -732,6 +750,8 @@ export default function ActiveSession() {
       }
     } else {
       // Användaren valde att inte uppdatera alla sets
+      // Rensa bulk state (ingen propagation)
+      setBulkState(null);
       setPendingSetData(null);
       setShowBulkUpdateDialog(false);
       setShowSmartRepDialog(false);
@@ -752,6 +772,11 @@ export default function ActiveSession() {
       setCurrentExerciseIdx(nextExerciseIdx);
       setCurrentSetIdx(0);
       setSetProgress({ weight: "", reps: "" });
+      // Rensa bulk state när vi byter övning
+      setBulkState(null);
+    } else if (bulkState && bulkState.exerciseIdx === currentExerciseIdx) {
+      // Bulk update aktiv: återställ setProgress till bulk-värden för ALLA återstående sets
+      setSetProgress({ weight: bulkState.weight, reps: bulkState.reps });
     }
     setCurrentPhase("exercise");
   };
@@ -770,6 +795,11 @@ export default function ActiveSession() {
       setCurrentExerciseIdx(nextExerciseIdx);
       setCurrentSetIdx(0);
       setSetProgress({ weight: "", reps: "" });
+      // Rensa bulk state när vi byter övning
+      setBulkState(null);
+    } else if (bulkState && bulkState.exerciseIdx === currentExerciseIdx) {
+      // Bulk update aktiv: återställ setProgress till bulk-värden för ALLA återstående sets
+      setSetProgress({ weight: bulkState.weight, reps: bulkState.reps });
     }
     setCurrentPhase("exercise");
   };
@@ -904,8 +934,8 @@ export default function ActiveSession() {
 
       {currentPhase === "rest" ? (
         <div className="px-4 pt-6">
-          {restType === "exercise" && currentExerciseIdx + 1 >= exercises.length ? (
-            // Alla övningar klara - visa "Slutför pass" knapp
+          {completedSets >= totalSets ? (
+            // Alla sets klara - visa "Slutför pass" knapp
             <div className="text-center">
               <div className="mb-6">
                 <Trophy className="w-16 h-16 text-primary mx-auto mb-4" />
