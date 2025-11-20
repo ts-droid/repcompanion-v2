@@ -936,7 +936,7 @@ export default function ActiveSession() {
         <div className="px-4 pb-4">
           <Progress value={progressPercentage} className="h-2" data-testid="progress-session" />
           <p className="text-xs text-muted-foreground mt-2 text-center">
-            Set {completedSets + 1} av {totalSets} totalt
+            Set {Math.min(completedSets + 1, totalSets)} av {totalSets} totalt
           </p>
         </div>
       </div>
