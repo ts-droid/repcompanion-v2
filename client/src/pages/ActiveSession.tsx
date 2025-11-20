@@ -283,9 +283,15 @@ export default function ActiveSession() {
   // Load skipped exercises from session snapshot on resume
   useEffect(() => {
     if (session?.snapshotData?.skippedExercises) {
-      setSkippedExercises(session.snapshotData.skippedExercises);
+      // Validate: must be array of finite numbers
+      const skipped = session.snapshotData.skippedExercises;
+      if (Array.isArray(skipped) && skipped.every(idx => Number.isFinite(idx))) {
+        // Bounds check: only include indices within exercise list
+        const validSkipped = skipped.filter(idx => idx >= 0 && idx < exercises.length);
+        setSkippedExercises(validSkipped);
+      }
     }
-  }, [session]);
+  }, [session, exercises.length]);
 
   useEffect(() => {
     // Skip validation if resuming an existing session
@@ -842,14 +848,53 @@ export default function ActiveSession() {
     setCurrentPhase("exercise");
   };
 
-  const handleSkipRest = () => {
+  // Shared function to persist skip queue to backend
+  const persistSkipQueue = async (skippedList: number[]) => {
+    if (!urlSessionId) return false;
+    
+    try {
+      await apiRequest("PATCH", `/api/sessions/${urlSessionId}/snapshot`, {
+        skippedExercises: skippedList,
+      });
+      return true;
+    } catch (error) {
+      console.error("Error saving skipped exercises:", error);
+      toast({
+        title: "Kunde inte spara",
+        description: "Hoppade övningar kunde inte sparas. Försök igen.",
+        variant: "destructive",
+      });
+      return false;
+    }
+  };
+
+  const handleSkipRest = async () => {
     if (restType === "exercise") {
-      // Hoppa över övningspaus - använd smart navigation
+      // Hoppa över övningspaus - lägg till i skip queue och använd smart navigation
+      const newSkippedList = skippedExercises.includes(currentExerciseIdx)
+        ? skippedExercises
+        : [...skippedExercises, currentExerciseIdx];
+      
+      setSkippedExercises(newSkippedList);
+      
+      // Persist to backend - block navigation if fails
+      const success = await persistSkipQueue(newSkippedList);
+      if (!success) {
+        // Rollback local state and stay on current exercise
+        setSkippedExercises(skippedExercises);
+        setCurrentPhase("exercise"); // End rest phase but stay on exercise
+        return;
+      }
+      
       const nextExerciseIdx = getNextExerciseIndex(currentExerciseIdx);
       
       if (nextExerciseIdx === null) {
         // Inga fler övningar - lås upp UI så "Slutför pass" knapp kan visas
         setCurrentPhase("exercise");
+        toast({
+          title: "Inga fler övningar",
+          description: "Du har hoppat över alla övningar. Gå tillbaka till dem för att slutföra passet.",
+        });
         return;
       }
       
@@ -893,13 +938,11 @@ export default function ActiveSession() {
     }
 
     // Persist skipped exercises to backend
-    try {
-      await apiRequest("PATCH", `/api/sessions/${urlSessionId}/snapshot`, {
-        skippedExercises: newSkippedList,
-      });
-    } catch (error) {
-      console.error("Error saving skipped exercises:", error);
-      // Continue anyway - local state is updated
+    const success = await persistSkipQueue(newSkippedList);
+    if (!success) {
+      // Rollback local state on failure
+      setSkippedExercises(skippedExercises);
+      return;
     }
 
     // Navigate to next exercise
