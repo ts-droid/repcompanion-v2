@@ -1080,7 +1080,9 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
   app.post("/api/exercises", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
+      console.log("[DEBUG] POST /api/exercises req.body:", JSON.stringify(req.body, null, 2));
       const validatedData = insertExerciseLogSchema.parse(req.body);
+      console.log("[DEBUG] After Zod validation:", JSON.stringify(validatedData, null, 2));
       
       const session = await storage.getWorkoutSession(validatedData.workoutSessionId);
       if (!session) {
