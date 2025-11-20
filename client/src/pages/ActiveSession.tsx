@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { ChevronLeft, Clock, Dumbbell, Target, TrendingUp, Plus, PlayCircle, Trophy, CheckCircle } from "lucide-react";
@@ -390,34 +390,34 @@ export default function ActiveSession() {
       });
       setPlaceholderLogIds(placeholders);
       
-      // Återställ progress (currentExerciseIdx och currentSetIdx) från completed logs
-      // Hitta sista completed log för att fortsätta därifrån
-      const completedLogs = sessionLogs.filter((log: any) => log.completed);
-      if (completedLogs.length > 0) {
-        // Sortera efter createdAt för att hitta senaste
-        const sortedLogs = [...completedLogs].sort((a: any, b: any) => 
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-        );
-        const lastLog = sortedLogs[0];
+      // Återställ progress (currentExerciseIdx och currentSetIdx) baserat på TEMPLATE-ORDNING
+      // Hitta första övning med incomplete sets istället för sista completed log
+      let foundIncomplete = false;
+      for (let exerciseIdx = 0; exerciseIdx < exercisesWithAdjustedSets.length; exerciseIdx++) {
+        const exercise = exercisesWithAdjustedSets[exerciseIdx];
         
-        // Hitta övning baserat på exerciseTitle
-        const exerciseIdx = exercisesWithAdjustedSets.findIndex(
-          (ex: ProgramTemplateExercise) => ex.exerciseName === lastLog.exerciseTitle
+        // Hitta ALLA logs (både completed och incomplete) för denna övning
+        const allLogsForExercise = sessionLogs.filter(
+          (log: any) => log.exerciseTitle === exercise.exerciseName
         );
         
-        if (exerciseIdx >= 0) {
-          const exercise = exercisesWithAdjustedSets[exerciseIdx];
-          // Kolla om vi är klara med denna övning
-          if (lastLog.setNumber >= exercise.targetSets) {
-            // Gå till nästa övning
-            setCurrentExerciseIdx(Math.min(exerciseIdx + 1, exercisesWithAdjustedSets.length - 1));
-            setCurrentSetIdx(0);
-          } else {
-            // Fortsätt på nästa set i samma övning
-            setCurrentExerciseIdx(exerciseIdx);
-            setCurrentSetIdx(lastLog.setNumber);
-          }
+        // Räkna endast completed logs för att hitta nästa set
+        const completedLogsForExercise = allLogsForExercise.filter((log: any) => log.completed);
+        
+        // Om inte alla sets är completed, sätt currentExerciseIdx här
+        if (completedLogsForExercise.length < exercise.targetSets) {
+          setCurrentExerciseIdx(exerciseIdx);
+          // currentSetIdx = antal completed sets (0-indexed, så nästa incomplete set)
+          setCurrentSetIdx(completedLogsForExercise.length);
+          foundIncomplete = true;
+          break;
         }
+      }
+      
+      // Om alla övningar är kompletta, sätt till sista övningen
+      if (!foundIncomplete && exercisesWithAdjustedSets.length > 0) {
+        setCurrentExerciseIdx(exercisesWithAdjustedSets.length - 1);
+        setCurrentSetIdx(exercisesWithAdjustedSets[exercisesWithAdjustedSets.length - 1].targetSets);
       }
     } else if (!template && sessionLogs && sessionLogs.length > 0 && urlSessionId) {
       // Resume session without template: build exercises from sessionLogs
@@ -505,9 +505,16 @@ export default function ActiveSession() {
   }, [template, sessionLogs, urlSessionId]);
 
   // Effekt för att sätta initial values när övning ändras
+  // Använd en ref för att tracka tidigare exerciseIdx och undvika reset vid exercise rebuild
+  const prevExerciseIdxRef = useRef<number>(currentExerciseIdx);
+  
   useEffect(() => {
     const currentExercise = exercises[currentExerciseIdx];
-    if (currentExercise) {
+    const exerciseChanged = prevExerciseIdxRef.current !== currentExerciseIdx;
+    prevExerciseIdxRef.current = currentExerciseIdx;
+    
+    if (currentExercise && exerciseChanged) {
+      // Återställ bara till template-värden när övning FAKTISKT ändras
       const weight = currentExercise.targetWeight !== null && currentExercise.targetWeight !== undefined 
         ? currentExercise.targetWeight.toString() 
         : "";
@@ -765,7 +772,8 @@ export default function ActiveSession() {
       
       // Kolla om nästa övning finns
       if (nextExerciseIdx >= exercises.length) {
-        // Inga fler övningar - visa "Slutför pass" knapp istället för att auto-navigera
+        // Inga fler övningar - lås upp UI så "Slutför pass" knapp kan visas
+        setCurrentPhase("exercise");
         return;
       }
       
@@ -788,7 +796,8 @@ export default function ActiveSession() {
       
       // Kolla om nästa övning finns
       if (nextExerciseIdx >= exercises.length) {
-        // Inga fler övningar - visa "Slutför pass" knapp istället för att auto-navigera
+        // Inga fler övningar - lås upp UI så "Slutför pass" knapp kan visas
+        setCurrentPhase("exercise");
         return;
       }
       
