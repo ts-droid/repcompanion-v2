@@ -1133,10 +1133,10 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
     reps: z.number().optional(),
   });
 
-  app.post("/api/sessions/:sessionId/exercises/:exerciseTitle/bulk-update", isAuthenticatedOrDev, async (req: any, res) => {
+  app.post("/api/sessions/:sessionId/exercises/:exerciseOrderIndex/bulk-update", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const { sessionId, exerciseTitle } = req.params;
+      const { sessionId, exerciseOrderIndex } = req.params;
       
       const session = await storage.getWorkoutSession(sessionId);
       if (!session) {
@@ -1154,7 +1154,12 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
         return res.status(400).json({ message: "At least one of weight or reps must be provided" });
       }
       
-      await storage.bulkUpdateExerciseLogs(sessionId, decodeURIComponent(exerciseTitle), validatedData);
+      const orderIndex = parseInt(exerciseOrderIndex, 10);
+      if (isNaN(orderIndex) || orderIndex < 0) {
+        return res.status(400).json({ message: "Invalid exercise order index" });
+      }
+      
+      await storage.bulkUpdateExerciseLogs(sessionId, orderIndex, validatedData);
       res.json({ success: true });
     } catch (error) {
       if (error instanceof ZodError) {

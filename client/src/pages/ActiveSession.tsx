@@ -273,8 +273,8 @@ export default function ActiveSession() {
   });
 
   const bulkUpdateExerciseLogsMutation = useMutation({
-    mutationFn: async ({ sessionId, exerciseTitle, data }: { sessionId: string; exerciseTitle: string; data: { weight?: number; reps?: number } }) => {
-      return apiRequest("POST", `/api/sessions/${sessionId}/exercises/${encodeURIComponent(exerciseTitle)}/bulk-update`, data);
+    mutationFn: async ({ sessionId, exerciseOrderIndex, data }: { sessionId: string; exerciseOrderIndex: number; data: { weight?: number; reps?: number } }) => {
+      return apiRequest("POST", `/api/sessions/${sessionId}/exercises/${exerciseOrderIndex}/bulk-update`, data);
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: [`/api/sessions/${variables.sessionId}/exercises`] });
@@ -575,8 +575,10 @@ export default function ActiveSession() {
     if (!sessionLogs || !exercises[exerciseIdx]) return false;
     
     const exercise = exercises[exerciseIdx];
+    // Match by exerciseOrderIndex (position in template) instead of exerciseTitle
+    // This prevents logs from other exercises with same name from being counted
     const completedLogsForExercise = sessionLogs.filter(
-      (log: any) => log.exerciseTitle === exercise.exerciseName && log.completed === true
+      (log: any) => log.exerciseOrderIndex === exerciseIdx && log.completed === true
     );
     
     return completedLogsForExercise.length >= exercise.targetSets;
@@ -621,6 +623,7 @@ export default function ActiveSession() {
         workoutSessionId: urlSessionId,
         exerciseKey: `${currentExercise.exerciseName.toLowerCase().replace(/\s+/g, '-')}-${currentSetIdx}`,
         exerciseTitle: currentExercise.exerciseName,
+        exerciseOrderIndex: currentExerciseIdx, // Track exercise position in template
         setNumber,
         reps,
         weight,
@@ -773,8 +776,8 @@ export default function ActiveSession() {
     // Om användaren valde att uppdatera alla sets
     if (applyToAll) {
       try {
-        // Använd exerciseTitle för bulk update (inte exerciseKey som är per-set)
-        const exerciseTitle = currentExercise.exerciseName;
+        // Use exerciseOrderIndex for bulk update (position in template)
+        const exerciseOrderIndex = currentExerciseIdx;
         
         // Om smart dialog och användaren vill behålla planerade reps, använd plannedValues
         // Annars skicka både weight och reps som användes
@@ -784,7 +787,7 @@ export default function ActiveSession() {
         
         await bulkUpdateExerciseLogsMutation.mutateAsync({
           sessionId: urlSessionId,
-          exerciseTitle,
+          exerciseOrderIndex,
           data: updateData,
         });
 
@@ -993,6 +996,7 @@ export default function ActiveSession() {
         workoutSessionId: urlSessionId,
         exerciseKey: `${currentExercise.exerciseName.toLowerCase().replace(/\s+/g, '-')}-${newSetNumber}`,
         exerciseTitle: currentExercise.exerciseName,
+        exerciseOrderIndex: currentExerciseIdx, // Track exercise position in template
         setNumber: newSetNumber,
         reps: 0,
         weight: 0,

@@ -159,6 +159,7 @@ export const exerciseLogs = pgTable("exercise_logs", {
   workoutSessionId: varchar("workout_session_id").notNull().references(() => workoutSessions.id, { onDelete: "cascade" }),
   exerciseKey: varchar("exercise_key", { length: 50 }).notNull(),
   exerciseTitle: text("exercise_title").notNull(),
+  exerciseOrderIndex: integer("exercise_order_index").notNull(), // Position in template (0, 1, 2, 3...)
   setNumber: integer("set_number").notNull(),
   weight: integer("weight"),
   reps: integer("reps"),
