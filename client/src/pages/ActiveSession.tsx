@@ -910,14 +910,18 @@ export default function ActiveSession() {
   };
 
   const handleRestComplete = () => {
+    console.log("[DEBUG] handleRestComplete called, restType:", restType, "currentExerciseIdx:", currentExerciseIdx);
     if (restType === "exercise") {
       // Set ref to prevent useEffect race condition
       isNavigatingBetweenExercises.current = true;
+      console.log("[DEBUG] handleRestComplete: Set isNavigatingBetweenExercises.current = true");
       
       // Find next incomplete exercise (Solution C with completion-awareness)
       const nextExercise = findNextIncompleteExercise(currentExerciseIdx);
+      console.log("[DEBUG] handleRestComplete: findNextIncompleteExercise returned:", nextExercise);
       
       if (nextExercise) {
+        console.log("[DEBUG] handleRestComplete: Setting currentExerciseIdx to", nextExercise.exerciseIdx);
         setCurrentExerciseIdx(nextExercise.exerciseIdx);
         setCurrentSetIdx(0);
         setSetProgress({ weight: "", reps: "" });
@@ -936,10 +940,12 @@ export default function ActiveSession() {
       // Bulk update aktiv: återställ setProgress till bulk-värden för ALLA återstående sets
       setSetProgress({ weight: bulkState.weight, reps: bulkState.reps });
     }
+    console.log("[DEBUG] handleRestComplete: Setting currentPhase to 'exercise'");
     setCurrentPhase("exercise");
     
     // Reset ref after state updates are complete
     setTimeout(() => {
+      console.log("[DEBUG] handleRestComplete: Timeout expired, setting isNavigatingBetweenExercises.current = false");
       isNavigatingBetweenExercises.current = false;
     }, 100);
   };
@@ -994,14 +1000,18 @@ export default function ActiveSession() {
   };
 
   const handleSkipRest = async () => {
+    console.log("[DEBUG] handleSkipRest called, restType:", restType, "currentExerciseIdx:", currentExerciseIdx);
     if (restType === "exercise") {
       // Set ref to prevent useEffect race condition
       isNavigatingBetweenExercises.current = true;
+      console.log("[DEBUG] Set isNavigatingBetweenExercises.current = true");
       
       // Find next incomplete exercise (Solution C with completion-awareness)
       const nextExercise = findNextIncompleteExercise(currentExerciseIdx);
+      console.log("[DEBUG] handleSkipRest: findNextIncompleteExercise returned:", nextExercise);
       
       if (nextExercise) {
+        console.log("[DEBUG] handleSkipRest: Setting currentExerciseIdx to", nextExercise.exerciseIdx);
         setCurrentExerciseIdx(nextExercise.exerciseIdx);
         setCurrentSetIdx(0);
         setSetProgress({ weight: "", reps: "" });
@@ -1020,10 +1030,12 @@ export default function ActiveSession() {
       // Bulk update aktiv: återställ setProgress till bulk-värden för ALLA återstående sets
       setSetProgress({ weight: bulkState.weight, reps: bulkState.reps });
     }
+    console.log("[DEBUG] handleSkipRest: Setting currentPhase to 'exercise'");
     setCurrentPhase("exercise");
     
     // Reset ref after state updates are complete
     setTimeout(() => {
+      console.log("[DEBUG] Timeout expired, setting isNavigatingBetweenExercises.current = false");
       isNavigatingBetweenExercises.current = false;
     }, 100);
   };
