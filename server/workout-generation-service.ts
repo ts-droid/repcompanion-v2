@@ -183,7 +183,7 @@ Tillgänglig utrustning: ${equipmentList}
 
     // Add filtered exercises list if available (improves AI matching)
     if (data.filtered_exercises && data.filtered_exercises.length > 0) {
-      prompt += `\nTillgängliga övningar (${data.filtered_exercises.length} st - använd dessa namn exakt):\n`;
+      prompt += `\nTillgängliga övningar (${data.filtered_exercises.length} st - ALLA NAMN ÄR PÅ ENGELSKA, använd dessa exakt):\n`;
       prompt += data.filtered_exercises.join(', ') + '\n';
     } else {
       // No filtered exercises - AI will generate based on equipment list only
@@ -219,8 +219,9 @@ Tillgänglig utrustning: ${equipmentList}
 6. I slutet: Ge 2–3 korta, individanpassade råd om t.ex. återhämtning, sömn, progression, eller tekniktips.
 
 **Regler:**
-- **KRITISKT**: Använd ENDAST övningar från listan "Tillgängliga övningar" ovan. Använd de exakta namnen som anges.
-- **KRITISKT**: Alla övningsnamn MÅSTE vara på ENGELSKA (t.ex. "Bench Press", "Squat", "Deadlift")
+- **KRITISKT**: Använd ENDAST övningar från listan "Tillgängliga övningar" ovan. Använd de exakta engelska namnen som anges i listan.
+- **KRITISKT**: Alla övningsnamn MÅSTE vara på ENGELSKA och exakt matcha namnen i listan (t.ex. "Bench Press", "Squat", "Deadlift", "Cable Row")
+- **KRITISKT**: ALDRIG använda svenska övningsnamn (t.ex. INTE "Bänkpress", "Skivstångs bänkpress", "Marklyft" - använd engelska motsvarigheter från listan)
 - Använd endast angiven utrustning.
 - Följ användarens träningsfördelning i schemat.
 - Anpassa volym och intensitet efter träningsnivå.

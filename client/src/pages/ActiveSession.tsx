@@ -510,10 +510,18 @@ export default function ActiveSession() {
   
   useEffect(() => {
     const currentExercise = exercises[currentExerciseIdx];
+    
+    // Returnera tidigt om exercise inte finns än (data fortfarande laddar)
+    if (!currentExercise) {
+      return;
+    }
+    
     const exerciseChanged = prevExerciseIdxRef.current !== currentExerciseIdx;
+    
+    // Uppdatera ref BARA efter vi vet att exercise finns
     prevExerciseIdxRef.current = currentExerciseIdx;
     
-    if (currentExercise && exerciseChanged) {
+    if (exerciseChanged) {
       // Återställ bara till template-värden när övning FAKTISKT ändras
       const weight = currentExercise.targetWeight !== null && currentExercise.targetWeight !== undefined 
         ? currentExercise.targetWeight.toString() 
