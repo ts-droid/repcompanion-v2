@@ -61,7 +61,9 @@ export default function SessionComplete() {
     const missingExercises: Array<{ title: string; plannedSets: number; completedSets: number }> = [];
 
     program.exercises.forEach((plannedEx: ProgramTemplateExercise) => {
-      const completedLogs = currentExercises.filter(log => log.exerciseTitle === plannedEx.exerciseName);
+      const completedLogs = currentExercises.filter(
+        log => log.exerciseTitle === plannedEx.exerciseName && log.completed === true
+      );
       const completedSets = completedLogs.length;
       const plannedSets = plannedEx.targetSets;
 
@@ -282,7 +284,7 @@ export default function SessionComplete() {
             if (validation.isComplete) {
               completeSessionMutation.mutate();
             } else if (!validation.isLoading) {
-              setLocation(`/session/${sessionId}?templateId=${session.templateId}`);
+              setLocation(`/session/active?sessionId=${sessionId}`);
             }
           }}
           disabled={validation.isLoading || (validation.isComplete && completeSessionMutation.isPending)}

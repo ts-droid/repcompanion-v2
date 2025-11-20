@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { ChevronLeft, Clock, Dumbbell, Target, TrendingUp, Plus, PlayCircle } from "lucide-react";
+import { ChevronLeft, Clock, Dumbbell, Target, TrendingUp, Plus, PlayCircle, Trophy, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -559,11 +559,10 @@ export default function ActiveSession() {
     setOriginalValues({ weight: weight.toString(), reps: reps.toString() });
 
     const isLastSet = currentSetIdx >= (currentExercise.targetSets - 1);
-    const isLastExercise = currentExerciseIdx >= exercises.length - 1;
 
-    if (isLastSet && isLastExercise) {
-      setLocation(`/session/complete?id=${urlSessionId}`);
-    } else if (isLastSet) {
+    // Navigation: Aldrig automatiskt till /session/complete (race condition risk)
+    // Användaren ser istället "Slutför pass" knapp när alla sets är klara
+    if (isLastSet) {
       // Sista setet i övning - 120 sek paus innan nästa övning
       setRestType("exercise");
       setCurrentPhase("rest");
@@ -702,7 +701,14 @@ export default function ActiveSession() {
           data: updateData,
         });
 
-        // Vid framgång, rensa pending data och stäng dialog
+        // Vid framgång, uppdatera både originalValues OCH setProgress för nästa set
+        const updatedReps = keepOriginalReps ? (parseInt(plannedValues.reps) || reps) : reps;
+        setOriginalValues({ weight: weight.toString(), reps: updatedReps.toString() });
+        
+        // Uppdatera även setProgress så nästa set visar rätt värden direkt
+        setSetProgress({ weight: weight.toString(), reps: updatedReps.toString() });
+
+        // Rensa pending data och stäng dialog
         setPendingSetData(null);
         setShowBulkUpdateDialog(false);
         setShowSmartRepDialog(false);
@@ -739,8 +745,7 @@ export default function ActiveSession() {
       
       // Kolla om nästa övning finns
       if (nextExerciseIdx >= exercises.length) {
-        // Inga fler övningar - gå till session complete
-        setLocation(`/session/complete?id=${urlSessionId}`);
+        // Inga fler övningar - visa "Slutför pass" knapp istället för att auto-navigera
         return;
       }
       
@@ -758,8 +763,7 @@ export default function ActiveSession() {
       
       // Kolla om nästa övning finns
       if (nextExerciseIdx >= exercises.length) {
-        // Inga fler övningar - gå till session complete
-        setLocation(`/session/complete?id=${urlSessionId}`);
+        // Inga fler övningar - visa "Slutför pass" knapp istället för att auto-navigera
         return;
       }
       
@@ -768,6 +772,11 @@ export default function ActiveSession() {
       setSetProgress({ weight: "", reps: "" });
     }
     setCurrentPhase("exercise");
+  };
+
+  const handleFinishSession = () => {
+    if (!urlSessionId) return;
+    setLocation(`/session/complete?id=${urlSessionId}`);
   };
 
   const handleAddExtraSet = async () => {
@@ -895,17 +904,41 @@ export default function ActiveSession() {
 
       {currentPhase === "rest" ? (
         <div className="px-4 pt-6">
-          <div className="text-center mb-6">
-            <h2 className="text-2xl font-bold">Bra jobbat!</h2>
-            <p className="text-muted-foreground mt-1">
-              {restType === "exercise" ? "Vila innan nästa övning" : "Vila innan nästa set"}
-            </p>
-          </div>
-          <RestTimer 
-            restTime={restType === "exercise" ? 120 : (profile?.restTime || 90)} 
-            onComplete={handleRestComplete}
-            onSkip={handleSkipRest}
-          />
+          {restType === "exercise" && currentExerciseIdx + 1 >= exercises.length ? (
+            // Alla övningar klara - visa "Slutför pass" knapp
+            <div className="text-center">
+              <div className="mb-6">
+                <Trophy className="w-16 h-16 text-primary mx-auto mb-4" />
+                <h2 className="text-2xl font-bold">Alla övningar klara!</h2>
+                <p className="text-muted-foreground mt-2">
+                  Du har genomfört alla {exercises.length} övningar och {totalSets} sets
+                </p>
+              </div>
+              <Button
+                size="lg"
+                className="w-full"
+                onClick={handleFinishSession}
+                data-testid="button-finish-session"
+              >
+                <CheckCircle className="mr-2 h-5 w-5" />
+                Slutför träningspass
+              </Button>
+            </div>
+          ) : (
+            <>
+              <div className="text-center mb-6">
+                <h2 className="text-2xl font-bold">Bra jobbat!</h2>
+                <p className="text-muted-foreground mt-1">
+                  {restType === "exercise" ? "Vila innan nästa övning" : "Vila innan nästa set"}
+                </p>
+              </div>
+              <RestTimer 
+                restTime={restType === "exercise" ? 120 : (profile?.restTime || 90)} 
+                onComplete={handleRestComplete}
+                onSkip={handleSkipRest}
+              />
+            </>
+          )}
         </div>
       ) : (
         <div className="px-4 pt-6">
@@ -1107,9 +1140,9 @@ export default function ActiveSession() {
           <AlertDialog open={showBulkUpdateDialog} onOpenChange={setShowBulkUpdateDialog}>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Uppdatera andra set?</AlertDialogTitle>
+                <AlertDialogTitle>Uppdatera återstående set?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Vill du uppdatera dina andra set med samma värden (vikt & reps)?
+                  Vill du tillämpa dessa värden på alla återstående set för denna övning i detta pass?
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
