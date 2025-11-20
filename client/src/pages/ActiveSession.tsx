@@ -216,6 +216,7 @@ export default function ActiveSession() {
   const [originalValues, setOriginalValues] = useState<{ weight: string; reps: string }>({ weight: "", reps: "" });
   const [plannedValues, setPlannedValues] = useState<{ weight: string; reps: string }>({ weight: "", reps: "" });
   const [bulkState, setBulkState] = useState<{ weight: string; reps: string; exerciseIdx: number } | null>(null);
+  const [skippedExercises, setSkippedExercises] = useState<number[]>([]);
 
   const { data: profile } = useQuery<UserProfile>({
     queryKey: ["/api/profile"],
@@ -536,6 +537,39 @@ export default function ActiveSession() {
   }, [currentExerciseIdx, exercises]);
 
 
+  // Helper: Check if an exercise has all sets completed
+  const isExerciseComplete = (exerciseIdx: number): boolean => {
+    if (!sessionLogs || !exercises[exerciseIdx]) return false;
+    
+    const exercise = exercises[exerciseIdx];
+    const completedLogsForExercise = sessionLogs.filter(
+      (log: any) => log.exerciseTitle === exercise.exerciseName && log.completed === true
+    );
+    
+    return completedLogsForExercise.length >= exercise.targetSets;
+  };
+
+  // Helper: Find next exercise to navigate to
+  // Priority: 1) Skipped exercises that aren't complete, 2) Next template exercise that isn't complete
+  const getNextExerciseIndex = (fromIndex: number): number | null => {
+    // First, check if there are any skipped exercises that aren't complete
+    for (const skippedIdx of skippedExercises) {
+      if (!isExerciseComplete(skippedIdx)) {
+        return skippedIdx;
+      }
+    }
+    
+    // Then, find next exercise in template order that isn't complete
+    for (let i = fromIndex + 1; i < exercises.length; i++) {
+      if (!isExerciseComplete(i)) {
+        return i;
+      }
+    }
+    
+    // No more exercises to do
+    return null;
+  };
+
   const completeSingleSet = async (weight: number, reps: number) => {
     if (!urlSessionId) {
       throw new Error("Session saknas");
@@ -775,14 +809,18 @@ export default function ActiveSession() {
 
   const handleRestComplete = () => {
     if (restType === "exercise") {
-      // Efter övningspaus - gå till nästa övning
-      const nextExerciseIdx = currentExerciseIdx + 1;
+      // Efter övningspaus - använd smart navigation
+      const nextExerciseIdx = getNextExerciseIndex(currentExerciseIdx);
       
-      // Kolla om nästa övning finns
-      if (nextExerciseIdx >= exercises.length) {
+      if (nextExerciseIdx === null) {
         // Inga fler övningar - lås upp UI så "Slutför pass" knapp kan visas
         setCurrentPhase("exercise");
         return;
+      }
+      
+      // Ta bort övningen från skipped list om vi navigerar till den
+      if (skippedExercises.includes(nextExerciseIdx)) {
+        setSkippedExercises(prev => prev.filter(idx => idx !== nextExerciseIdx));
       }
       
       setCurrentExerciseIdx(nextExerciseIdx);
@@ -799,14 +837,18 @@ export default function ActiveSession() {
 
   const handleSkipRest = () => {
     if (restType === "exercise") {
-      // Hoppa över övningspaus - gå till nästa övning
-      const nextExerciseIdx = currentExerciseIdx + 1;
+      // Hoppa över övningspaus - använd smart navigation
+      const nextExerciseIdx = getNextExerciseIndex(currentExerciseIdx);
       
-      // Kolla om nästa övning finns
-      if (nextExerciseIdx >= exercises.length) {
+      if (nextExerciseIdx === null) {
         // Inga fler övningar - lås upp UI så "Slutför pass" knapp kan visas
         setCurrentPhase("exercise");
         return;
+      }
+      
+      // Ta bort övningen från skipped list om vi navigerar till den
+      if (skippedExercises.includes(nextExerciseIdx)) {
+        setSkippedExercises(prev => prev.filter(idx => idx !== nextExerciseIdx));
       }
       
       setCurrentExerciseIdx(nextExerciseIdx);
@@ -819,6 +861,44 @@ export default function ActiveSession() {
       setSetProgress({ weight: bulkState.weight, reps: bulkState.reps });
     }
     setCurrentPhase("exercise");
+  };
+
+  const handleSkipExercise = () => {
+    // Add current exercise to skipped queue
+    setSkippedExercises(prev => {
+      if (prev.includes(currentExerciseIdx)) {
+        return prev; // Already skipped
+      }
+      return [...prev, currentExerciseIdx];
+    });
+
+    // Find next exercise to navigate to
+    const nextExerciseIdx = getNextExerciseIndex(currentExerciseIdx);
+    
+    if (nextExerciseIdx === null) {
+      // No more exercises - show completion UI
+      toast({
+        title: "Inga fler övningar",
+        description: "Du har hoppat över alla övningar. Gå tillbaka till dem för att slutföra passet.",
+      });
+      return;
+    }
+
+    // Navigate to next exercise
+    if (skippedExercises.includes(nextExerciseIdx)) {
+      setSkippedExercises(prev => prev.filter(idx => idx !== nextExerciseIdx));
+    }
+    
+    setCurrentExerciseIdx(nextExerciseIdx);
+    setCurrentSetIdx(0);
+    setSetProgress({ weight: "", reps: "" });
+    setBulkState(null);
+    setCurrentPhase("exercise");
+
+    toast({
+      title: "Övning överhoppad",
+      description: `Du återkommer till ${exercises[currentExerciseIdx]?.exerciseName} senare`,
+    });
   };
 
   const handleFinishSession = () => {
@@ -1013,10 +1093,29 @@ export default function ActiveSession() {
                       Övning {currentExerciseIdx + 1} av {exercises.length}
                     </span>
                   </div>
+                  {skippedExercises.includes(currentExerciseIdx) && (
+                    <Badge variant="secondary" className="mt-2">
+                      Återkommen från skip
+                    </Badge>
+                  )}
                 </div>
                 <Badge variant="outline" className="shrink-0">
                   Set {currentSetIdx + 1}/{currentExercise.targetSets}
                 </Badge>
+              </div>
+              {/* Skip exercise button */}
+              <div className="mt-3">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleSkipExercise}
+                  disabled={getNextExerciseIndex(currentExerciseIdx) === null}
+                  className="w-full"
+                  data-testid="button-skip-exercise"
+                >
+                  <ChevronLeft className="w-4 h-4 mr-2 rotate-180" />
+                  Hoppa till nästa övning
+                </Button>
               </div>
             </CardHeader>
           </Card>
