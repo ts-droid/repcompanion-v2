@@ -147,6 +147,10 @@ export const workoutSessions = pgTable("workout_sessions", {
   completedAt: timestamp("completed_at"),
   notes: text("notes"),
   movergyScore: integer("movergy_score"),
+  
+  // Session snapshot data (for resume functionality)
+  // Stores: { skippedExercises: number[] }
+  snapshotData: jsonb("snapshot_data"),
 });
 
 // Exercise logs - tracks weight and reps for each exercise

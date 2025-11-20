@@ -89,6 +89,7 @@ export interface IStorage {
   cancelWorkoutSession(id: string): Promise<void>;
   getUserWorkoutSessions(userId: string, limit?: number): Promise<WorkoutSession[]>;
   getActiveWorkoutSession(userId: string): Promise<WorkoutSession | undefined>;
+  updateSessionSnapshot(id: string, snapshotData: { skippedExercises: number[] }): Promise<void>;
   
   // Exercise log operations
   getExerciseLog(id: string): Promise<ExerciseLog | undefined>;
@@ -439,6 +440,16 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(workoutSessions.startedAt))
       .limit(1);
     return session;
+  }
+
+  async updateSessionSnapshot(id: string, snapshotData: { skippedExercises: number[] }): Promise<void> {
+    console.log("updateSessionSnapshot called with:", { id, snapshotData });
+    const result = await db
+      .update(workoutSessions)
+      .set({ snapshotData })
+      .where(eq(workoutSessions.id, id))
+      .returning();
+    console.log("updateSessionSnapshot result:", result);
   }
 
   // ========== Exercise log operations ==========

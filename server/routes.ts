@@ -925,6 +925,35 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
     }
   });
 
+  app.patch("/api/sessions/:id/snapshot", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const session = await storage.getWorkoutSession(req.params.id);
+      
+      if (!session) {
+        return res.status(404).json({ message: "Session not found" });
+      }
+      
+      if (session.userId !== userId) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+
+      // Update snapshot data (for now, just skippedExercises)
+      const { skippedExercises } = req.body;
+      
+      if (!Array.isArray(skippedExercises)) {
+        return res.status(400).json({ message: "skippedExercises must be an array" });
+      }
+
+      await storage.updateSessionSnapshot(req.params.id, { skippedExercises });
+      
+      res.json({ success: true, message: "Snapshot updated" });
+    } catch (error) {
+      console.error("Error updating session snapshot:", error);
+      res.status(500).json({ message: "Failed to update snapshot" });
+    }
+  });
+
   app.post("/api/sessions/:id/complete", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;

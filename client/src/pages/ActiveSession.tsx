@@ -280,6 +280,13 @@ export default function ActiveSession() {
     },
   });
 
+  // Load skipped exercises from session snapshot on resume
+  useEffect(() => {
+    if (session?.snapshotData?.skippedExercises) {
+      setSkippedExercises(session.snapshotData.skippedExercises);
+    }
+  }, [session]);
+
   useEffect(() => {
     // Skip validation if resuming an existing session
     if (urlSessionId) {
@@ -863,14 +870,15 @@ export default function ActiveSession() {
     setCurrentPhase("exercise");
   };
 
-  const handleSkipExercise = () => {
+  const handleSkipExercise = async () => {
+    if (!urlSessionId) return;
+
     // Add current exercise to skipped queue
-    setSkippedExercises(prev => {
-      if (prev.includes(currentExerciseIdx)) {
-        return prev; // Already skipped
-      }
-      return [...prev, currentExerciseIdx];
-    });
+    const newSkippedList = skippedExercises.includes(currentExerciseIdx)
+      ? skippedExercises
+      : [...skippedExercises, currentExerciseIdx];
+
+    setSkippedExercises(newSkippedList);
 
     // Find next exercise to navigate to
     const nextExerciseIdx = getNextExerciseIndex(currentExerciseIdx);
@@ -884,10 +892,19 @@ export default function ActiveSession() {
       return;
     }
 
-    // Navigate to next exercise
-    if (skippedExercises.includes(nextExerciseIdx)) {
-      setSkippedExercises(prev => prev.filter(idx => idx !== nextExerciseIdx));
+    // Persist skipped exercises to backend
+    try {
+      await apiRequest("PATCH", `/api/sessions/${urlSessionId}/snapshot`, {
+        skippedExercises: newSkippedList,
+      });
+    } catch (error) {
+      console.error("Error saving skipped exercises:", error);
+      // Continue anyway - local state is updated
     }
+
+    // Navigate to next exercise
+    const updatedSkippedList = newSkippedList.filter(idx => idx !== nextExerciseIdx);
+    setSkippedExercises(updatedSkippedList);
     
     setCurrentExerciseIdx(nextExerciseIdx);
     setCurrentSetIdx(0);
@@ -899,6 +916,15 @@ export default function ActiveSession() {
       title: "Övning överhoppad",
       description: `Du återkommer till ${exercises[currentExerciseIdx]?.exerciseName} senare`,
     });
+
+    // Update backend with new skipped list (after removing current)
+    try {
+      await apiRequest("PATCH", `/api/sessions/${urlSessionId}/snapshot`, {
+        skippedExercises: updatedSkippedList,
+      });
+    } catch (error) {
+      console.error("Error updating skipped exercises:", error);
+    }
   };
 
   const handleFinishSession = () => {
