@@ -41,6 +41,7 @@ RepCompanion is a PWA with a mobile-first, gradient-based UI, offering 8 customi
 - **1RM Tracking & Weight Suggestions**: Optional 1RM tracking and 1RM-based weight suggestions using Epley formula with RIR adjustment.
 - **Personalized Training Tips System**: Context-aware advice linked to promotional content for contextual advertising.
 - **Exercise Video Library with Fuzzy Matching**: Matches AI-generated exercise names to a curated catalog with YouTube instruction videos using exact, alias, and Levenshtein distance matching.
+- **Automatic Pass Progression System**: AI-generated programs consist of 4 workout passes (A→B→C→D→A cycle). System automatically tracks current pass via `currentPassNumber` in user profile, increments on session completion, and wraps back to Pass 1 after completing Pass 4. Dashboard CTA displays next pass name. Programs tab shows cycle overview with pass indicator. Known limitations: Manual template reordering may cause drift; system optimized for standard usage patterns.
 
 ### System Design Choices
 - **Security**: Protected routes with `userId` validation, Zod schema input validation.
