@@ -384,8 +384,10 @@ export default function ActiveSession() {
       return; // Exit early, don't continue to template logic
     }
     
-    if (template?.exercises && sessionLogs && urlSessionId) {
+    if (template?.exercises && sessionLogs && urlSessionId && currentPhase !== "rest") {
       // Återställ exercises baserat på exercise logs från databasen
+      // SKIP this during rest phase to prevent race condition where currentExerciseIdx
+      // is updated while rest timer is running (causing navigation to skip exercises)
       const exercisesWithAdjustedSets = template.exercises.map((exercise: ProgramTemplateExercise, idx: number) => {
         // Hitta alla logs för denna övning
         const logsForExercise = sessionLogs.filter(
