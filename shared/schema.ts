@@ -85,6 +85,9 @@ export const userProfiles = pgTable("user_profiles", {
   lastCompletedTemplateId: varchar("last_completed_template_id"),
   lastSessionType: varchar("last_session_type", { length: 10 }),
   
+  // Automatic pass progression (1→2→3→4→1)
+  currentPassNumber: integer("current_pass_number").default(1),
+  
   // Program generation rate limiting (max 5 per week)
   programGenerationsThisWeek: integer("program_generations_this_week").default(0),
   weekStartDate: timestamp("week_start_date"),
@@ -121,6 +124,11 @@ export const gymPrograms = pgTable("gym_programs", {
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   gymId: varchar("gym_id").notNull().references(() => gyms.id, { onDelete: "cascade" }),
   programData: jsonb("program_data").notNull(),
+  
+  // Snapshot of templates when cycle started (protects against template edits mid-cycle)
+  templateSnapshot: jsonb("template_snapshot"),
+  snapshotCreatedAt: timestamp("snapshot_created_at"),
+  
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => ({
