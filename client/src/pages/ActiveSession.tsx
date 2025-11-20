@@ -563,19 +563,19 @@ export default function ActiveSession() {
   };
 
   // Helper: Find next exercise to navigate to
-  // Priority: 1) Skipped exercises that aren't complete, 2) Next template exercise that isn't complete
+  // Priority: 1) Next template exercise that isn't complete, 2) Skipped exercises that aren't complete
   const getNextExerciseIndex = (fromIndex: number): number | null => {
-    // First, check if there are any skipped exercises that aren't complete
-    for (const skippedIdx of skippedExercises) {
-      if (!isExerciseComplete(skippedIdx)) {
-        return skippedIdx;
-      }
-    }
-    
-    // Then, find next exercise in template order that isn't complete
+    // First, continue forward in template order
     for (let i = fromIndex + 1; i < exercises.length; i++) {
       if (!isExerciseComplete(i)) {
         return i;
+      }
+    }
+    
+    // Then, if no more exercises ahead, return to skipped exercises
+    for (const skippedIdx of skippedExercises) {
+      if (!isExerciseComplete(skippedIdx)) {
+        return skippedIdx;
       }
     }
     
