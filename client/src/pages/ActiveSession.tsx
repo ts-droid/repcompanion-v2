@@ -877,20 +877,28 @@ export default function ActiveSession() {
   // Helper: Find next incomplete exercise
   // Returns: { exerciseIdx, source: 'template' | 'skipped' } | null
   const findNextIncompleteExercise = (fromIndex: number): { exerciseIdx: number; source: 'template' | 'skipped' } | null => {
+    console.log(`[DEBUG] findNextIncompleteExercise(${fromIndex}), total exercises: ${exercises.length}`);
+    
     // First, check forward in template order
     for (let i = fromIndex + 1; i < exercises.length; i++) {
-      if (!isExerciseComplete(i)) {
+      const complete = isExerciseComplete(i);
+      console.log(`  - Checking exercise ${i} "${exercises[i]?.exerciseName}": complete=${complete}`);
+      if (!complete) {
+        console.log(`  ✓ Found incomplete exercise at index ${i}`);
         return { exerciseIdx: i, source: 'template' };
       }
     }
     
     // Then, check skipped exercises
+    console.log(`  - Checking ${skippedExercises.length} skipped exercises:`, skippedExercises);
     for (const skippedIdx of skippedExercises) {
       if (!isExerciseComplete(skippedIdx)) {
+        console.log(`  ✓ Found incomplete skipped exercise at index ${skippedIdx}`);
         return { exerciseIdx: skippedIdx, source: 'skipped' };
       }
     }
     
+    console.log(`  ✗ No incomplete exercises found`);
     // No incomplete exercises found
     return null;
   };
