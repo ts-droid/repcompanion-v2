@@ -218,6 +218,9 @@ export default function ActiveSession() {
   const [bulkState, setBulkState] = useState<{ weight: string; reps: string; exerciseIdx: number } | null>(null);
   const [skippedExercises, setSkippedExercises] = useState<number[]>([]);
   const [optimisticallyCompleted, setOptimisticallyCompleted] = useState<Set<number>>(new Set());
+  
+  // Ref to prevent useEffect from updating currentExerciseIdx during rest transition
+  const pendingRestTransition = useRef(false);
 
   const { data: profile } = useQuery<UserProfile>({
     queryKey: ["/api/profile"],
@@ -384,10 +387,11 @@ export default function ActiveSession() {
       return; // Exit early, don't continue to template logic
     }
     
-    if (template?.exercises && sessionLogs && urlSessionId && currentPhase !== "rest") {
+    if (template?.exercises && sessionLogs && urlSessionId && currentPhase !== "rest" && !pendingRestTransition.current) {
+      console.log("[DEBUG useEffect] Running session sync, currentPhase:", currentPhase, "currentExerciseIdx:", currentExerciseIdx, "pendingRest:", pendingRestTransition.current);
       // Återställ exercises baserat på exercise logs från databasen
-      // SKIP this during rest phase to prevent race condition where currentExerciseIdx
-      // is updated while rest timer is running (causing navigation to skip exercises)
+      // SKIP this during rest phase OR when pending rest transition to prevent race condition
+      // where currentExerciseIdx is updated before rest phase begins
       const exercisesWithAdjustedSets = template.exercises.map((exercise: ProgramTemplateExercise, idx: number) => {
         // Hitta alla logs för denna övning
         const logsForExercise = sessionLogs.filter(
@@ -439,6 +443,7 @@ export default function ActiveSession() {
         
         // Om inte alla sets är completed, sätt currentExerciseIdx här
         if (completedLogsForExercise.length < exercise.targetSets) {
+          console.log(`[DEBUG useEffect] Found incomplete exercise at index ${exerciseIdx} "${exercise.exerciseName}", setting currentExerciseIdx from ${currentExerciseIdx} to ${exerciseIdx}`);
           setCurrentExerciseIdx(exerciseIdx);
           // currentSetIdx = antal completed sets (0-indexed, så nästa incomplete set)
           setCurrentSetIdx(completedLogsForExercise.length);
@@ -650,6 +655,11 @@ export default function ActiveSession() {
     const isLastSet = currentSetIdx >= (currentExercise.targetSets - 1);
 
     if (isLastSet) {
+      // Set pending rest transition flag to prevent useEffect from updating currentExerciseIdx
+      // before rest phase begins (prevents exercise skipping bug)
+      pendingRestTransition.current = true;
+      console.log("[DEBUG completeSingleSet] Set pendingRestTransition = true (isLastSet)");
+      
       // Sista setet i övning - mark as complete
       setOptimisticallyCompleted(prev => new Set(prev).add(currentExerciseIdx));
       
@@ -704,6 +714,11 @@ export default function ActiveSession() {
       // More exercises remain - go to rest phase before next exercise
       setRestType("exercise");
       setCurrentPhase("rest");
+      // Clear pending rest transition flag now that rest phase has begun
+      setTimeout(() => {
+        pendingRestTransition.current = false;
+        console.log("[DEBUG completeSingleSet] Cleared pendingRestTransition after rest began");
+      }, 50);
     } else{
       // Vanligt set - 90 sek paus mellan sets
       setCurrentSetIdx(currentSetIdx + 1);
