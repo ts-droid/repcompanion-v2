@@ -218,6 +218,9 @@ export default function ActiveSession() {
   const [bulkState, setBulkState] = useState<{ weight: string; reps: string; exerciseIdx: number } | null>(null);
   const [skippedExercises, setSkippedExercises] = useState<number[]>([]);
   const [optimisticallyCompleted, setOptimisticallyCompleted] = useState<Set<number>>(new Set());
+  
+  // Ref to prevent useEffect race condition when navigating between exercises after rest
+  const isNavigatingBetweenExercises = useRef(false);
 
   const { data: profile } = useQuery<UserProfile>({
     queryKey: ["/api/profile"],
@@ -423,34 +426,39 @@ export default function ActiveSession() {
       });
       setPlaceholderLogIds(placeholders);
       
-      // Återställ progress (currentExerciseIdx och currentSetIdx) baserat på TEMPLATE-ORDNING
-      // Hitta första övning med incomplete sets istället för sista completed log
-      let foundIncomplete = false;
-      for (let exerciseIdx = 0; exerciseIdx < exercisesWithAdjustedSets.length; exerciseIdx++) {
-        const exercise = exercisesWithAdjustedSets[exerciseIdx];
-        
-        // Hitta ALLA logs (både completed och incomplete) för denna övning
-        const allLogsForExercise = sessionLogs.filter(
-          (log: any) => log.exerciseTitle === exercise.exerciseName
-        );
-        
-        // Räkna endast completed logs för att hitta nästa set
-        const completedLogsForExercise = allLogsForExercise.filter((log: any) => log.completed);
-        
-        // Om inte alla sets är completed, sätt currentExerciseIdx här
-        if (completedLogsForExercise.length < exercise.targetSets) {
-          setCurrentExerciseIdx(exerciseIdx);
-          // currentSetIdx = antal completed sets (0-indexed, så nästa incomplete set)
-          setCurrentSetIdx(completedLogsForExercise.length);
-          foundIncomplete = true;
-          break;
+      // Only update currentExerciseIdx if NOT actively navigating between exercises
+      // This prevents race condition where useEffect updates currentExerciseIdx
+      // right after handleRestComplete/handleSkipRest sets currentPhase="exercise"
+      if (!isNavigatingBetweenExercises.current) {
+        // Återställ progress (currentExerciseIdx och currentSetIdx) baserat på TEMPLATE-ORDNING
+        // Hitta första övning med incomplete sets istället för sista completed log
+        let foundIncomplete = false;
+        for (let exerciseIdx = 0; exerciseIdx < exercisesWithAdjustedSets.length; exerciseIdx++) {
+          const exercise = exercisesWithAdjustedSets[exerciseIdx];
+          
+          // Hitta ALLA logs (både completed och incomplete) för denna övning
+          const allLogsForExercise = sessionLogs.filter(
+            (log: any) => log.exerciseTitle === exercise.exerciseName
+          );
+          
+          // Räkna endast completed logs för att hitta nästa set
+          const completedLogsForExercise = allLogsForExercise.filter((log: any) => log.completed);
+          
+          // Om inte alla sets är completed, sätt currentExerciseIdx här
+          if (completedLogsForExercise.length < exercise.targetSets) {
+            setCurrentExerciseIdx(exerciseIdx);
+            // currentSetIdx = antal completed sets (0-indexed, så nästa incomplete set)
+            setCurrentSetIdx(completedLogsForExercise.length);
+            foundIncomplete = true;
+            break;
+          }
         }
-      }
-      
-      // Om alla övningar är kompletta, sätt till sista övningen
-      if (!foundIncomplete && exercisesWithAdjustedSets.length > 0) {
-        setCurrentExerciseIdx(exercisesWithAdjustedSets.length - 1);
-        setCurrentSetIdx(exercisesWithAdjustedSets[exercisesWithAdjustedSets.length - 1].targetSets);
+        
+        // Om alla övningar är kompletta, sätt till sista övningen
+        if (!foundIncomplete && exercisesWithAdjustedSets.length > 0) {
+          setCurrentExerciseIdx(exercisesWithAdjustedSets.length - 1);
+          setCurrentSetIdx(exercisesWithAdjustedSets[exercisesWithAdjustedSets.length - 1].targetSets);
+        }
       }
     } else if (!template && sessionLogs && sessionLogs.length > 0 && urlSessionId) {
       // Resume session without template: build exercises from sessionLogs
@@ -903,6 +911,9 @@ export default function ActiveSession() {
 
   const handleRestComplete = () => {
     if (restType === "exercise") {
+      // Set ref to prevent useEffect race condition
+      isNavigatingBetweenExercises.current = true;
+      
       // Find next incomplete exercise (Solution C with completion-awareness)
       const nextExercise = findNextIncompleteExercise(currentExerciseIdx);
       
@@ -913,6 +924,7 @@ export default function ActiveSession() {
         setBulkState(null);
       } else {
         // All exercises complete!
+        isNavigatingBetweenExercises.current = false;
         setCurrentPhase("exercise");
         toast({
           title: "Alla övningar klara!",
@@ -925,6 +937,11 @@ export default function ActiveSession() {
       setSetProgress({ weight: bulkState.weight, reps: bulkState.reps });
     }
     setCurrentPhase("exercise");
+    
+    // Reset ref after state updates are complete
+    setTimeout(() => {
+      isNavigatingBetweenExercises.current = false;
+    }, 100);
   };
 
   // Helper: Find next incomplete exercise
@@ -978,6 +995,9 @@ export default function ActiveSession() {
 
   const handleSkipRest = async () => {
     if (restType === "exercise") {
+      // Set ref to prevent useEffect race condition
+      isNavigatingBetweenExercises.current = true;
+      
       // Find next incomplete exercise (Solution C with completion-awareness)
       const nextExercise = findNextIncompleteExercise(currentExerciseIdx);
       
@@ -988,6 +1008,7 @@ export default function ActiveSession() {
         setBulkState(null);
       } else {
         // All exercises complete!
+        isNavigatingBetweenExercises.current = false;
         setCurrentPhase("exercise");
         toast({
           title: "Alla övningar klara!",
@@ -1000,6 +1021,11 @@ export default function ActiveSession() {
       setSetProgress({ weight: bulkState.weight, reps: bulkState.reps });
     }
     setCurrentPhase("exercise");
+    
+    // Reset ref after state updates are complete
+    setTimeout(() => {
+      isNavigatingBetweenExercises.current = false;
+    }, 100);
   };
 
   const handleSkipExercise = async () => {
