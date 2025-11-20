@@ -1125,15 +1125,8 @@ export default function ActiveSession() {
       {currentPhase === "rest" ? (
         <div className="px-4 pt-6">
           {completedSets >= totalSets ? (
-            // Alla sets klara - visa "Slutför pass" knapp
+            // All sets complete - show finish button without celebration
             <div className="text-center">
-              <div className="mb-6">
-                <Trophy className="w-16 h-16 text-primary mx-auto mb-4" />
-                <h2 className="text-2xl font-bold">Alla övningar klara!</h2>
-                <p className="text-muted-foreground mt-2">
-                  Du har genomfört alla {exercises.length} övningar och {totalSets} sets
-                </p>
-              </div>
               <Button
                 size="lg"
                 className="w-full"

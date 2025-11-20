@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Trophy, Clock, Dumbbell, CheckCircle, AlertCircle } from "lucide-react";
+import { Trophy, Clock, Dumbbell, CheckCircle, AlertCircle, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { PromoCard } from "@/components/PromoCard";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import confetti from "canvas-confetti";
 import type { WorkoutSession, ExerciseLog, ProgramTemplate, ProgramTemplateExercise } from "@shared/schema";
 
 type TemplateWithExercises = ProgramTemplate & {
@@ -19,6 +20,7 @@ export default function SessionComplete() {
   const { toast } = useToast();
   const [notes, setNotes] = useState("");
   const [showConfetti, setShowConfetti] = useState(true);
+  const [confettiTriggered, setConfettiTriggered] = useState(false);
 
   const searchParams = new URLSearchParams(window.location.search);
   const sessionId = searchParams.get("id");
@@ -114,8 +116,6 @@ export default function SessionComplete() {
       setLocation("/");
       return;
     }
-
-    setTimeout(() => setShowConfetti(false), 3000);
   }, [sessionId]);
 
   if (!session || !exercises) {
@@ -132,6 +132,50 @@ export default function SessionComplete() {
   // Run validation after loading guard ensures session and exercises exist
   const validation = validateCompletion(session, exercises);
 
+  // Trigger epic confetti celebration ONCE when validation completes successfully
+  useEffect(() => {
+    if (!validation.isComplete || validation.isLoading || confettiTriggered) return;
+
+    setConfettiTriggered(true);
+
+    // Fire confetti from multiple angles
+    const duration = 3000;
+    const animationEnd = Date.now() + duration;
+    const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 100 };
+
+    const randomInRange = (min: number, max: number) => {
+      return Math.random() * (max - min) + min;
+    };
+
+    const interval = setInterval(() => {
+      const timeLeft = animationEnd - Date.now();
+
+      if (timeLeft <= 0) {
+        clearInterval(interval);
+        setShowConfetti(false);
+        return;
+      }
+
+      const particleCount = 50 * (timeLeft / duration);
+
+      // Fire from left side
+      confetti({
+        ...defaults,
+        particleCount,
+        origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 }
+      });
+
+      // Fire from right side
+      confetti({
+        ...defaults,
+        particleCount,
+        origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 }
+      });
+    }, 250);
+
+    return () => clearInterval(interval);
+  }, [validation.isComplete, validation.isLoading, confettiTriggered]);
+
   const totalExercises = new Set(exercises.map(e => e.exerciseTitle)).size;
   const totalSets = exercises.length;
   const totalReps = exercises.reduce((sum, e) => sum + (e.reps || 0), 0);
@@ -143,14 +187,8 @@ export default function SessionComplete() {
 
   return (
     <div className="min-h-screen bg-background pb-8">
-      {showConfetti && validation.isComplete && (
-        <div className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center">
-          <div className="text-9xl animate-bounce">🎉</div>
-        </div>
-      )}
-
       <div className="sticky top-0 z-20 bg-background/95 backdrop-blur border-b border-border">
-        <div className="p-4 text-center">
+        <div className="p-6 text-center">
           {validation.isLoading ? (
             <>
               <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
@@ -160,13 +198,16 @@ export default function SessionComplete() {
               </p>
             </>
           ) : validation.isComplete ? (
-            <>
-              <Trophy className="w-12 h-12 text-primary mx-auto mb-2" />
-              <h1 className="text-2xl font-bold text-foreground">Bra jobbat!</h1>
-              <p className="text-sm text-muted-foreground mt-1">
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center justify-center">
+                <Sparkles className="w-20 h-20 text-primary/20 animate-pulse" />
+              </div>
+              <Trophy className={`w-16 h-16 text-primary mx-auto mb-3 relative z-10 ${showConfetti ? 'animate-bounce' : ''}`} />
+              <h1 className="text-3xl font-bold text-foreground mb-2">Bra jobbat!</h1>
+              <p className="text-base text-muted-foreground">
                 Du har genomfört ditt träningspass
               </p>
-            </>
+            </div>
           ) : (
             <>
               <AlertCircle className="w-12 h-12 text-destructive mx-auto mb-2" />
