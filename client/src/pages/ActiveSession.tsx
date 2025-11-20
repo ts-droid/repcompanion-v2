@@ -575,13 +575,24 @@ export default function ActiveSession() {
     if (!sessionLogs || !exercises[exerciseIdx]) return false;
     
     const exercise = exercises[exerciseIdx];
+    
+    // Defensive: exercises with targetSets=0 should never be considered complete
+    // (they may be data errors or not properly initialized)
+    if (!exercise.targetSets || exercise.targetSets <= 0) {
+      console.warn(`[BUG] Exercise ${exerciseIdx} "${exercise.exerciseName}" has targetSets=${exercise.targetSets}, treating as incomplete`);
+      return false;
+    }
+    
     // Match by exerciseOrderIndex (position in template) instead of exerciseTitle
     // This prevents logs from other exercises with same name from being counted
     const completedLogsForExercise = sessionLogs.filter(
       (log: any) => log.exerciseOrderIndex === exerciseIdx && log.completed === true
     );
     
-    return completedLogsForExercise.length >= exercise.targetSets;
+    const isComplete = completedLogsForExercise.length >= exercise.targetSets;
+    console.log(`[DEBUG] isExerciseComplete(${exerciseIdx}) "${exercise.exerciseName}": ${completedLogsForExercise.length}/${exercise.targetSets} = ${isComplete}`);
+    
+    return isComplete;
   };
 
 
