@@ -120,6 +120,7 @@ export default function SessionComplete() {
 
   // Trigger epic confetti celebration ONCE when validation completes successfully
   // MUST be before early return to satisfy Rules of Hooks
+  // Note: Celebration sound is played in ActiveSession on button click (user gesture)
   useEffect(() => {
     // Guard: only run if data is loaded
     if (!session || !exercises) return;

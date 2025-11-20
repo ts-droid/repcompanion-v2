@@ -23,7 +23,7 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { calculateWeight } from "@shared/weight-calculator";
 import { normalizeTestId } from "@/lib/utils";
 import { VideoPlayerDialog } from "@/components/VideoPlayerDialog";
-import type { UserProfile, ProgramTemplateExercise } from "@shared/schema";
+import type { UserProfile, ProgramTemplateExercise, ExerciseLog } from "@shared/schema";
 
 interface SetProgress {
   weight: string;
@@ -598,14 +598,14 @@ export default function ActiveSession() {
   };
 
 
-  const completeSingleSet = async (weight: number, reps: number) => {
+  const completeSingleSet = async (weight: number, reps: number): Promise<boolean> => {
     if (!urlSessionId) {
       throw new Error("Session saknas");
     }
 
     // Förhindra dubbla klick genom att kolla mutation status - returnera tyst
     if (createExerciseLogMutation.isPending || updateExerciseLogMutation.isPending) {
-      return;
+      return false;
     }
 
     const currentExercise = exercises[currentExerciseIdx];
@@ -649,11 +649,8 @@ export default function ActiveSession() {
 
     const isLastSet = currentSetIdx >= (currentExercise.targetSets - 1);
 
-    // Navigation: Aldrig automatiskt till /session/complete (race condition risk)
-    // Användaren ser istället "Slutför pass" knapp när alla sets är klara
     if (isLastSet) {
-      // Sista setet i övning - 120 sek paus innan nästa övning
-      // Mark exercise as optimistically complete to prevent revisiting
+      // Sista setet i övning - mark as complete
       setOptimisticallyCompleted(prev => new Set(prev).add(currentExerciseIdx));
       
       // Ta bort övningen från skip queue om den finns där (den är nu färdig!)
@@ -667,6 +664,44 @@ export default function ActiveSession() {
           setSkippedExercises(previousQueue);
         });
       }
+      
+      // CRITICAL: Fetch fresh session logs from backend after mutation
+      // This ensures we have up-to-date completion data before navigation
+      console.log(`[DEBUG] Fetching fresh logs for completion check...`);
+      try {
+        const freshLogs = await queryClient.fetchQuery<ExerciseLog[]>({
+          queryKey: [`/api/sessions/${urlSessionId}/exercises`]
+        });
+        console.log(`[DEBUG] Fresh logs received:`, freshLogs);
+        
+        // Check if all exercises in template are complete using fresh logs
+        let allExercisesComplete = true;
+        for (let i = 0; i < exercises.length; i++) {
+          const exercise = exercises[i];
+          const completedSetsForExercise = freshLogs.filter(
+            log => log.exerciseOrderIndex === i && log.completed === true
+          ).length;
+          
+          if (completedSetsForExercise < exercise.targetSets) {
+            allExercisesComplete = false;
+            console.log(`[DEBUG] Exercise ${i} "${exercise.exerciseName}" incomplete: ${completedSetsForExercise}/${exercise.targetSets} sets`);
+            break;
+          }
+        }
+        
+        // If workout is complete, ALWAYS navigate to celebration
+        if (allExercisesComplete) {
+          console.log(`[DEBUG] All exercises complete! Navigating to celebration`);
+          setLocation(`/session/complete?id=${urlSessionId}`);
+          return true; // Signal navigation occurred
+        }
+        console.log(`[DEBUG] Workout not complete, staying on active session`);
+      } catch (fetchError) {
+        console.error(`[ERROR] Failed to fetch fresh logs for completion check:`, fetchError);
+        // Continue to rest phase even if fetch fails (fail gracefully)
+      }
+      
+      // More exercises remain - go to rest phase before next exercise
       setRestType("exercise");
       setCurrentPhase("rest");
     } else{
@@ -674,6 +709,52 @@ export default function ActiveSession() {
       setCurrentSetIdx(currentSetIdx + 1);
       setRestType("set");
       setCurrentPhase("rest");
+    }
+    
+    return false; // No navigation occurred
+  };
+
+  // Play celebration sound with Web Audio API (called from user gesture - click event)
+  const playCelebrationSound = () => {
+    try {
+      const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const now = audioContext.currentTime;
+
+      // Create a fanfare melody with trumpet-like tones
+      const notes = [
+        { freq: 523.25, time: 0.0, duration: 0.15 },    // C5
+        { freq: 659.25, time: 0.15, duration: 0.15 },   // E5
+        { freq: 783.99, time: 0.3, duration: 0.2 },     // G5
+        { freq: 1046.50, time: 0.5, duration: 0.4 },    // C6 (triumphant!)
+      ];
+
+      notes.forEach(note => {
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+
+        // Use sawtooth for trumpet-like timbre
+        oscillator.type = 'sawtooth';
+        oscillator.frequency.value = note.freq;
+
+        // Envelope: quick attack, sustained hold, gentle release
+        gainNode.gain.setValueAtTime(0, now + note.time);
+        gainNode.gain.linearRampToValueAtTime(0.3, now + note.time + 0.02);
+        gainNode.gain.linearRampToValueAtTime(0.25, now + note.time + note.duration * 0.7);
+        gainNode.gain.linearRampToValueAtTime(0, now + note.time + note.duration);
+
+        oscillator.start(now + note.time);
+        oscillator.stop(now + note.time + note.duration);
+      });
+
+      // Close audio context after sound finishes to prevent memory leak
+      setTimeout(() => {
+        audioContext.close();
+      }, 1000);
+    } catch (error) {
+      console.log("Could not play celebration sound:", error);
     }
   };
 
@@ -706,16 +787,26 @@ export default function ActiveSession() {
       return;
     }
 
+    // Check if this is the final set of the final exercise
+    const isLastSet = currentSetIdx >= (currentExercise.targetSets - 1);
+    const nextExercise = isLastSet ? findNextIncompleteExercise(currentExerciseIdx) : null;
+    const isFinalSetOfFinalExercise = isLastSet && !nextExercise;
+
+    // Play celebration sound on user gesture (button click) if this is the final set
+    if (isFinalSetOfFinalExercise) {
+      playCelebrationSound();
+    }
+
     // Kolla om värden har ändrats jämfört med föregående set
     const originalWeight = parseFloat(originalValues.weight) || 0;
     const originalReps = parseInt(originalValues.reps) || 0;
     const weightChanged = weight !== originalWeight;
     const repsChanged = reps !== originalReps;
     
-    // Om inga ändringar, bara spara setet
+    // Om inga ändringar, bara spara setet (with navigation flag if final)
     if (!weightChanged && !repsChanged) {
       try {
-        await completeSingleSet(weight, reps);
+        await completeSingleSet(weight, reps, isFinalSetOfFinalExercise);
       } catch (error: any) {
         toast({
           title: "Fel vid sparning",
@@ -725,12 +816,9 @@ export default function ActiveSession() {
       }
       return;
     }
-
-    // Om det är sista setet, spara direkt utan att fråga om bulk update
-    const isLastSet = currentSetIdx >= (currentExercise.targetSets - 1);
     if (isLastSet) {
       try {
-        await completeSingleSet(weight, reps);
+        await completeSingleSet(weight, reps, isFinalSetOfFinalExercise);
       } catch (error: any) {
         toast({
           title: "Fel vid sparning",
@@ -744,7 +832,7 @@ export default function ActiveSession() {
     // Skip bulk update/smart rep dialogs for time-based exercises
     if (isTimeBased) {
       try {
-        await completeSingleSet(weight, reps);
+        await completeSingleSet(weight, reps, isFinalSetOfFinalExercise);
       } catch (error: any) {
         toast({
           title: "Fel vid sparning",
@@ -774,9 +862,15 @@ export default function ActiveSession() {
     const { weight, reps } = pendingSetData;
     const currentExercise = exercises[currentExerciseIdx];
 
+    // Check if this is the final set of the final exercise
+    const isLastSet = currentSetIdx >= (currentExercise.targetSets - 1);
+    const nextExercise = isLastSet ? findNextIncompleteExercise(currentExerciseIdx) : null;
+    const isFinalSetOfFinalExercise = isLastSet && !nextExercise;
+
     // Spara nuvarande set först - avbryt vid error
+    let didNavigate = false;
     try {
-      await completeSingleSet(weight, reps);
+      didNavigate = await completeSingleSet(weight, reps, isFinalSetOfFinalExercise);
     } catch (error: any) {
       toast({
         title: "Fel vid sparning av set",
@@ -784,6 +878,12 @@ export default function ActiveSession() {
         variant: "destructive",
       });
       return; // Avbryt bulk update om set completion failar
+    }
+    
+    // If navigation occurred (workout complete), stop here - don't do bulk update
+    if (didNavigate) {
+      console.log(`[DEBUG] handleBulkUpdate: Navigation occurred, aborting bulk update`);
+      return;
     }
 
     // Om användaren valde att uppdatera alla sets
