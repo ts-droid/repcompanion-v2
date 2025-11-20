@@ -506,7 +506,7 @@ export default function ActiveSession() {
 
   // Effekt för att sätta initial values när övning ändras
   // Använd en ref för att tracka tidigare exerciseIdx och undvika reset vid exercise rebuild
-  const prevExerciseIdxRef = useRef<number>(currentExerciseIdx);
+  const prevExerciseIdxRef = useRef<number>(-1);
   
   useEffect(() => {
     const currentExercise = exercises[currentExerciseIdx];
