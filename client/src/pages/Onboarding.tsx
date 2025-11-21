@@ -162,9 +162,8 @@ export default function Onboarding() {
   // Function to initiate Vital connection
   const handleConnectHealth = async () => {
     try {
-      const response = await apiRequest('/api/health/connect', {
-        method: 'POST',
-      });
+      const res = await apiRequest('POST', '/api/health/connect');
+      const response = await res.json();
       
       if (response.success && response.linkToken) {
         setVitalLinkToken(response.linkToken);
