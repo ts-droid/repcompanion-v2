@@ -1,6 +1,7 @@
 import type { UserProfile, UserEquipment } from "@shared/schema";
 import { z } from "zod";
 import OpenAI from "openai";
+import { AI_CONFIG_V2, type PromptContextV2 } from "./ai-prompts-v2";
 
 // OpenAI client using Replit AI Integrations (no API key needed, billed to credits)
 const openai = new OpenAI({
@@ -404,6 +405,101 @@ async function generateWorkoutProgramWithDeepSeek(
     }
     
     throw error; // Don't retry here, let the main function handle fallback
+  }
+}
+
+/**
+ * Generate workout program using V2 Ultrafast/Compact prompts with auto-1RM
+ * Uses simplified JSON structure for faster generation
+ * EXPORTED for use with version switcher
+ */
+export async function generateWorkoutProgramV2WithOpenAI(
+  context: PromptContextV2,
+  mode: 'ultrafast' | 'compact' = 'ultrafast'
+): Promise<WorkoutProgramV2> {
+  const config = AI_CONFIG_V2[mode];
+  const systemPrompt = config.buildSystemPrompt();
+  const userPrompt = config.buildUserPrompt(context);
+  const targetDuration = context.sessionDuration;
+
+  try {
+    console.log(`[V2 ${mode.toUpperCase()}] Calling OpenAI API (GPT-5)...`);
+    console.log(`[V2 ${mode.toUpperCase()}] Max tokens: ${config.max_tokens}, Timeout: ${config.timeout_ms}ms`);
+    
+    // Create hard timeout promise
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      setTimeout(() => {
+        reject(new Error("TIMEOUT"));
+      }, config.timeout_ms);
+    });
+    
+    // Race between API call and timeout
+    const apiCallPromise = openai.chat.completions.create({
+      model: "gpt-5",
+      messages: [
+        {
+          role: "system",
+          content: systemPrompt,
+        },
+        {
+          role: "user",
+          content: userPrompt,
+        }
+      ],
+      response_format: { type: "json_object" },
+      max_completion_tokens: config.max_tokens,
+      temperature: 0.5,
+    });
+    
+    const response = await Promise.race([apiCallPromise, timeoutPromise]);
+
+    // Check if response was cut off due to token limit
+    const finishReason = response.choices?.[0]?.finish_reason;
+    if (finishReason === 'length') {
+      console.error(`[V2 ${mode.toUpperCase()}] Response truncated - hit max_tokens limit`);
+      throw new Error("Programmet blev för långt. Försök igen med färre pass eller kortare passlängd.");
+    }
+
+    const content = response.choices?.[0]?.message?.content;
+
+    if (!content || typeof content !== 'string') {
+      console.error(`[V2 ${mode.toUpperCase()}] Invalid response:`, response);
+      throw new Error("AI-tjänsten returnerade ogiltigt svar. Försök igen.");
+    }
+
+    // Parse and validate
+    let rawProgram;
+    try {
+      rawProgram = JSON.parse(content);
+    } catch (parseError) {
+      console.error(`[V2 ${mode.toUpperCase()}] JSON parse failed:`, parseError);
+      console.error("Raw content (first 1000 chars):", content.substring(0, 1000));
+      throw new Error("AI-tjänsten returnerade ogiltigt format. Försök igen.");
+    }
+    
+    const validatedProgram = workoutProgramSchemaV2.parse(rawProgram);
+    console.log(`[V2 ${mode.toUpperCase()}] Successfully validated program schema`);
+    
+    // Validate session durations (±10% tolerance) - throws on failure
+    validateSessionDurationsV2(validatedProgram, targetDuration);
+    
+    console.log(`[V2 ${mode.toUpperCase()}] Program passed all validation ✓`);
+    
+    // Log detailed program info
+    console.log(`[V2 ${mode.toUpperCase()}] Generated ${validatedProgram.sessions.length} sessions:`);
+    validatedProgram.sessions.forEach((session, idx) => {
+      console.log(`  ${idx + 1}. ${session.name} (${session.day}): ${session.exercises.length} exercises, ${session.estimatedDurationMinutes} min`);
+    });
+    
+    return validatedProgram;
+  } catch (error: any) {
+    console.error(`[V2 ${mode.toUpperCase()}] Error:`, error.message);
+    
+    if (error.message === 'TIMEOUT') {
+      throw new Error("AI-tjänsten svarade inte i tid. Försök igen.");
+    }
+    
+    throw error;
   }
 }
 
