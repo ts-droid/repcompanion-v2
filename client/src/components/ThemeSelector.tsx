@@ -9,24 +9,9 @@ interface ThemeOption {
 
 const themeOptions: ThemeOption[] = [
   {
-    id: "magenta",
-    name: "Magenta",
-    gradient: "linear-gradient(135deg, #ec4899 0%, #a855f7 100%)",
-  },
-  {
-    id: "purple",
-    name: "Purple",
-    gradient: "linear-gradient(135deg, #a855f7 0%, #3b82f6 100%)",
-  },
-  {
-    id: "cyan",
-    name: "Cyan",
-    gradient: "linear-gradient(135deg, #3b82f6 0%, #06b6d4 30%, #14b8a6 100%)",
-  },
-  {
-    id: "fire",
-    name: "Fire",
-    gradient: "linear-gradient(135deg, #f97316 0%, #ef4444 100%)",
+    id: "main",
+    name: "Main",
+    gradient: "linear-gradient(135deg, #06b6d4 0%, #14b8a6 50%, #22c55e 100%)",
   },
   {
     id: "forest",
@@ -34,14 +19,19 @@ const themeOptions: ThemeOption[] = [
     gradient: "linear-gradient(135deg, #22c55e 0%, #10b981 100%)",
   },
   {
+    id: "purple",
+    name: "Purple",
+    gradient: "linear-gradient(135deg, #a855f7 0%, #3b82f6 100%)",
+  },
+  {
+    id: "ocean",
+    name: "Ocean",
+    gradient: "linear-gradient(135deg, #3b82f6 0%, #06b6d4 100%)",
+  },
+  {
     id: "sunset",
     name: "Sunset",
     gradient: "linear-gradient(135deg, #f59e0b 0%, #f97316 100%)",
-  },
-  {
-    id: "rose",
-    name: "Rose",
-    gradient: "linear-gradient(135deg, #f43f5e 0%, #ec4899 100%)",
   },
   {
     id: "slate",

@@ -2,7 +2,7 @@ import { createContext, useContext, useState, useEffect, ReactNode } from "react
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useQuery } from "@tanstack/react-query";
 
-export type Theme = "magenta" | "purple" | "cyan" | "fire" | "forest" | "sunset" | "rose" | "slate";
+export type Theme = "main" | "forest" | "purple" | "ocean" | "sunset" | "slate";
 
 interface ThemeContextType {
   theme: Theme;
@@ -12,7 +12,7 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>("cyan");
+  const [theme, setThemeState] = useState<Theme>("main");
   const [initialized, setInitialized] = useState(false);
   
   const { data: profile, isLoading: profileLoading } = useQuery<{ theme?: string }>({
@@ -26,7 +26,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const stored = localStorage.getItem("theme") as Theme | null;
     const profileTheme = profile?.theme;
     
-    let finalTheme: Theme = "cyan";
+    let finalTheme: Theme = "main";
     
     if (profileTheme && isValidTheme(profileTheme)) {
       finalTheme = profileTheme;
@@ -74,5 +74,5 @@ function applyThemeToDocument(theme: Theme) {
 }
 
 function isValidTheme(value: string): value is Theme {
-  return ["magenta", "purple", "cyan", "fire", "forest", "sunset", "rose", "slate"].includes(value);
+  return ["main", "forest", "purple", "ocean", "sunset", "slate"].includes(value);
 }
