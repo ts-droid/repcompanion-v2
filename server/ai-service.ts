@@ -101,6 +101,75 @@ const deepSeekWorkoutProgramSchema = z.object({
 
 export type DeepSeekWorkoutProgram = z.infer<typeof deepSeekWorkoutProgramSchema>;
 
+// Schema for V2 Ultrafast/Compact workout generation (simplified structure)
+const exerciseSchemaV2 = z.object({
+  name: z.string(),
+  equipment: z.string(),
+  sets: z.number().int().min(1).max(10),
+  reps: z.string(),
+  restSeconds: z.number().int().min(0).max(600),
+  intensity: z.string().optional(), // Only in compact mode
+  estimatedExerciseDurationMinutes: z.number().optional(), // Only in compact mode
+});
+
+const sessionSchemaV2 = z.object({
+  name: z.string(),
+  day: z.string(),
+  focus: z.string(),
+  targetDurationMinutes: z.number(),
+  estimatedDurationMinutes: z.number(),
+  exercises: z.array(exerciseSchemaV2).min(1).max(15),
+});
+
+const workoutProgramSchemaV2 = z.object({
+  meta: z.object({
+    sessionsPerWeek: z.number(),
+    targetSessionDurationMinutes: z.number(),
+    allowedDurationRangeMinutes: z.object({
+      min: z.number(),
+      max: z.number(),
+    }),
+    totalPlannedWeeklyMinutes: z.number(),
+    notes: z.string().optional(), // Only in compact mode
+  }),
+  sessions: z.array(sessionSchemaV2).min(1).max(10),
+});
+
+export type WorkoutProgramV2 = z.infer<typeof workoutProgramSchemaV2>;
+
+/**
+ * Validate that AI-generated session durations match user's target (V2)
+ * Throws error if any session is outside ±10% tolerance
+ */
+function validateSessionDurationsV2(
+  program: WorkoutProgramV2,
+  targetDuration: number
+): void {
+  const tolerancePercent = 0.10; // ±10% allowed variance
+  const minDuration = Math.floor(targetDuration * (1 - tolerancePercent));
+  const maxDuration = Math.ceil(targetDuration * (1 + tolerancePercent));
+  
+  const invalidSessions: string[] = [];
+  
+  program.sessions.forEach((session, idx) => {
+    const duration = session.estimatedDurationMinutes;
+    if (duration < minDuration || duration > maxDuration) {
+      invalidSessions.push(
+        `Pass ${idx + 1} (${session.name}): ${duration} min ` +
+        `ligger utanför acceptabelt intervall ${minDuration}-${maxDuration} min`
+      );
+    }
+  });
+  
+  if (invalidSessions.length > 0) {
+    console.warn("[V2 Duration Validation] Failed sessions:", invalidSessions);
+    throw new Error(
+      `Programmet kunde inte genereras med rätt passlängd. ` +
+      `Målet är ${targetDuration} min ±10% (${minDuration}-${maxDuration} min). Försök igen.`
+    );
+  }
+}
+
 /**
  * Validate that AI-generated session durations match user's target
  * Throws error if any session is outside ±10% tolerance
