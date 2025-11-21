@@ -5,7 +5,7 @@ import { setupAuth, isAuthenticated } from "./replitAuth";
 import { isAuthenticatedOrDev } from "./devAuth";
 import { insertUserProfileSchema, updateUserProfileSchema, insertGymSchema, updateGymSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema, updateExerciseLogSchema, suggestAlternativeRequestSchema, suggestAlternativeResponseSchema, trackPromoImpressionSchema, trackAffiliateClickSchema, insertNotificationPreferencesSchema, promoIdParamSchema, promoPlacementParamSchema, generateProgramRequestSchema, exercises, exerciseLogs } from "@shared/schema";
 import { z, ZodError } from "zod";
-import { generateWorkoutProgram, generateWorkoutProgramWithReasoner } from "./ai-service";
+import { generateWorkoutProgram, generateWorkoutProgramWithReasoner, generateWorkoutProgramWithVersionSwitch } from "./ai-service";
 import { recognizeEquipmentFromImage } from "./roboflow-service";
 import { promoService } from "./promo-service";
 import { workoutGenerationService } from "./workout-generation-service";
@@ -145,10 +145,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const systemPrompt = workoutGenerationService.getSystemPrompt();
             const userPrompt = workoutGenerationService.buildUserPrompt(workoutData);
             
-            const program = await generateWorkoutProgramWithReasoner(
+            // Get extended profile data for V2 generation
+            const extendedProfile = await workoutGenerationService.getExtendedProfileData(userId);
+            
+            const program = await generateWorkoutProgramWithVersionSwitch(
               systemPrompt, 
               userPrompt, 
-              workoutData.session_length_minutes
+              workoutData.session_length_minutes,
+              extendedProfile || undefined
             );
             await storage.clearUserProgramTemplates(userId);
             await storage.createProgramTemplatesFromDeepSeek(userId, program);
@@ -269,10 +273,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const systemPrompt = workoutGenerationService.getSystemPrompt();
           const userPrompt = workoutGenerationService.buildUserPrompt(workoutData);
           
-          const program = await generateWorkoutProgramWithReasoner(
+          // Get extended profile data for V2 generation
+          const extendedProfile = await workoutGenerationService.getExtendedProfileData(userId);
+          
+          const program = await generateWorkoutProgramWithVersionSwitch(
             systemPrompt, 
             userPrompt, 
-            workoutData.session_length_minutes
+            workoutData.session_length_minutes,
+            extendedProfile || undefined
           );
           await storage.createProgramTemplatesFromDeepSeek(userId, program);
           // Reset pass counter to 1 for new program cycle
@@ -702,11 +710,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       console.log("[PROGRAM GENERATION] Starting AI generation for user:", userId);
       
-      // Call AI API with duration validation
-      const program = await generateWorkoutProgramWithReasoner(
+      // Get extended profile data for V2 generation
+      const extendedProfile = await workoutGenerationService.getExtendedProfileData(userId);
+      
+      // Call AI API with duration validation using version switcher
+      const program = await generateWorkoutProgramWithVersionSwitch(
         systemPrompt, 
         userPrompt, 
-        workoutData.session_length_minutes
+        workoutData.session_length_minutes,
+        extendedProfile || undefined
       );
       
       console.log("[PROGRAM GENERATION] Received program with", program.weekly_sessions?.length, "sessions");

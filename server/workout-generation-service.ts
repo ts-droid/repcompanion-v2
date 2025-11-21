@@ -192,22 +192,22 @@ export class WorkoutGenerationService {
     const weekdayList = weekdays.join(", ");
 
     return {
-      age: profile.age,
-      sex: profile.sex,
-      bodyWeight: profile.bodyWeight,
-      height: profile.height,
-      bodyFatPercent: profile.bodyFatPercent, // New for V2
-      muscleMassPercent: profile.muscleMassPercent, // New for V2
-      trainingLevel: profile.trainingLevel,
-      motivationType: profile.motivationType,
-      trainingGoals: profile.trainingGoals,
-      specificSport: profile.specificSport,
-      oneRmBench: profile.oneRmBench,
-      oneRmOhp: profile.oneRmOhp,
-      oneRmDeadlift: profile.oneRmDeadlift,
-      oneRmSquat: profile.oneRmSquat,
-      oneRmLatpull: profile.oneRmLatpull,
-      currentPassNumber: profile.currentPassNumber,
+      age: profile.age ?? undefined,
+      sex: profile.sex ?? undefined,
+      bodyWeight: profile.bodyWeight ?? undefined,
+      height: profile.height ?? undefined,
+      bodyFatPercent: profile.bodyFatPercent ?? undefined, // New for V2
+      muscleMassPercent: profile.muscleMassPercent ?? undefined, // New for V2
+      trainingLevel: profile.trainingLevel ?? undefined,
+      motivationType: profile.motivationType ?? undefined,
+      trainingGoals: profile.trainingGoals ?? undefined,
+      specificSport: profile.specificSport ?? undefined,
+      oneRmBench: profile.oneRmBench ?? undefined,
+      oneRmOhp: profile.oneRmOhp ?? undefined,
+      oneRmDeadlift: profile.oneRmDeadlift ?? undefined,
+      oneRmSquat: profile.oneRmSquat ?? undefined,
+      oneRmLatpull: profile.oneRmLatpull ?? undefined,
+      currentPassNumber: profile.currentPassNumber ?? undefined,
       goalStrength: profile.goalStrength || 50,
       goalVolume: profile.goalVolume || 50,
       goalEndurance: profile.goalEndurance || 50,
