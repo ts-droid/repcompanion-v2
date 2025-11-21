@@ -165,41 +165,41 @@
   --destructive-border: hsl(from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
 }
 
-/* ========== THEME SYSTEM - 8 COLOR SCHEMES ========== */
+/* ========== THEME SYSTEM - 6 GRADIENT COLOR SCHEMES ========== */
 
-/* MAGENTA THEME - Pink to Purple gradient */
-:root[data-theme="magenta"] {
-  --primary: 328 85% 50%;
+/* MAIN THEME (DEFAULT) - Cyan to Green gradient */
+:root[data-theme="main"], :root:not([data-theme]) {
+  --primary: 180 70% 45%;
   --primary-foreground: 0 0% 100%;
-  --accent: 328 20% 92%;
-  --accent-foreground: 328 20% 15%;
-  --sidebar-primary: 328 85% 50%;
+  --accent: 180 20% 92%;
+  --accent-foreground: 180 20% 15%;
+  --sidebar-primary: 180 70% 45%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-ring: 328 85% 50%;
-  --ring: 328 85% 50%;
-  --chart-1: 328 85% 50%;
-  --chart-2: 280 75% 55%;
-  --chart-3: 260 70% 60%;
+  --sidebar-ring: 180 70% 45%;
+  --ring: 180 70% 45%;
+  --chart-1: 180 70% 45%;
+  --chart-2: 160 65% 42%;
+  --chart-3: 140 60% 40%;
   --chart-4: 45 85% 50%;
-  --chart-5: 180 70% 45%;
+  --chart-5: 280 70% 55%;
 }
 
-.dark[data-theme="magenta"] {
-  --primary: 328 75% 55%;
+.dark[data-theme="main"], .dark:not([data-theme]) {
+  --primary: 180 65% 50%;
   --primary-foreground: 0 0% 100%;
-  --accent: 328 25% 18%;
-  --accent-foreground: 328 25% 90%;
-  --sidebar-primary: 328 75% 55%;
+  --accent: 180 25% 18%;
+  --accent-foreground: 180 25% 90%;
+  --sidebar-primary: 180 65% 50%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 328 20% 12%;
+  --sidebar-accent: 180 20% 12%;
   --sidebar-accent-foreground: 0 0% 98%;
-  --sidebar-ring: 328 75% 55%;
-  --ring: 328 75% 55%;
-  --chart-1: 328 75% 55%;
-  --chart-2: 280 70% 60%;
-  --chart-3: 260 65% 65%;
+  --sidebar-ring: 180 65% 50%;
+  --ring: 180 65% 50%;
+  --chart-1: 180 65% 50%;
+  --chart-2: 160 60% 48%;
+  --chart-3: 140 55% 45%;
   --chart-4: 45 90% 60%;
-  --chart-5: 180 75% 55%;
+  --chart-5: 280 75% 60%;
 }
 
 /* PURPLE THEME - Purple to Blue gradient */
@@ -237,74 +237,39 @@
   --chart-5: 150 75% 55%;
 }
 
-/* CYAN THEME (DEFAULT) - Blue to Cyan to Teal gradient */
-:root[data-theme="cyan"], :root:not([data-theme]) {
-  --primary: 192 85% 45%;
+/* OCEAN THEME - Light Blue to Cyan gradient */
+:root[data-theme="ocean"] {
+  --primary: 200 85% 58%;
   --primary-foreground: 0 0% 100%;
-  --accent: 192 20% 92%;
-  --accent-foreground: 192 20% 15%;
-  --sidebar-primary: 192 85% 45%;
+  --accent: 200 20% 92%;
+  --accent-foreground: 200 20% 15%;
+  --sidebar-primary: 200 85% 58%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-ring: 192 85% 45%;
-  --ring: 192 85% 45%;
-  --chart-1: 192 85% 45%;
-  --chart-2: 175 75% 50%;
-  --chart-3: 160 70% 45%;
+  --sidebar-ring: 200 85% 58%;
+  --ring: 200 85% 58%;
+  --chart-1: 200 85% 58%;
+  --chart-2: 190 80% 55%;
+  --chart-3: 180 75% 52%;
   --chart-4: 45 85% 50%;
   --chart-5: 280 70% 55%;
 }
 
-.dark[data-theme="cyan"], .dark:not([data-theme]) {
-  --primary: 192 75% 50%;
+.dark[data-theme="ocean"] {
+  --primary: 200 75% 62%;
   --primary-foreground: 0 0% 100%;
-  --accent: 192 25% 18%;
-  --accent-foreground: 192 25% 90%;
-  --sidebar-primary: 192 75% 50%;
+  --accent: 200 25% 18%;
+  --accent-foreground: 200 25% 90%;
+  --sidebar-primary: 200 75% 62%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 192 20% 12%;
+  --sidebar-accent: 200 20% 12%;
   --sidebar-accent-foreground: 0 0% 98%;
-  --sidebar-ring: 192 75% 50%;
-  --ring: 192 75% 50%;
-  --chart-1: 192 75% 50%;
-  --chart-2: 175 70% 55%;
-  --chart-3: 160 65% 50%;
+  --sidebar-ring: 200 75% 62%;
+  --ring: 200 75% 62%;
+  --chart-1: 200 75% 62%;
+  --chart-2: 190 70% 60%;
+  --chart-3: 180 65% 58%;
   --chart-4: 45 90% 60%;
   --chart-5: 280 75% 60%;
-}
-
-/* FIRE THEME - Orange to Red gradient */
-:root[data-theme="fire"] {
-  --primary: 15 85% 55%;
-  --primary-foreground: 0 0% 100%;
-  --accent: 15 20% 92%;
-  --accent-foreground: 15 20% 15%;
-  --sidebar-primary: 15 85% 55%;
-  --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-ring: 15 85% 55%;
-  --ring: 15 85% 55%;
-  --chart-1: 15 85% 55%;
-  --chart-2: 0 80% 60%;
-  --chart-3: 350 75% 55%;
-  --chart-4: 45 85% 50%;
-  --chart-5: 180 70% 45%;
-}
-
-.dark[data-theme="fire"] {
-  --primary: 15 75% 60%;
-  --primary-foreground: 0 0% 100%;
-  --accent: 15 25% 18%;
-  --accent-foreground: 15 25% 90%;
-  --sidebar-primary: 15 75% 60%;
-  --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 15 20% 12%;
-  --sidebar-accent-foreground: 0 0% 98%;
-  --sidebar-ring: 15 75% 60%;
-  --ring: 15 75% 60%;
-  --chart-1: 15 75% 60%;
-  --chart-2: 0 75% 65%;
-  --chart-3: 350 70% 60%;
-  --chart-4: 45 90% 60%;
-  --chart-5: 180 75% 55%;
 }
 
 /* FOREST THEME - Green to Emerald gradient */
@@ -377,42 +342,7 @@
   --chart-5: 280 75% 60%;
 }
 
-/* ROSE THEME - Pink to Deep Pink gradient */
-:root[data-theme="rose"] {
-  --primary: 338 80% 55%;
-  --primary-foreground: 0 0% 100%;
-  --accent: 338 20% 92%;
-  --accent-foreground: 338 20% 15%;
-  --sidebar-primary: 338 80% 55%;
-  --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-ring: 338 80% 55%;
-  --ring: 338 80% 55%;
-  --chart-1: 338 80% 55%;
-  --chart-2: 350 75% 58%;
-  --chart-3: 0 70% 60%;
-  --chart-4: 45 85% 50%;
-  --chart-5: 180 70% 45%;
-}
-
-.dark[data-theme="rose"] {
-  --primary: 338 70% 60%;
-  --primary-foreground: 0 0% 100%;
-  --accent: 338 25% 18%;
-  --accent-foreground: 338 25% 90%;
-  --sidebar-primary: 338 70% 60%;
-  --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 338 20% 12%;
-  --sidebar-accent-foreground: 0 0% 98%;
-  --sidebar-ring: 338 70% 60%;
-  --ring: 338 70% 60%;
-  --chart-1: 338 70% 60%;
-  --chart-2: 350 70% 65%;
-  --chart-3: 0 65% 65%;
-  --chart-4: 45 90% 60%;
-  --chart-5: 180 75% 55%;
-}
-
-/* SLATE THEME - Gray to Zinc gradient (neutral/minimal) */
+/* SLATE THEME - Gray to Blue-gray gradient (neutral/minimal) */
 :root[data-theme="slate"] {
   --primary: 215 20% 45%;
   --primary-foreground: 0 0% 100%;

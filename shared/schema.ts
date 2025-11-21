@@ -67,7 +67,7 @@ export const userProfiles = pgTable("user_profiles", {
   restTime: integer("rest_time").default(60),
   
   // UI preferences
-  theme: varchar("theme", { length: 20 }).default("cyan"),
+  theme: varchar("theme", { length: 20 }).default("main"),
   
   // Onboarding tracking
   onboardingCompleted: boolean("onboarding_completed").default(false),
@@ -351,7 +351,7 @@ export const insertUserProfileSchema = createInsertSchema(userProfiles).omit({
 });
 
 export const updateUserProfileSchema = z.object({
-  theme: z.enum(["magenta", "purple", "cyan", "fire", "forest", "sunset", "rose", "slate"]).optional(),
+  theme: z.enum(["main", "forest", "purple", "ocean", "sunset", "slate"]).optional(),
   motivationType: z.enum(["fitness", "viktminskning", "rehabilitering", "hälsa_livsstil", "sport"]).optional(),
   trainingGoals: z.string().optional(),
   trainingLevel: z.enum(["nybörjare", "van", "mycket_van", "elit"]).optional(),
