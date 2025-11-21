@@ -108,6 +108,9 @@ const deepSeekWorkoutProgramSchema = z.object({
 
 export type DeepSeekWorkoutProgram = z.infer<typeof deepSeekWorkoutProgramSchema>;
 
+// Export schema for regression testing
+export { deepSeekWorkoutProgramSchema };
+
 // Schema for V2 Ultrafast/Compact workout generation (simplified structure)
 const exerciseSchemaV2 = z.object({
   name: z.string(),
@@ -824,8 +827,9 @@ Generera ett komplett 4-veckors träningsprogram. Returnera ENDAST ett giltigt J
  * Convert WorkoutProgramV2 to DeepSeekWorkoutProgram format
  * This allows v2 programs to use existing storage functions
  * CRITICAL: Fabricates all required DeepSeek fields to pass schema validation
+ * EXPORTED for regression testing
  */
-function convertV2ToDeepSeekFormat(
+export function convertV2ToDeepSeekFormat(
   programV2: WorkoutProgramV2,
   profile: { age?: number; sex?: string; bodyWeight?: number; height?: number; trainingLevel?: string; goalStrength?: number; goalVolume?: number; goalEndurance?: number; goalCardio?: number; sessionsPerWeek?: number; sessionDuration?: number; },
   equipmentList?: string
