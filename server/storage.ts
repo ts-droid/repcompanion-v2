@@ -163,6 +163,29 @@ export class DatabaseStorage implements IStorage {
       .select()
       .from(userProfiles)
       .where(eq(userProfiles.userId, userId));
+    
+    // Auto-select newest gym if no gym is selected but user has gyms
+    if (profile && !profile.selectedGymId) {
+      const userGyms = await this.getUserGyms(userId);
+      if (userGyms.length > 0) {
+        // Select the most recently created gym
+        const newestGym = userGyms[0]; // Already ordered by createdAt DESC
+        try {
+          await this.setSelectedGym(userId, newestGym.id);
+          // Refresh profile to include the updated selectedGymId
+          const [updatedProfile] = await db
+            .select()
+            .from(userProfiles)
+            .where(eq(userProfiles.userId, userId));
+          return updatedProfile;
+        } catch (error) {
+          console.error("[STORAGE] Failed to auto-select gym:", error);
+          // Return original profile even if auto-selection fails
+          return profile;
+        }
+      }
+    }
+    
     return profile;
   }
 

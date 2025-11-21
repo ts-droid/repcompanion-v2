@@ -36,20 +36,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/profile", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      let profile = await storage.getUserProfile(userId);
-      
-      // Auto-select newest gym if no gym is selected but user has gyms
-      if (profile && !profile.selectedGymId) {
-        const userGyms = await storage.getUserGyms(userId);
-        if (userGyms.length > 0) {
-          // Select the most recently created gym
-          const newestGym = userGyms[0]; // Already ordered by createdAt DESC
-          await storage.setSelectedGym(userId, newestGym.id);
-          // Refresh profile to include the updated selectedGymId
-          profile = await storage.getUserProfile(userId);
-        }
-      }
-      
+      const profile = await storage.getUserProfile(userId);
       res.json(profile || null);
     } catch (error) {
       console.error("Error fetching profile:", error);
@@ -339,9 +326,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const gym = await storage.createGym(validatedData);
       
       // Auto-activate the newly created gym
-      await storage.setSelectedGym(userId, gym.id);
+      try {
+        await storage.setSelectedGym(userId, gym.id);
+      } catch (activationError) {
+        console.error("[GYM] Failed to auto-activate gym:", activationError);
+        // Return gym but warn that activation failed
+        return res.status(201).json({ 
+          ...gym, 
+          warning: "Gym created but could not be auto-activated" 
+        });
+      }
       
-      res.json(gym);
+      res.status(201).json(gym);
     } catch (error) {
       if (error instanceof ZodError) {
         return res.status(400).json({ message: "Validation error", errors: error.errors });
@@ -386,7 +382,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete("/api/gyms/:id", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      await storage.deleteGym(req.params.id, userId);
+      const gymId = req.params.id;
+      
+      // Check if deleting the active gym
+      const profile = await storage.getUserProfile(userId);
+      const isDeletingActiveGym = profile?.selectedGymId === gymId;
+      
+      // Delete the gym
+      await storage.deleteGym(gymId, userId);
+      
+      // If we deleted the active gym, auto-select another one
+      if (isDeletingActiveGym) {
+        const remainingGyms = await storage.getUserGyms(userId);
+        if (remainingGyms.length > 0) {
+          // Select the newest remaining gym
+          try {
+            await storage.setSelectedGym(userId, remainingGyms[0].id);
+          } catch (selectionError) {
+            console.error("[GYM] Failed to auto-select gym after deletion:", selectionError);
+          }
+        }
+        // If no gyms remain, selectedGymId will be set to null by the foreign key constraint
+      }
+      
       res.json({ success: true });
     } catch (error) {
       if (error instanceof Error && error.message.includes("access denied")) {
