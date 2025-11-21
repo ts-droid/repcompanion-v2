@@ -162,17 +162,20 @@ export default function SessionDetails() {
               </div>
             </div>
           </CardHeader>
-          {session.notes && (
-            <CardContent className="pt-0">
-              <div className="bg-muted rounded-md p-3">
-                <p className="text-sm font-medium text-foreground mb-1">Anteckningar</p>
-                <p className="text-sm text-muted-foreground whitespace-pre-wrap" data-testid="text-notes">
-                  {session.notes}
-                </p>
-              </div>
-            </CardContent>
-          )}
         </Card>
+
+        {session.notes && (
+          <Card data-testid="card-notes">
+            <CardHeader>
+              <CardTitle className="text-base">Anteckningar</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground whitespace-pre-wrap" data-testid="text-notes">
+                {session.notes}
+              </p>
+            </CardContent>
+          </Card>
+        )}
 
         {totalSets > 0 && (
           <Card data-testid="card-statistics">

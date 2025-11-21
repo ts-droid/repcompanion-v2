@@ -1,11 +1,11 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ArrowLeft, Heart, Flame, Activity, TrendingUp, Lock, Check, Scan, Sparkles, Grid3x3, Palette, User } from "lucide-react";
+import { ArrowLeft, Heart, Flame, Activity, TrendingUp, Lock, Check, Scan, Sparkles, Grid3x3, Palette, User, Smartphone, Info } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -14,6 +14,7 @@ import { equipmentOptions } from "@shared/equipment-mapping";
 import ThemeSelector from "@/components/ThemeSelector";
 import { useTheme, type Theme } from "@/contexts/ThemeContext";
 import ProgramBuildingAnimation from "@/components/ProgramBuildingAnimation";
+import { useVitalLink } from "@tryvital/vital-link";
 
 export default function Onboarding() {
   const [, setLocation] = useLocation();
@@ -26,13 +27,20 @@ export default function Onboarding() {
   const [motivationType, setMotivationType] = useState<string>("");
   const [specificSport, setSpecificSport] = useState<string>("");
   const [trainingLevel, setTrainingLevel] = useState<string>("");
-  const [appleHealthConnected, setAppleHealthConnected] = useState(false);
+  const [healthConnected, setHealthConnected] = useState(false);
+  const [vitalLinkToken, setVitalLinkToken] = useState<string | null>(null);
+  const [fetchingBodyData, setFetchingBodyData] = useState(false);
   
   // Personal info
   const [age, setAge] = useState<number | undefined>();
   const [sex, setSex] = useState<string>("");
   const [bodyWeight, setBodyWeight] = useState<number | undefined>();
   const [height, setHeight] = useState<number | undefined>();
+  const [dataSource, setDataSource] = useState<{
+    weight?: 'vital' | 'manual';
+    height?: 'vital' | 'manual';
+    age?: 'vital' | 'manual';
+  }>({});
   
   const [goalStrength, setGoalStrength] = useState(25);
   const [goalVolume, setGoalVolume] = useState(25);
@@ -48,8 +56,132 @@ export default function Onboarding() {
   const [selectedEquipment, setSelectedEquipment] = useState<string[]>([]);
   const [scannerOpen, setScannerOpen] = useState(false);
 
-  const totalSteps = motivationType === "sport" ? 9 : 8;
+  const totalSteps = motivationType === "sport" ? 10 : 9;
   const progressPercentage = (step / totalSteps) * 100;
+
+  // Fetch body data from Vital API after connection
+  const fetchBodyData = useCallback(async () => {
+    setFetchingBodyData(true);
+    try {
+      const response = await fetch('/api/health/body-data');
+      if (!response.ok) {
+        throw new Error('Failed to fetch body data');
+      }
+      
+      const data = await response.json();
+      let dataFetched = false;
+      
+      if (data.weight) {
+        setBodyWeight(Math.round(data.weight));
+        setDataSource(prev => ({ ...prev, weight: 'vital' }));
+        dataFetched = true;
+      }
+      if (data.height) {
+        setHeight(Math.round(data.height));
+        setDataSource(prev => ({ ...prev, height: 'vital' }));
+        dataFetched = true;
+      }
+      if (data.birthdate) {
+        const birthDate = new Date(data.birthdate);
+        const today = new Date();
+        const calculatedAge = today.getFullYear() - birthDate.getFullYear();
+        setAge(calculatedAge);
+        setDataSource(prev => ({ ...prev, age: 'vital' }));
+        dataFetched = true;
+      }
+      
+      if (dataFetched) {
+        toast({
+          title: "Hälsodata hämtad!",
+          description: "Dina värden har automatiskt fyllts i från din anslutna enhet.",
+        });
+      } else {
+        toast({
+          title: "Ingen data tillgänglig",
+          description: "Din enhet har ingen vikt/längd-data ännu. Fyll i värdena manuellt.",
+        });
+      }
+    } catch (error) {
+      console.error('Failed to fetch body data:', error);
+      toast({
+        title: "Kunde inte hämta data",
+        description: "Fyll i dina värden manuellt i nästa steg.",
+        variant: "destructive",
+      });
+    } finally {
+      setFetchingBodyData(false);
+    }
+  }, [toast]);
+
+  // Vital Link Widget callbacks
+  const onVitalSuccess = useCallback(async (metadata: any) => {
+    console.log('[VITAL] Connection successful:', metadata);
+    setHealthConnected(true);
+    
+    toast({
+      title: "Ansluten!",
+      description: "Din hälsodata är nu ansluten. Hämtar dina värden...",
+    });
+    
+    // Fetch body data after successful connection
+    await fetchBodyData();
+    
+    // Move to next step automatically
+    setTimeout(() => {
+      if (motivationType === "sport") {
+        setStep(5); // Personal info for sport
+      } else {
+        setStep(4); // Personal info for non-sport
+      }
+    }, 1000);
+  }, [motivationType, toast, fetchBodyData]);
+
+  const onVitalExit = useCallback((metadata: any) => {
+    console.log('[VITAL] User exited widget:', metadata);
+  }, []);
+
+  const onVitalError = useCallback((metadata: any) => {
+    console.error('[VITAL] Connection error:', metadata);
+    toast({
+      title: "Anslutning misslyckades",
+      description: "Kunde inte ansluta din hälsodata. Försök igen eller hoppa över.",
+      variant: "destructive",
+    });
+  }, [toast]);
+
+  // Configure Vital Link Widget
+  const vitalConfig = {
+    onSuccess: onVitalSuccess,
+    onExit: onVitalExit,
+    onError: onVitalError,
+    env: (import.meta.env.VITE_VITAL_ENVIRONMENT || "sandbox") as "sandbox" | "production",
+  };
+
+  const { open: openVitalLink, ready: vitalReady, error: vitalError } = useVitalLink(vitalConfig);
+
+  // Function to initiate Vital connection
+  const handleConnectHealth = async () => {
+    try {
+      const response = await apiRequest('/api/health/connect', {
+        method: 'POST',
+      });
+      
+      if (response.success && response.linkToken) {
+        setVitalLinkToken(response.linkToken);
+        // Open Vital Link Widget
+        openVitalLink(response.linkToken);
+      } else {
+        throw new Error('Failed to generate link token');
+      }
+    } catch (error) {
+      console.error('Failed to connect health:', error);
+      toast({
+        title: "Anslutning misslyckades",
+        description: "Kunde inte starta anslutningen. Försök igen.",
+        variant: "destructive",
+      });
+    }
+  };
 
   // Helper function to distribute values to sum to 100%
   const distributeGoals = (
@@ -457,6 +589,71 @@ export default function Onboarding() {
         {step === 3 && motivationType !== "sport" && (
           <div className="space-y-6">
             <div className="text-center mb-8">
+              <div className="flex items-center justify-center gap-2 mb-4">
+                <Heart className="w-10 h-10 text-primary" />
+                <Smartphone className="w-10 h-10 text-primary" />
+              </div>
+              <h1 className="text-2xl font-bold text-foreground mb-2">
+                Synka Hälsodata
+              </h1>
+              <p className="text-muted-foreground">
+                Anslut din hälsodata från wearables och fitness-appar
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              <p className="text-sm text-foreground">
+                RepCompanion kan synkronisera med följande tjänster:
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                {["Fitbit", "Oura", "Google Fit", "Garmin", "WHOOP", "Samsung Health"].map((provider) => (
+                  <div key={provider} className="flex items-center gap-2 p-3 bg-muted/50 rounded-lg">
+                    <Check className="w-4 h-4 text-primary flex-shrink-0" />
+                    <span className="text-sm text-foreground">{provider}</span>
+                  </div>
+                ))}
+              </div>
+
+              <Card className="p-4 bg-orange-500/10 border-orange-500/20">
+                <div className="flex items-start gap-3">
+                  <Info className="w-5 h-5 text-orange-600 dark:text-orange-400 flex-shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <p className="text-sm font-medium text-foreground">
+                      Apple Health
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Apple Health kräver en iOS-app och är inte tillgänglig i PWA-versionen. Använd en av de andra tjänsterna ovan för att synka din hälsodata.
+                    </p>
+                  </div>
+                </div>
+              </Card>
+
+              <div className="pt-2 space-y-3">
+                <Button
+                  className="w-full h-12 text-base font-semibold"
+                  onClick={handleConnectHealth}
+                  disabled={!vitalReady}
+                  data-testid="button-connect-health"
+                >
+                  <Heart className="w-5 h-5 mr-2" />
+                  Anslut Hälsodata
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="w-full h-12 text-base font-semibold"
+                  onClick={() => setStep(4)}
+                  data-testid="button-skip-health"
+                >
+                  Hoppa över
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {step === 4 && motivationType !== "sport" && (
+          <div className="space-y-6">
+            <div className="text-center mb-8">
               <div className="text-4xl mb-4">👤</div>
               <h1 className="text-2xl font-bold text-foreground mb-2">
                 Personlig information
@@ -549,7 +746,7 @@ export default function Onboarding() {
 
             <Button
               className="w-full h-12 text-base font-semibold mt-6"
-              onClick={() => setStep(4)}
+              onClick={() => setStep(5)}
               disabled={!age || !sex || !bodyWeight || !height}
               data-testid="button-continue-personal-info"
             >
@@ -558,75 +755,72 @@ export default function Onboarding() {
           </div>
         )}
 
-        {step === 4 && motivationType !== "sport" && (
-          <div className="min-h-[80vh] flex flex-col">
-            <div className="flex-1 flex flex-col items-center justify-center text-center">
-              <div className="w-20 h-20 bg-card rounded-3xl flex items-center justify-center mb-6">
-                <Heart className="w-10 h-10 text-destructive fill-destructive" />
+        {step === 4 && motivationType === "sport" && (
+          <div className="space-y-6">
+            <div className="text-center mb-8">
+              <div className="flex items-center justify-center gap-2 mb-4">
+                <Heart className="w-10 h-10 text-primary" />
+                <Smartphone className="w-10 h-10 text-primary" />
               </div>
-
               <h1 className="text-2xl font-bold text-foreground mb-2">
-                Health Access
+                Synka Hälsodata
               </h1>
-              <p className="text-muted-foreground mb-8 max-w-sm">
-                Connect to Apple Health to track your fitness metrics
+              <p className="text-muted-foreground">
+                Anslut din hälsodata från wearables och fitness-appar
               </p>
-
-              <div className="w-full space-y-3 mb-8">
-                <div className="flex items-center gap-3 text-left">
-                  <Flame className="w-5 h-5 text-primary flex-shrink-0" />
-                  <span className="text-sm text-foreground">
-                    Active Energy Burned
-                  </span>
-                </div>
-                <div className="flex items-center gap-3 text-left">
-                  <Activity className="w-5 h-5 text-primary flex-shrink-0" />
-                  <span className="text-sm text-foreground">
-                    Walking & Running Distance
-                  </span>
-                </div>
-                <div className="flex items-center gap-3 text-left">
-                  <TrendingUp className="w-5 h-5 text-primary flex-shrink-0" />
-                  <span className="text-sm text-foreground">Steps</span>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-2 text-xs text-muted-foreground max-w-sm">
-                <Lock className="w-4 h-4 flex-shrink-0 mt-0.5" />
-                <p className="text-left">
-                  Your health data is encrypted and never shared with third
-                  parties
-                </p>
-              </div>
             </div>
 
-            <div className="w-full space-y-3">
-              <Button
-                className="w-full h-12 text-base font-semibold"
-                onClick={() => {
-                  setAppleHealthConnected(true);
-                  setStep(5);
-                }}
-                data-testid="button-allow-health"
-              >
-                Allow
-              </Button>
-              <Button
-                variant="ghost"
-                className="w-full h-12 text-base font-semibold"
-                onClick={() => {
-                  setAppleHealthConnected(false);
-                  setStep(5);
-                }}
-                data-testid="button-deny-health"
-              >
-                Skip for now
-              </Button>
+            <div className="space-y-4">
+              <p className="text-sm text-foreground">
+                RepCompanion kan synkronisera med följande tjänster:
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                {["Fitbit", "Oura", "Google Fit", "Garmin", "WHOOP", "Samsung Health"].map((provider) => (
+                  <div key={provider} className="flex items-center gap-2 p-3 bg-muted/50 rounded-lg">
+                    <Check className="w-4 h-4 text-primary flex-shrink-0" />
+                    <span className="text-sm text-foreground">{provider}</span>
+                  </div>
+                ))}
+              </div>
+
+              <Card className="p-4 bg-orange-500/10 border-orange-500/20">
+                <div className="flex items-start gap-3">
+                  <Info className="w-5 h-5 text-orange-600 dark:text-orange-400 flex-shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <p className="text-sm font-medium text-foreground">
+                      Apple Health
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Apple Health kräver en iOS-app och är inte tillgänglig i PWA-versionen. Använd en av de andra tjänsterna ovan för att synka din hälsodata.
+                    </p>
+                  </div>
+                </div>
+              </Card>
+
+              <div className="pt-2 space-y-3">
+                <Button
+                  className="w-full h-12 text-base font-semibold"
+                  onClick={handleConnectHealth}
+                  disabled={!vitalReady}
+                  data-testid="button-connect-health"
+                >
+                  <Heart className="w-5 h-5 mr-2" />
+                  Anslut Hälsodata
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="w-full h-12 text-base font-semibold"
+                  onClick={() => setStep(5)}
+                  data-testid="button-skip-health"
+                >
+                  Hoppa över
+                </Button>
+              </div>
             </div>
           </div>
         )}
 
-        {step === 4 && motivationType === "sport" && (
+        {step === 5 && motivationType === "sport" && (
           <div className="space-y-6">
             <div className="text-center mb-8">
               <div className="text-4xl mb-4">👤</div>
@@ -721,80 +915,12 @@ export default function Onboarding() {
 
             <Button
               className="w-full h-12 text-base font-semibold mt-6"
-              onClick={() => setStep(5)}
+              onClick={() => setStep(6)}
               disabled={!age || !sex || !bodyWeight || !height}
               data-testid="button-continue-personal-info-sport"
             >
               Fortsätt
             </Button>
-          </div>
-        )}
-
-        {step === 5 && motivationType === "sport" && (
-          <div className="min-h-[80vh] flex flex-col">
-            <div className="flex-1 flex flex-col items-center justify-center text-center">
-              <div className="w-20 h-20 bg-card rounded-3xl flex items-center justify-center mb-6">
-                <Heart className="w-10 h-10 text-destructive fill-destructive" />
-              </div>
-
-              <h1 className="text-2xl font-bold text-foreground mb-2">
-                Health Access
-              </h1>
-              <p className="text-muted-foreground mb-8 max-w-sm">
-                Connect to Apple Health to track your fitness metrics
-              </p>
-
-              <div className="w-full space-y-3 mb-8">
-                <div className="flex items-center gap-3 text-left">
-                  <Flame className="w-5 h-5 text-primary flex-shrink-0" />
-                  <span className="text-sm text-foreground">
-                    Active Energy Burned
-                  </span>
-                </div>
-                <div className="flex items-center gap-3 text-left">
-                  <Activity className="w-5 h-5 text-primary flex-shrink-0" />
-                  <span className="text-sm text-foreground">
-                    Walking & Running Distance
-                  </span>
-                </div>
-                <div className="flex items-center gap-3 text-left">
-                  <TrendingUp className="w-5 h-5 text-primary flex-shrink-0" />
-                  <span className="text-sm text-foreground">Steps</span>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-2 text-xs text-muted-foreground max-w-sm">
-                <Lock className="w-4 h-4 flex-shrink-0 mt-0.5" />
-                <p className="text-left">
-                  Your health data is encrypted and never shared with third
-                  parties
-                </p>
-              </div>
-            </div>
-
-            <div className="w-full space-y-3">
-              <Button
-                className="w-full h-12 text-base font-semibold"
-                onClick={() => {
-                  setAppleHealthConnected(true);
-                  setStep(6);
-                }}
-                data-testid="button-allow-health"
-              >
-                Allow
-              </Button>
-              <Button
-                variant="ghost"
-                className="w-full h-12 text-base font-semibold"
-                onClick={() => {
-                  setAppleHealthConnected(false);
-                  setStep(6);
-                }}
-                data-testid="button-deny-health"
-              >
-                Skip for now
-              </Button>
-            </div>
           </div>
         )}
 
@@ -1021,7 +1147,7 @@ export default function Onboarding() {
 
             <Button
               className="w-full h-12 text-base font-semibold mt-6"
-              onClick={() => setStep(7)}
+              onClick={() => setStep(8)}
               data-testid="button-continue-schedule"
             >
               Fortsätt
@@ -1088,7 +1214,7 @@ export default function Onboarding() {
 
             <Button
               className="w-full h-12 text-base font-semibold mt-6"
-              onClick={() => setStep(8)}
+              onClick={() => setStep(9)}
               data-testid="button-continue-sport-schedule"
             >
               Fortsätt
@@ -1096,7 +1222,7 @@ export default function Onboarding() {
           </div>
         )}
 
-        {step === 7 && motivationType !== "sport" && (
+        {step === 8 && motivationType !== "sport" && (
           <div className="space-y-6">
             <div className="mb-6">
               <div className="flex items-center gap-3 mb-3">
@@ -1120,7 +1246,7 @@ export default function Onboarding() {
 
             <Button
               className="w-full h-12 text-base font-semibold mt-6"
-              onClick={() => setStep(8)}
+              onClick={() => setStep(9)}
               data-testid="button-continue-theme"
             >
               Fortsätt
@@ -1128,7 +1254,7 @@ export default function Onboarding() {
           </div>
         )}
 
-        {step === 8 && motivationType !== "sport" && (
+        {step === 9 && motivationType !== "sport" && (
           <div className="space-y-6">
             <div className="mb-6">
               <h1 className="text-2xl font-bold text-foreground mb-2">
@@ -1207,7 +1333,7 @@ export default function Onboarding() {
           </div>
         )}
 
-        {step === 8 && motivationType === "sport" && (
+        {step === 9 && motivationType === "sport" && (
           <div className="space-y-6">
             <div className="mb-6">
               <div className="flex items-center gap-3 mb-3">
@@ -1231,7 +1357,7 @@ export default function Onboarding() {
 
             <Button
               className="w-full h-12 text-base font-semibold mt-6"
-              onClick={() => setStep(9)}
+              onClick={() => setStep(10)}
               data-testid="button-continue-theme"
             >
               Fortsätt
@@ -1239,7 +1365,7 @@ export default function Onboarding() {
           </div>
         )}
 
-        {step === 9 && motivationType === "sport" && (
+        {step === 10 && motivationType === "sport" && (
           <div className="space-y-6">
             <div className="mb-6">
               <h1 className="text-2xl font-bold text-foreground mb-2">

@@ -450,6 +450,81 @@ export class VitalService {
 
     return metrics;
   }
+
+  /**
+   * Fetch body data (weight, height) from Vital API
+   * Returns most recent weight and height measurements
+   */
+  async getBodyData(userId: string): Promise<{ weight?: number; height?: number; birthdate?: string } | null> {
+    try {
+      const vitalUserId = await this.createOrGetVitalUser(userId);
+
+      // Get user profile for birthdate
+      const profileResponse = await fetch(`${VITAL_BASE_URL}/v2/user/${vitalUserId}`, {
+        method: 'GET',
+        headers: {
+          'x-vital-api-key': VITAL_API_KEY!,
+        },
+      });
+
+      let birthdate: string | undefined;
+      if (profileResponse.ok) {
+        const profileData = await profileResponse.json();
+        birthdate = profileData.fallback_birth_date;
+      }
+
+      // Get body measurements from connected devices
+      const endDate = new Date().toISOString().split('T')[0];
+      const startDate = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]; // Last 90 days
+
+      const bodyResponse = await fetch(
+        `${VITAL_BASE_URL}/v2/summary/body/${vitalUserId}?start_date=${startDate}&end_date=${endDate}`,
+        {
+          method: 'GET',
+          headers: {
+            'x-vital-api-key': VITAL_API_KEY!,
+          },
+        }
+      );
+
+      if (!bodyResponse.ok) {
+        console.log(`[VITAL] No body data available for user ${userId}`);
+        return { birthdate };
+      }
+
+      const bodyData = await bodyResponse.json();
+      
+      // Extract most recent weight and height from the response
+      let weight: number | undefined;
+      let height: number | undefined;
+
+      if (bodyData.body && Array.isArray(bodyData.body) && bodyData.body.length > 0) {
+        // Sort by date descending to get most recent
+        const sortedData = bodyData.body.sort((a: any, b: any) => 
+          new Date(b.calendar_date).getTime() - new Date(a.calendar_date).getTime()
+        );
+
+        // Find most recent weight
+        const recentWeight = sortedData.find((entry: any) => entry.weight_kg);
+        if (recentWeight?.weight_kg) {
+          weight = recentWeight.weight_kg;
+        }
+
+        // Find most recent height
+        const recentHeight = sortedData.find((entry: any) => entry.height_cm);
+        if (recentHeight?.height_cm) {
+          height = recentHeight.height_cm;
+        }
+      }
+
+      console.log(`[VITAL] Fetched body data for user ${userId}: weight=${weight}kg, height=${height}cm, birthdate=${birthdate}`);
+      
+      return { weight, height, birthdate };
+    } catch (error: any) {
+      console.error('[VITAL] Get body data error:', error);
+      return null;
+    }
+  }
 }
 
 export const vitalService = new VitalService();

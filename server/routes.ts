@@ -1618,6 +1618,27 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
     }
   });
 
+  // Get body data from Vital API (weight, height, birthdate)
+  app.get("/api/health/body-data", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const bodyData = await vitalService.getBodyData(userId);
+      
+      if (!bodyData) {
+        return res.json({
+          weight: null,
+          height: null,
+          birthdate: null,
+        });
+      }
+
+      res.json(bodyData);
+    } catch (error: any) {
+      console.error("[HEALTH] Get body data error:", error);
+      res.status(500).json({ message: "Failed to fetch body data from Vital" });
+    }
+  });
+
   // ========== ADMIN ROUTES ==========
   
   app.get("/api/admin/unmapped-exercises", isAuthenticatedOrDev, async (req: any, res) => {
