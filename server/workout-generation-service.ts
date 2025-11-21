@@ -153,6 +153,73 @@ export class WorkoutGenerationService {
   }
 
   /**
+   * Get extended profile data for V2 generation with bodyFat%, muscleMass%, etc.
+   * This includes all fields needed for PromptContextV2
+   */
+  async getExtendedProfileData(userId: string) {
+    const [profile] = await db
+      .select()
+      .from(userProfiles)
+      .where(eq(userProfiles.userId, userId));
+
+    if (!profile) {
+      return null;
+    }
+
+    // Get equipment list
+    const userEquipmentList = await db
+      .select({
+        name: userEquipment.equipmentName,
+      })
+      .from(userEquipment)
+      .where(eq(userEquipment.userId, userId));
+
+    const availableEquipment = userEquipmentList.map(e => e.name);
+    const equipmentList = availableEquipment.length > 0 
+      ? availableEquipment.join(', ') 
+      : 'Endast kroppsvikt';
+
+    // Calculate weekday list
+    const weekdaySchedule: Record<number, string[]> = {
+      2: ["Måndag", "Torsdag"],
+      3: ["Måndag", "Onsdag", "Fredag"],
+      4: ["Måndag", "Tisdag", "Torsdag", "Lördag"],
+      5: ["Måndag", "Tisdag", "Torsdag", "Fredag", "Lördag"],
+      6: ["Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag"]
+    };
+    const sessionsCount = profile.sessionsPerWeek || 3;
+    const weekdays = weekdaySchedule[sessionsCount] || weekdaySchedule[3];
+    const weekdayList = weekdays.join(", ");
+
+    return {
+      age: profile.age,
+      sex: profile.sex,
+      bodyWeight: profile.bodyWeight,
+      height: profile.height,
+      bodyFatPercent: profile.bodyFatPercent, // New for V2
+      muscleMassPercent: profile.muscleMassPercent, // New for V2
+      trainingLevel: profile.trainingLevel,
+      motivationType: profile.motivationType,
+      trainingGoals: profile.trainingGoals,
+      specificSport: profile.specificSport,
+      oneRmBench: profile.oneRmBench,
+      oneRmOhp: profile.oneRmOhp,
+      oneRmDeadlift: profile.oneRmDeadlift,
+      oneRmSquat: profile.oneRmSquat,
+      oneRmLatpull: profile.oneRmLatpull,
+      currentPassNumber: profile.currentPassNumber,
+      goalStrength: profile.goalStrength || 50,
+      goalVolume: profile.goalVolume || 50,
+      goalEndurance: profile.goalEndurance || 50,
+      goalCardio: profile.goalCardio || 50,
+      sessionsPerWeek: profile.sessionsPerWeek || 3,
+      sessionDuration: profile.sessionDuration || 60,
+      weekdayList,
+      equipmentList,
+    };
+  }
+
+  /**
    * Build the user content - optimized ChatGPT prompt with placeholders
    */
   buildUserPrompt(data: WorkoutGenerationInput): string {
