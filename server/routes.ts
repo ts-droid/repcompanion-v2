@@ -36,7 +36,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/profile", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const profile = await storage.getUserProfile(userId);
+      let profile = await storage.getUserProfile(userId);
+      
+      // Auto-select newest gym if no gym is selected but user has gyms
+      if (profile && !profile.selectedGymId) {
+        const userGyms = await storage.getUserGyms(userId);
+        if (userGyms.length > 0) {
+          // Select the most recently created gym
+          const newestGym = userGyms[0]; // Already ordered by createdAt DESC
+          await storage.setSelectedGym(userId, newestGym.id);
+          // Refresh profile to include the updated selectedGymId
+          profile = await storage.getUserProfile(userId);
+        }
+      }
+      
       res.json(profile || null);
     } catch (error) {
       console.error("Error fetching profile:", error);
@@ -324,6 +337,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userId,
       });
       const gym = await storage.createGym(validatedData);
+      
+      // Auto-activate the newly created gym
+      await storage.setSelectedGym(userId, gym.id);
+      
       res.json(gym);
     } catch (error) {
       if (error instanceof ZodError) {
