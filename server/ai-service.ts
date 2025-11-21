@@ -9,6 +9,12 @@ const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY
 });
 
+// Version control: AI_PROMPT_VERSION env variable controls which prompt system to use
+// Default: 'v1' (current stable system)
+// Set to 'v2' to use ultrafast prompts with auto-1RM
+const AI_PROMPT_VERSION = process.env.AI_PROMPT_VERSION || 'v1';
+console.log(`[AI VERSION] Using prompt version: ${AI_PROMPT_VERSION}`);
+
 const exerciseSchema = z.object({
   exerciseKey: z.string(),
   exerciseTitle: z.string(),
@@ -811,5 +817,149 @@ Generera ett komplett 4-veckors träningsprogram. Returnera ENDAST ett giltigt J
   } catch (error) {
     console.error("Error generating workout program:", error);
     throw error;
+  }
+}
+
+/**
+ * Convert WorkoutProgramV2 to DeepSeekWorkoutProgram format
+ * This allows v2 programs to use existing storage functions
+ */
+function convertV2ToDeepSeekFormat(
+  programV2: WorkoutProgramV2,
+  profile: { age?: number; sex?: string; bodyWeight?: number; height?: number; trainingLevel?: string; goalStrength?: number; goalVolume?: number; goalEndurance?: number; goalCardio?: number; sessionsPerWeek?: number; sessionDuration?: number; }
+): DeepSeekWorkoutProgram {
+  const weekly_sessions = programV2.sessions.map((session, idx) => ({
+    session_number: idx + 1,
+    weekday: session.day,
+    session_name: session.name,
+    session_type: session.focus.toLowerCase(),
+    estimated_duration_minutes: session.estimatedDurationMinutes,
+    warmup: [], // V2 doesn't have separate warmup/cooldown blocks
+    main_work: session.exercises.map(exercise => ({
+      exercise_name: exercise.name,
+      sets: exercise.sets,
+      reps: exercise.reps,
+      rest_seconds: exercise.restSeconds,
+      tempo: "2-0-2", // Default tempo
+      suggested_weight_kg: null,
+      suggested_weight_notes: exercise.intensity || null,
+      target_muscles: [],
+      required_equipment: [exercise.equipment],
+      technique_cues: [],
+    })),
+    cooldown: [],
+  }));
+
+  return {
+    user_profile: {
+      gender: profile.sex || 'man',
+      age: profile.age || 30,
+      weight_kg: profile.bodyWeight || 75,
+      height_cm: profile.height || 175,
+      training_level: profile.trainingLevel || 'Van',
+      main_goal: 'Generell fitness',
+      distribution: {
+        strength_percent: profile.goalStrength || 50,
+        hypertrophy_percent: profile.goalVolume || 50,
+        endurance_percent: profile.goalEndurance || 50,
+        cardio_percent: profile.goalCardio || 50,
+      },
+      sessions_per_week: profile.sessionsPerWeek || 3,
+      session_length_minutes: profile.sessionDuration || 60,
+      available_equipment: [],
+    },
+    program_overview: {
+      week_focus_summary: programV2.meta.notes || "AI-genererat program med auto-1RM",
+      expected_difficulty: profile.trainingLevel || 'Van',
+      notes_on_progression: "Följ programmets progression och öka vikterna gradvis.",
+    },
+    weekly_sessions,
+    recovery_tips: [],
+  };
+}
+
+/**
+ * Version switcher: Generate workout program using v1 or v2 based on AI_PROMPT_VERSION
+ * This is the main entry point that routes.ts should use
+ */
+export async function generateWorkoutProgramWithVersionSwitch(
+  systemPrompt: string,
+  userPrompt: string,
+  targetDuration: number,
+  profileData?: {
+    age?: number;
+    sex?: string;
+    bodyWeight?: number;
+    height?: number;
+    bodyFatPercent?: number;
+    muscleMassPercent?: number;
+    trainingLevel?: string;
+    motivationType?: string;
+    trainingGoals?: string;
+    specificSport?: string;
+    oneRmBench?: number | null;
+    oneRmOhp?: number | null;
+    oneRmDeadlift?: number | null;
+    oneRmSquat?: number | null;
+    oneRmLatpull?: number | null;
+    currentPassNumber?: number;
+    goalStrength: number;
+    goalVolume: number;
+    goalEndurance: number;
+    goalCardio: number;
+    sessionsPerWeek: number;
+    weekdayList?: string;
+    equipmentList?: string;
+  }
+): Promise<DeepSeekWorkoutProgram> {
+  console.log(`[VERSION SWITCHER] Using AI prompt version: ${AI_PROMPT_VERSION}`);
+  
+  if (AI_PROMPT_VERSION === 'v2') {
+    // Use V2 ultrafast prompts with auto-1RM
+    if (!profileData) {
+      throw new Error("Profile data required for V2 generation");
+    }
+    
+    const context: PromptContextV2 = {
+      profile: {
+        age: profileData.age,
+        sex: profileData.sex,
+        bodyWeight: profileData.bodyWeight,
+        height: profileData.height,
+        bodyFatPercent: profileData.bodyFatPercent,
+        muscleMassPercent: profileData.muscleMassPercent,
+        trainingLevel: profileData.trainingLevel,
+        motivationType: profileData.motivationType,
+        trainingGoals: profileData.trainingGoals,
+        specificSport: profileData.specificSport,
+        oneRmBench: profileData.oneRmBench,
+        oneRmOhp: profileData.oneRmOhp,
+        oneRmDeadlift: profileData.oneRmDeadlift,
+        oneRmSquat: profileData.oneRmSquat,
+        oneRmLatpull: profileData.oneRmLatpull,
+        currentPassNumber: profileData.currentPassNumber,
+        goalStrength: profileData.goalStrength,
+        goalVolume: profileData.goalVolume,
+        goalEndurance: profileData.goalEndurance,
+        goalCardio: profileData.goalCardio,
+        sessionsPerWeek: profileData.sessionsPerWeek,
+      },
+      sessionDuration: targetDuration,
+      weekdayList: profileData.weekdayList || '',
+      equipmentList: profileData.equipmentList || '',
+    };
+    
+    console.log(`[V2] Generating with ultrafast mode (900 tokens, 25s timeout)`);
+    const programV2 = await generateWorkoutProgramV2WithOpenAI(context, 'ultrafast');
+    
+    // Convert V2 format to DeepSeek format for storage compatibility
+    const converted = convertV2ToDeepSeekFormat(programV2, profileData);
+    console.log(`[V2] Successfully converted to DeepSeek format`);
+    
+    return converted;
+  } else {
+    // Use V1 standard prompts
+    console.log(`[V1] Using standard generation (GPT-5 with fallback to DeepSeek)`);
+    return await generateWorkoutProgramWithReasoner(systemPrompt, userPrompt, targetDuration);
   }
 }
