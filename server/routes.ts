@@ -1570,31 +1570,27 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
       const userId = req.user.claims.sub;
       const { startDate, endDate, metricType } = req.query;
 
-      let query = db
-        .select()
-        .from(healthMetrics)
-        .where(eq(healthMetrics.userId, userId));
+      // Build filter conditions array
+      const conditions = [eq(healthMetrics.userId, userId)];
 
       // Add date range filter if provided
       if (startDate && endDate) {
         const start = new Date(startDate as string);
         const end = new Date(endDate as string);
-        query = query.where(and(
-          eq(healthMetrics.userId, userId),
-          gte(healthMetrics.date, start),
-          lte(healthMetrics.date, end)
-        )) as any;
+        conditions.push(gte(healthMetrics.date, start));
+        conditions.push(lte(healthMetrics.date, end));
       }
 
       // Add metric type filter if provided
       if (metricType) {
-        query = query.where(and(
-          eq(healthMetrics.userId, userId),
-          eq(healthMetrics.metricType, metricType as string)
-        )) as any;
+        conditions.push(eq(healthMetrics.metricType, metricType as string));
       }
 
-      const metrics = await query.orderBy(desc(healthMetrics.date));
+      const metrics = await db
+        .select()
+        .from(healthMetrics)
+        .where(and(...conditions))
+        .orderBy(desc(healthMetrics.date));
 
       // Group metrics by type for easier consumption
       const groupedMetrics = metrics.reduce((acc: any, metric: any) => {
