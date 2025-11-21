@@ -827,7 +827,8 @@ Generera ett komplett 4-veckors träningsprogram. Returnera ENDAST ett giltigt J
  */
 function convertV2ToDeepSeekFormat(
   programV2: WorkoutProgramV2,
-  profile: { age?: number; sex?: string; bodyWeight?: number; height?: number; trainingLevel?: string; goalStrength?: number; goalVolume?: number; goalEndurance?: number; goalCardio?: number; sessionsPerWeek?: number; sessionDuration?: number; }
+  profile: { age?: number; sex?: string; bodyWeight?: number; height?: number; trainingLevel?: string; goalStrength?: number; goalVolume?: number; goalEndurance?: number; goalCardio?: number; sessionsPerWeek?: number; sessionDuration?: number; },
+  equipmentList?: string
 ): DeepSeekWorkoutProgram {
   console.log(`[V2→V1 CONVERSION] Converting ${programV2.sessions.length} sessions to DeepSeek format`);
   
@@ -884,6 +885,13 @@ function convertV2ToDeepSeekFormat(
   const totalPlannedMinutes = programV2.meta.totalPlannedWeeklyMinutes;
   const avgSessionDuration = totalPlannedMinutes / programV2.sessions.length;
   
+  // Parse equipment list to preserve user's available equipment
+  const availableEquipment = equipmentList
+    ? equipmentList.split(',').map(e => e.trim()).filter(e => e.length > 0)
+    : [];
+  
+  console.log(`[V2→V1 CONVERSION] Available equipment: ${availableEquipment.join(', ') || 'none'}`);
+  
   return {
     user_profile: {
       gender: profile.sex || 'man',
@@ -900,7 +908,7 @@ function convertV2ToDeepSeekFormat(
       },
       sessions_per_week: profile.sessionsPerWeek || 3,
       session_length_minutes: profile.sessionDuration || 60,
-      available_equipment: [],
+      available_equipment: availableEquipment,
     },
     program_overview: {
       week_focus_summary: programV2.meta.notes || 
@@ -1012,7 +1020,7 @@ export async function generateWorkoutProgramWithVersionSwitch(
     const programV2 = await generateWorkoutProgramV2WithOpenAI(context, 'ultrafast');
     
     // Convert V2 format to DeepSeek format for storage compatibility
-    const converted = convertV2ToDeepSeekFormat(programV2, profileData);
+    const converted = convertV2ToDeepSeekFormat(programV2, profileData, profileData.equipmentList);
     console.log(`[V2] Successfully converted to DeepSeek format`);
     
     return converted;
