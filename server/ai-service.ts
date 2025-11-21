@@ -12,7 +12,8 @@ const openai = new OpenAI({
 // Version control: AI_PROMPT_VERSION env variable controls which prompt system to use
 // Default: 'v1' (current stable system)
 // Set to 'v2' to use ultrafast prompts with auto-1RM
-const AI_PROMPT_VERSION = process.env.AI_PROMPT_VERSION || 'v1';
+// TEMPORARY: Hardcoded to v2 for testing
+const AI_PROMPT_VERSION = process.env.AI_PROMPT_VERSION || 'v2';
 console.log(`[AI VERSION] Using prompt version: ${AI_PROMPT_VERSION}`);
 
 const exerciseSchema = z.object({
