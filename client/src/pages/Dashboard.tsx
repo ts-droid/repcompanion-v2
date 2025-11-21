@@ -2,8 +2,7 @@ import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Bell, Sparkles, Calendar, Clock, CheckCircle2 } from "lucide-react";
-import logoUrl from "@/assets/logo.png";
-import textLogoUrl from "@/assets/text-logo.png";
+import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -332,9 +331,8 @@ export default function Dashboard() {
             className="absolute left-4 top-1/2 -translate-y-1/2"
             data-testid="link-icon"
           >
-            <img 
-              src={logoUrl} 
-              alt="RepCompanion Icon" 
+            <Logo 
+              variant="icon" 
               className="h-12 w-auto"
             />
           </a>
@@ -346,9 +344,8 @@ export default function Dashboard() {
             className="absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2"
             data-testid="link-home"
           >
-            <img 
-              src={textLogoUrl} 
-              alt="RepCompanion" 
+            <Logo 
+              variant="text" 
               className="h-10 w-auto"
             />
           </a>

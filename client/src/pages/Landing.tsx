@@ -1,8 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Activity, Dumbbell, TrendingUp, Sparkles, Zap, Target, Heart } from "lucide-react";
-import logoUrl from "@/assets/logo.png";
-import textLogoUrl from "@/assets/text-logo.png";
+import { Logo } from "@/components/Logo";
 
 export default function Landing() {
   return (
@@ -18,14 +17,14 @@ export default function Landing() {
           <div className="flex flex-col items-center text-center space-y-8 max-w-3xl mx-auto">
             {/* Logo */}
             <div className="flex items-center gap-3">
-              <img 
-                src={logoUrl} 
-                alt="RepCompanion" 
-                className="w-16 h-16 md:w-20 md:h-20 rounded-2xl shadow-lg"
+              <Logo 
+                variant="icon" 
+                theme="main"
+                className="w-16 h-16 md:w-20 md:h-20"
               />
-              <img 
-                src={textLogoUrl} 
-                alt="RepCompanion" 
+              <Logo 
+                variant="text" 
+                theme="main"
                 className="h-8 md:h-10"
               />
             </div>
@@ -227,7 +226,7 @@ export default function Landing() {
         <div className="container mx-auto px-4">
           <div className="flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-muted-foreground">
             <div className="flex items-center gap-2">
-              <img src={logoUrl} alt="RepCompanion" className="w-6 h-6 rounded" />
+              <Logo variant="icon" theme="main" className="w-6 h-6" />
               <span>© 2024 RepCompanion. Alla rättigheter förbehållna.</span>
             </div>
             <div className="flex gap-6">
