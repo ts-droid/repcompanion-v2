@@ -1027,6 +1027,16 @@ export async function generateWorkoutProgramWithVersionSwitch(
     const converted = convertV2ToDeepSeekFormat(programV2, profileData, profileData.equipmentList);
     console.log(`[V2] Successfully converted to DeepSeek format`);
     
+    // CRITICAL: Validate converted output against DeepSeek schema before returning
+    // This ensures V2→V1 conversion never produces invalid payloads in production
+    try {
+      deepSeekWorkoutProgramSchema.parse(converted);
+      console.log(`[V2] ✅ Schema validation passed - safe for storage`);
+    } catch (validationError) {
+      console.error(`[V2] ❌ Schema validation FAILED:`, validationError);
+      throw new Error(`V2→V1 conversion produced invalid DeepSeek payload: ${validationError}`);
+    }
+    
     return converted;
   } else {
     // Use V1 standard prompts

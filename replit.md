@@ -47,6 +47,8 @@ RepCompanion is a PWA with a mobile-first, gradient-based UI, offering 8 customi
   - **V2 (experimental)**: Ultrafast generation (900 tokens, 25s timeout) with auto-1RM estimation based on age/sex/bodyWeight/trainingLevel, simplified JSON structure (no warmup/cooldown blocks), includes bodyFat% and muscleMass% in context
   - **Switching**: Set `AI_PROMPT_VERSION=v2` environment variable and restart workflow to enable V2, remove variable or set to `v1` to rollback
   - **Automatic 1RM Estimation in V2**: When 1RM values are missing, AI auto-generates realistic estimates using gender-adjusted strength tables (women: 55-70% of male), age adjustments (40-59 years: -5 to -15%, 60+ years: -10 to -25%), and training level multipliers (beginner: 0.6-0.8x bodyweight for press, intermediate: 0.8-1.2x, advanced: 1.2-1.5x)
+  - **Production Safety**: V2→V1 conversion includes inline schema validation (deepSeekWorkoutProgramSchema.parse) ensuring all generated programs are storage-compliant
+  - **Testing V2**: Run regression test with `tsx server/test-v2-conversion.ts` to verify schema compliance before production use
 
 ### System Design Choices
 - **Security**: Protected routes with `userId` validation, Zod schema input validation.
