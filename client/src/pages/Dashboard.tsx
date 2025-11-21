@@ -639,8 +639,9 @@ export default function Dashboard() {
                   return (
                     <Card
                       key={session.id}
-                      className="hover-elevate"
+                      className="hover-elevate cursor-pointer"
                       data-testid={`card-session-${session.id}`}
+                      onClick={() => setLocation(`/session/${session.id}`)}
                     >
                       <CardContent className="pt-4">
                         <div className="flex items-start justify-between">
