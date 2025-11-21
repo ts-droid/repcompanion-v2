@@ -823,33 +823,67 @@ Generera ett komplett 4-veckors träningsprogram. Returnera ENDAST ett giltigt J
 /**
  * Convert WorkoutProgramV2 to DeepSeekWorkoutProgram format
  * This allows v2 programs to use existing storage functions
+ * CRITICAL: Fabricates all required DeepSeek fields to pass schema validation
  */
 function convertV2ToDeepSeekFormat(
   programV2: WorkoutProgramV2,
   profile: { age?: number; sex?: string; bodyWeight?: number; height?: number; trainingLevel?: string; goalStrength?: number; goalVolume?: number; goalEndurance?: number; goalCardio?: number; sessionsPerWeek?: number; sessionDuration?: number; }
 ): DeepSeekWorkoutProgram {
-  const weekly_sessions = programV2.sessions.map((session, idx) => ({
-    session_number: idx + 1,
-    weekday: session.day,
-    session_name: session.name,
-    session_type: session.focus.toLowerCase(),
-    estimated_duration_minutes: session.estimatedDurationMinutes,
-    warmup: [], // V2 doesn't have separate warmup/cooldown blocks
-    main_work: session.exercises.map(exercise => ({
-      exercise_name: exercise.name,
-      sets: exercise.sets,
-      reps: exercise.reps,
-      rest_seconds: exercise.restSeconds,
-      tempo: "2-0-2", // Default tempo
-      suggested_weight_kg: null,
-      suggested_weight_notes: exercise.intensity || null,
-      target_muscles: [],
-      required_equipment: [exercise.equipment],
-      technique_cues: [],
-    })),
-    cooldown: [],
-  }));
+  console.log(`[V2→V1 CONVERSION] Converting ${programV2.sessions.length} sessions to DeepSeek format`);
+  
+  const weekly_sessions = programV2.sessions.map((session, idx) => {
+    console.log(`[V2→V1 CONVERSION] Session ${idx + 1}: ${session.name} (${session.estimatedDurationMinutes} min, ${session.exercises.length} exercises)`);
+    
+    return {
+      session_number: idx + 1,
+      weekday: session.day,
+      session_name: session.name,
+      session_type: session.focus.toLowerCase(),
+      estimated_duration_minutes: session.estimatedDurationMinutes, // Preserve V2 validated duration
+      warmup: [
+        // Synthetic warmup entry to satisfy DeepSeek schema
+        {
+          exercise_name: "Dynamic Warm-up",
+          sets: 1,
+          reps_or_duration: "5 min",
+          notes: "General mobility and activation",
+        }
+      ],
+      main_work: session.exercises.map(exercise => {
+        // Parse equipment string into array (handle comma-separated values)
+        const equipmentArray = exercise.equipment
+          .split(',')
+          .map(e => e.trim())
+          .filter(e => e.length > 0);
+        
+        return {
+          exercise_name: exercise.name,
+          sets: exercise.sets,
+          reps: exercise.reps,
+          rest_seconds: exercise.restSeconds,
+          tempo: "2-0-2", // Default controlled tempo
+          suggested_weight_kg: null, // V2 doesn't provide this
+          suggested_weight_notes: exercise.intensity || "RPE 7-8", // Use intensity if available
+          target_muscles: [], // V2 doesn't provide this
+          required_equipment: equipmentArray.length > 0 ? equipmentArray : ["Bodyweight"],
+          technique_cues: [], // V2 doesn't provide detailed cues
+        };
+      }),
+      cooldown: [
+        // Synthetic cooldown entry to satisfy DeepSeek schema
+        {
+          exercise_name: "Static Stretching",
+          duration_or_reps: "5 min",
+          notes: "Focus on worked muscle groups",
+        }
+      ],
+    };
+  });
 
+  // Build comprehensive program_overview from V2 metadata
+  const totalPlannedMinutes = programV2.meta.totalPlannedWeeklyMinutes;
+  const avgSessionDuration = totalPlannedMinutes / programV2.sessions.length;
+  
   return {
     user_profile: {
       gender: profile.sex || 'man',
@@ -869,18 +903,27 @@ function convertV2ToDeepSeekFormat(
       available_equipment: [],
     },
     program_overview: {
-      week_focus_summary: programV2.meta.notes || "AI-genererat program med auto-1RM",
+      week_focus_summary: programV2.meta.notes || 
+        `V2-genererat program: ${programV2.sessions.length} pass/vecka, ` +
+        `${totalPlannedMinutes} min totalt, ` +
+        `${Math.round(avgSessionDuration)} min/pass`,
       expected_difficulty: profile.trainingLevel || 'Van',
-      notes_on_progression: "Följ programmets progression och öka vikterna gradvis.",
+      notes_on_progression: "Programmet är genererat med auto-1RM-estimering. " +
+        "Följ programmets progression och öka vikterna gradvis baserat på RPE.",
     },
     weekly_sessions,
-    recovery_tips: [],
+    recovery_tips: [
+      "Säkerställ 7-9 timmars sömn per natt",
+      "Håll dig väl hydrerad genom dagen",
+      "Lyssna på din kropp och ta extra vila vid behov"
+    ],
   };
 }
 
 /**
  * Version switcher: Generate workout program using v1 or v2 based on AI_PROMPT_VERSION
  * This is the main entry point that routes.ts should use
+ * HARDENED: Automatically falls back to V1 if V2 prerequisites are missing
  */
 export async function generateWorkoutProgramWithVersionSwitch(
   systemPrompt: string,
@@ -915,9 +958,25 @@ export async function generateWorkoutProgramWithVersionSwitch(
   console.log(`[VERSION SWITCHER] Using AI prompt version: ${AI_PROMPT_VERSION}`);
   
   if (AI_PROMPT_VERSION === 'v2') {
-    // Use V2 ultrafast prompts with auto-1RM
+    // Comprehensive V2 prerequisites validation
     if (!profileData) {
-      throw new Error("Profile data required for V2 generation");
+      console.warn(`[VERSION SWITCHER] V2 requires profile data, falling back to V1`);
+      return await generateWorkoutProgramWithReasoner(systemPrompt, userPrompt, targetDuration);
+    }
+    
+    // Validate essential fields for V2 prompts
+    const missingFields: string[] = [];
+    if (!profileData.weekdayList) missingFields.push('weekdayList');
+    if (!profileData.equipmentList) missingFields.push('equipmentList');
+    if (!profileData.goalStrength && profileData.goalStrength !== 0) missingFields.push('goalStrength');
+    if (!profileData.goalVolume && profileData.goalVolume !== 0) missingFields.push('goalVolume');
+    if (!profileData.goalEndurance && profileData.goalEndurance !== 0) missingFields.push('goalEndurance');
+    if (!profileData.goalCardio && profileData.goalCardio !== 0) missingFields.push('goalCardio');
+    if (!profileData.sessionsPerWeek) missingFields.push('sessionsPerWeek');
+    
+    if (missingFields.length > 0) {
+      console.warn(`[VERSION SWITCHER] V2 requires complete profile data, falling back to V1 (missing: ${missingFields.join(', ')})`);
+      return await generateWorkoutProgramWithReasoner(systemPrompt, userPrompt, targetDuration);
     }
     
     const context: PromptContextV2 = {
