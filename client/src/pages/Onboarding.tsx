@@ -255,7 +255,7 @@ export default function Onboarding() {
         sessionDuration: Math.max(15, Math.min(180, sessionDuration)),
         restTime: 60,
         onboardingCompleted: true,
-        appleHealthConnected,
+        appleHealthConnected: false, // Apple Health requires iOS SDK, not available in PWA
         equipmentRegistered: selectedEquipment.length > 0,
       };
 
