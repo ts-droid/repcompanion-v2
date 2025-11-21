@@ -42,6 +42,11 @@ RepCompanion is a PWA with a mobile-first, gradient-based UI, offering 8 customi
 - **Personalized Training Tips System**: Context-aware advice linked to promotional content for contextual advertising.
 - **Exercise Video Library with Fuzzy Matching**: Matches AI-generated exercise names to a curated catalog with YouTube instruction videos using exact, alias, and Levenshtein distance matching.
 - **Automatic Pass Progression System**: AI-generated programs consist of 4 workout passes (A→B→C→D→A cycle). System automatically tracks current pass via `currentPassNumber` in user profile, increments on session completion, and wraps back to Pass 1 after completing Pass 4. Dashboard CTA displays next pass name. Programs tab shows cycle overview with pass indicator. Known limitations: Manual template reordering may cause drift; system optimized for standard usage patterns.
+- **Versioned AI Prompt System (V1/V2)**: Two parallel AI generation systems with safe rollback capability via environment variable:
+  - **V1 (default)**: Current stable system using GPT-5 with fallback to DeepSeek, detailed JSON structure with warmup/cooldown blocks
+  - **V2 (experimental)**: Ultrafast generation (900 tokens, 25s timeout) with auto-1RM estimation based on age/sex/bodyWeight/trainingLevel, simplified JSON structure (no warmup/cooldown blocks), includes bodyFat% and muscleMass% in context
+  - **Switching**: Set `AI_PROMPT_VERSION=v2` environment variable and restart workflow to enable V2, remove variable or set to `v1` to rollback
+  - **Automatic 1RM Estimation in V2**: When 1RM values are missing, AI auto-generates realistic estimates using gender-adjusted strength tables (women: 55-70% of male), age adjustments (40-59 years: -5 to -15%, 60+ years: -10 to -25%), and training level multipliers (beginner: 0.6-0.8x bodyweight for press, intermediate: 0.8-1.2x, advanced: 1.2-1.5x)
 
 ### System Design Choices
 - **Security**: Protected routes with `userId` validation, Zod schema input validation.
