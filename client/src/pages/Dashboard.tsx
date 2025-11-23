@@ -333,7 +333,7 @@ export default function Dashboard() {
           >
             <Logo 
               variant="icon" 
-              className="h-12 w-auto"
+              className="h-9 w-auto"
             />
           </a>
           
@@ -346,7 +346,7 @@ export default function Dashboard() {
           >
             <Logo 
               variant="text" 
-              className="h-10 w-auto"
+              className="h-8 w-auto"
             />
           </a>
           

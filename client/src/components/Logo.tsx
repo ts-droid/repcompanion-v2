@@ -1,5 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
-import type { UserProfile } from "@shared/schema";
+import { useTheme } from "@/contexts/ThemeContext";
 
 // Logo imports
 import logoMain from "@assets/logos/logo-main.png";
@@ -42,12 +41,9 @@ interface LogoProps {
 }
 
 export function Logo({ variant = "icon", className = "", theme }: LogoProps) {
-  const { data: profile } = useQuery<UserProfile>({
-    queryKey: ["/api/user/profile"],
-    enabled: !theme,
-  });
+  const { theme: contextTheme } = useTheme();
 
-  const currentTheme = theme || profile?.theme || "main";
+  const currentTheme = theme || contextTheme;
   const logoMap = variant === "icon" ? iconLogoMap : textLogoMap;
   const logoSrc = logoMap[currentTheme] || logoMap.main;
 
