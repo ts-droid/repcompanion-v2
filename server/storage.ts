@@ -639,6 +639,53 @@ export class DatabaseStorage implements IStorage {
     return subscription;
   }
 
+  // ========== Training tips operations ==========
+  
+  async createTrainingTip(tipData: InsertTrainingTip): Promise<TrainingTip> {
+    const [tip] = await db
+      .insert(trainingTips)
+      .values(tipData)
+      .returning();
+    return tip;
+  }
+
+  async getTrainingTips(filters?: { category?: string; workoutType?: string; isActive?: boolean }): Promise<TrainingTip[]> {
+    let query = db.select().from(trainingTips);
+    
+    const conditions = [];
+    
+    if (filters?.category) {
+      conditions.push(eq(trainingTips.category, filters.category));
+    }
+    
+    if (filters?.isActive !== undefined) {
+      conditions.push(eq(trainingTips.isActive, filters.isActive));
+    }
+    
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions)) as any;
+    }
+    
+    let tips = await query.orderBy(desc(trainingTips.priority));
+    
+    if (filters?.workoutType) {
+      tips = tips.filter(tip => 
+        tip.workoutTypes.length === 0 || 
+        tip.workoutTypes.includes(filters.workoutType)
+      );
+    }
+    
+    return tips;
+  }
+
+  async getTrainingTip(id: string): Promise<TrainingTip | undefined> {
+    const [tip] = await db
+      .select()
+      .from(trainingTips)
+      .where(eq(trainingTips.id, id));
+    return tip;
+  }
+
   // ========== Exercise catalog operations ==========
   
   async getExerciseByName(name: string): Promise<{ id: string; name: string; nameEn: string | null; youtubeUrl: string | null; videoType: string | null } | undefined> {
