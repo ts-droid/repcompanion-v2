@@ -104,7 +104,6 @@ const deepSeekWorkoutProgramSchema = z.object({
     notes_on_progression: z.string(),
   }),
   weekly_sessions: z.array(weeklySessionSchema),
-  recovery_tips: z.array(z.string()).optional(), // Optional recovery tips from optimized prompt
 });
 
 export type DeepSeekWorkoutProgram = z.infer<typeof deepSeekWorkoutProgramSchema>;
@@ -925,11 +924,6 @@ export function convertV2ToDeepSeekFormat(
         "Följ programmets progression och öka vikterna gradvis baserat på RPE.",
     },
     weekly_sessions,
-    recovery_tips: [
-      "Säkerställ 7-9 timmars sömn per natt",
-      "Håll dig väl hydrerad genom dagen",
-      "Lyssna på din kropp och ta extra vila vid behov"
-    ],
   };
 }
 
