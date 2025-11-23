@@ -31,6 +31,8 @@ import {
   type UpdateNotificationPreferences,
   type UserSubscription,
   type InsertUserSubscription,
+  type TrainingTip,
+  type InsertTrainingTip,
   users,
   userProfiles,
   gyms,
@@ -46,6 +48,7 @@ import {
   affiliateClicks,
   notificationPreferences,
   userSubscriptions,
+  trainingTips,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, gte, sql, inArray, isNull, isNotNull } from "drizzle-orm";
@@ -114,6 +117,11 @@ export interface IStorage {
   // Subscription operations
   getUserSubscription(userId: string): Promise<UserSubscription | undefined>;
   upsertUserSubscription(subscription: InsertUserSubscription): Promise<UserSubscription>;
+  
+  // Training tips operations
+  createTrainingTip(tip: InsertTrainingTip): Promise<TrainingTip>;
+  getTrainingTips(filters?: { category?: string; workoutType?: string; isActive?: boolean }): Promise<TrainingTip[]>;
+  getTrainingTip(id: string): Promise<TrainingTip | undefined>;
   
   // Exercise catalog operations
   getExerciseByName(name: string): Promise<{ id: string; name: string; nameEn: string | null; youtubeUrl: string | null; videoType: string | null } | undefined>;
