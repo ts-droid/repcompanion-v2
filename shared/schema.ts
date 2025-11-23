@@ -323,6 +323,19 @@ export const notificationSchedule = pgTable("notification_schedule", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Training tips - database-stored training advice
+export const trainingTips = pgTable("training_tips", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  message: text("message").notNull(),
+  category: varchar("category", { length: 50 }).notNull(),
+  workoutTypes: text("workout_types").array().notNull().default(sql`ARRAY[]::text[]`),
+  icon: varchar("icon", { length: 10 }).notNull(),
+  relatedPromoPlacement: varchar("related_promo_placement", { length: 50 }),
+  isActive: boolean("is_active").default(true).notNull(),
+  priority: integer("priority").default(0).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // ========== SUBSCRIPTION TABLES ==========
 
 // User subscriptions - premium subscription status
@@ -436,6 +449,14 @@ export const insertNotificationScheduleSchema = createInsertSchema(notificationS
   createdAt: true,
 });
 
+export const insertTrainingTipSchema = createInsertSchema(trainingTips).omit({
+  id: true,
+  createdAt: true,
+}).extend({
+  category: z.enum(["recovery", "progression", "safety", "hydration", "nutrition", "motivation"]),
+  workoutTypes: z.array(z.string()).min(0).default([]),
+});
+
 export const insertUserSubscriptionSchema = createInsertSchema(userSubscriptions).omit({
   id: true,
   createdAt: true,
@@ -502,6 +523,9 @@ export type UpdateNotificationPreferences = z.infer<typeof updateNotificationPre
 
 export type NotificationSchedule = typeof notificationSchedule.$inferSelect;
 export type InsertNotificationSchedule = z.infer<typeof insertNotificationScheduleSchema>;
+
+export type TrainingTip = typeof trainingTips.$inferSelect;
+export type InsertTrainingTip = z.infer<typeof insertTrainingTipSchema>;
 
 export type UserSubscription = typeof userSubscriptions.$inferSelect;
 export type InsertUserSubscription = z.infer<typeof insertUserSubscriptionSchema>;
