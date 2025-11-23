@@ -377,6 +377,76 @@
   --chart-5: 280 75% 60%;
 }
 
+/* CRIMSON THEME - Deep red/burgundy (powerful/bold) */
+:root[data-theme="crimson"] {
+  --primary: 0 70% 50%;
+  --primary-foreground: 0 0% 100%;
+  --accent: 0 80% 92%;
+  --accent-foreground: 0 80% 15%;
+  --sidebar-primary: 0 70% 50%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-ring: 0 70% 50%;
+  --ring: 0 70% 50%;
+  --chart-1: 0 70% 50%;
+  --chart-2: 350 70% 48%;
+  --chart-3: 10 68% 52%;
+  --chart-4: 45 85% 50%;
+  --chart-5: 280 70% 55%;
+}
+
+.dark[data-theme="crimson"] {
+  --primary: 0 75% 60%;
+  --primary-foreground: 0 0% 100%;
+  --accent: 0 70% 18%;
+  --accent-foreground: 0 70% 90%;
+  --sidebar-primary: 0 75% 60%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 0 65% 12%;
+  --sidebar-accent-foreground: 0 0% 98%;
+  --sidebar-ring: 0 75% 60%;
+  --ring: 0 75% 60%;
+  --chart-1: 0 75% 60%;
+  --chart-2: 350 72% 62%;
+  --chart-3: 10 70% 58%;
+  --chart-4: 45 90% 60%;
+  --chart-5: 280 75% 60%;
+}
+
+/* PINK THEME - Vibrant pink/magenta (energetic/fun) */
+:root[data-theme="pink"] {
+  --primary: 330 70% 55%;
+  --primary-foreground: 0 0% 100%;
+  --accent: 330 75% 92%;
+  --accent-foreground: 330 75% 15%;
+  --sidebar-primary: 330 70% 55%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-ring: 330 70% 55%;
+  --ring: 330 70% 55%;
+  --chart-1: 330 70% 55%;
+  --chart-2: 320 68% 58%;
+  --chart-3: 340 72% 52%;
+  --chart-4: 45 85% 50%;
+  --chart-5: 280 70% 55%;
+}
+
+.dark[data-theme="pink"] {
+  --primary: 330 75% 65%;
+  --primary-foreground: 0 0% 100%;
+  --accent: 330 70% 18%;
+  --accent-foreground: 330 70% 90%;
+  --sidebar-primary: 330 75% 65%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 330 65% 12%;
+  --sidebar-accent-foreground: 0 0% 98%;
+  --sidebar-ring: 330 75% 65%;
+  --ring: 330 75% 65%;
+  --chart-1: 330 75% 65%;
+  --chart-2: 320 72% 68%;
+  --chart-3: 340 75% 62%;
+  --chart-4: 45 90% 60%;
+  --chart-5: 280 75% 60%;
+}
+
 @layer base {
   * {
     @apply border-border;

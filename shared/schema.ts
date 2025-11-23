@@ -351,7 +351,7 @@ export const insertUserProfileSchema = createInsertSchema(userProfiles).omit({
 });
 
 export const updateUserProfileSchema = z.object({
-  theme: z.enum(["main", "forest", "purple", "ocean", "sunset", "slate"]).optional(),
+  theme: z.enum(["main", "forest", "purple", "ocean", "sunset", "slate", "crimson", "pink"]).optional(),
   motivationType: z.enum(["fitness", "viktminskning", "rehabilitering", "hälsa_livsstil", "sport"]).optional(),
   trainingGoals: z.string().optional(),
   trainingLevel: z.enum(["nybörjare", "van", "mycket_van", "elit"]).optional(),

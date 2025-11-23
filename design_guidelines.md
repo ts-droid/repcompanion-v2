@@ -2,7 +2,7 @@
 
 ## Design Approach
 
-**Hybrid Approach:** Apple Human Interface Guidelines foundation with strong reference to professional fitness apps (Strong, Nike Training Club, JEFIT). RepCompanion features a customizable theme system with 6 distinct gradient-based color schemes (Main, Forest, Purple, Ocean, Sunset, Slate), each with dynamic logo variants that adapt to the selected theme and light/dark mode. The design prioritizes information density, quick data entry, and workout tracking efficiency while maintaining iOS native feel.
+**Hybrid Approach:** Apple Human Interface Guidelines foundation with strong reference to professional fitness apps (Strong, Nike Training Club, JEFIT). RepCompanion features a customizable theme system with 8 distinct gradient-based color schemes (Main, Forest, Purple, Ocean, Sunset, Slate, Crimson, Pink), each with dynamic logo variants that adapt to the selected theme and light/dark mode. The design prioritizes information density, quick data entry, and workout tracking efficiency while maintaining iOS native feel.
 
 ## Typography System
 

@@ -38,6 +38,16 @@ const themeOptions: ThemeOption[] = [
     name: "Slate",
     gradient: "linear-gradient(135deg, #64748b 0%, #475569 100%)",
   },
+  {
+    id: "crimson",
+    name: "Crimson",
+    gradient: "linear-gradient(135deg, #dc2626 0%, #991b1b 100%)",
+  },
+  {
+    id: "pink",
+    name: "Pink",
+    gradient: "linear-gradient(135deg, #ec4899 0%, #f472b6 100%)",
+  },
 ];
 
 export default function ThemeSelector() {

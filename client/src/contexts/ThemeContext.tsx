@@ -2,7 +2,7 @@ import { createContext, useContext, useState, useEffect, ReactNode } from "react
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useQuery } from "@tanstack/react-query";
 
-export type Theme = "main" | "forest" | "purple" | "ocean" | "sunset" | "slate";
+export type Theme = "main" | "forest" | "purple" | "ocean" | "sunset" | "slate" | "crimson" | "pink";
 
 interface ThemeContextType {
   theme: Theme;
@@ -74,5 +74,5 @@ function applyThemeToDocument(theme: Theme) {
 }
 
 function isValidTheme(value: string): value is Theme {
-  return ["main", "forest", "purple", "ocean", "sunset", "slate"].includes(value);
+  return ["main", "forest", "purple", "ocean", "sunset", "slate", "crimson", "pink"].includes(value);
 }
