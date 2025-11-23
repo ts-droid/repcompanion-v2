@@ -1356,6 +1356,56 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
     }
   });
 
+  // ========== TRAINING TIPS ROUTES ==========
+  
+  app.get("/api/tips", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const { category, workoutType, isActive } = req.query;
+      
+      const filters: { category?: string; workoutType?: string; isActive?: boolean } = {};
+      
+      if (category) {
+        filters.category = String(category);
+      }
+      
+      if (workoutType) {
+        filters.workoutType = String(workoutType);
+      }
+      
+      if (isActive !== undefined) {
+        filters.isActive = isActive === 'true';
+      }
+      
+      const tips = await storage.getTrainingTips(filters);
+      res.json(tips);
+    } catch (error) {
+      console.error("Error fetching training tips:", error);
+      res.status(500).json({ message: "Failed to fetch training tips" });
+    }
+  });
+  
+  app.get("/api/tips/export", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const tips = await storage.getTrainingTips();
+      
+      const csvHeaders = "ID,Message,Category,Workout Types,Icon,Promo Placement,Active,Priority\n";
+      const csvRows = tips.map(tip => {
+        const workoutTypes = tip.workoutTypes.join(";");
+        const message = `"${tip.message.replace(/"/g, '""')}"`;
+        return `${tip.id},${message},${tip.category},${workoutTypes},${tip.icon},${tip.relatedPromoPlacement || ''},${tip.isActive},${tip.priority}`;
+      }).join("\n");
+      
+      const csv = csvHeaders + csvRows;
+      
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", "attachment; filename=training-tips.csv");
+      res.send(csv);
+    } catch (error) {
+      console.error("Error exporting training tips:", error);
+      res.status(500).json({ message: "Failed to export training tips" });
+    }
+  });
+
   // ========== EXERCISE CATALOG ROUTES ==========
   
   app.get("/api/exercises/videos", isAuthenticatedOrDev, async (req: any, res) => {
