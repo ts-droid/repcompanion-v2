@@ -1,7 +1,7 @@
 # RepCompanion
 
 ## Overview
-RepCompanion is a Progressive Web App (PWA) providing a mobile-first, customizable fitness experience. It offers AI-generated personalized workout programs, integrates with Apple Health via Vital API for metrics, and enables detailed session tracking. The project aims for a professional aesthetic, supporting personalized planning, multi-gym equipment management, a 6-theme customization system with dynamic gradient-colored logos, and a freemium monetization foundation. The vision is to be a leading fitness application through AI-driven personalization and an engaging, customizable interface.
+RepCompanion is a Progressive Web App (PWA) providing a mobile-first, customizable fitness experience. It offers AI-generated personalized workout programs, integrates with Apple Health via Vital API for metrics, and enables detailed session tracking. The project aims for a professional aesthetic, supporting personalized planning, multi-gym equipment management, an 8-theme customization system with dynamic gradient-colored logos, and a freemium monetization foundation. The vision is to be a leading fitness application through AI-driven personalization and an engaging, customizable interface.
 
 ## User Preferences
 - **Communication Style**: I prefer clear, concise, and direct explanations.
@@ -13,11 +13,11 @@ RepCompanion is a Progressive Web App (PWA) providing a mobile-first, customizab
     - Implement Zod validation for all API inputs, providing meaningful error responses.
     - Prioritize security by validating resource ownership for all protected routes.
     - For development, ensure an easy way to test features without full authentication, such as a dev-user mode.
-    - Maintain a dark/light theme system with customizable color schemes (6 theme options with gradient colors: main (cyan-green), forest (green), purple (purple-blue), ocean (light blue), sunset (amber-orange), slate (gray-blue)), adhering to an iOS-inspired mobile-first UI.
+    - Maintain a dark/light theme system with customizable color schemes (8 theme options with gradient colors: main (cyan-green), forest (green), purple (purple-blue), ocean (light blue), sunset (amber-orange), slate (gray-blue), crimson (red-burgundy), pink (magenta-pink)), adhering to an iOS-inspired mobile-first UI.
     - All database operations should leverage Drizzle ORM.
 
 ## System Architecture
-RepCompanion is a PWA with a mobile-first, gradient-based UI, offering 6 customizable themes with dynamic gradient-colored logos for light/dark modes.
+RepCompanion is a PWA with a mobile-first, gradient-based UI, offering 8 customizable themes with dynamic gradient-colored logos for light/dark modes.
 
 ### Tech Stack
 - **Frontend**: React, Vite, TypeScript, TailwindCSS, Shadcn/UI
@@ -30,7 +30,7 @@ RepCompanion is a PWA with a mobile-first, gradient-based UI, offering 6 customi
 
 ### UI/UX Decisions
 - **Landing Page**: Professional marketing page with hero, features, and CTA sections, always displaying "main" theme logo.
-- **Theme System**: 6 gradient-based themes (main, forest, purple, ocean, sunset, slate) with light/dark mode support and dynamic logo switching, persisted via database. Default theme is "main" (cyan-green gradient).
+- **Theme System**: 8 gradient-based themes (main, forest, purple, ocean, sunset, slate, crimson, pink) with light/dark mode support and dynamic logo switching, persisted via database. Default theme is "main" (cyan-green gradient).
 - **Dynamic Logo System**: Logo components automatically adapt to user's selected theme, with both icon and text variants stored in `attached_assets/logos/` with theme-specific gradient colors.
 - **Components**: Shadcn/UI for consistency, Lucide React for icons.
 - **User Flow**: Multi-step onboarding, authenticated user redirection based on profile completion.
