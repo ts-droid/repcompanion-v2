@@ -16,8 +16,8 @@ import HealthMetricsCard from "@/components/HealthMetricsCard";
 import { ResumeSessionDialog } from "@/components/ResumeSessionDialog";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import type { UserProfile, WorkoutSession, ProgramTemplate } from "@shared/schema";
-import { getPersonalizedTips, getRandomTip, getDismissedTips, dismissTip, type TrainingTip } from "@/lib/trainingTips";
+import type { UserProfile, WorkoutSession, ProgramTemplate, TrainingTip } from "@shared/schema";
+import { useTrainingTips, getRandomTip, getDismissedTips, dismissTip } from "@/hooks/use-training-tips";
 import { getShortDayName } from "@/lib/utils";
 
 export default function Dashboard() {
@@ -64,6 +64,9 @@ export default function Dashboard() {
     queryKey: ["/api/program/next"],
     enabled: !!profile && !activeSession,
   });
+
+  // Fetch training tips from database
+  const { data: allTips = [] } = useTrainingTips({ isActive: true });
 
   // Show resume dialog when active session is detected
   useEffect(() => {
@@ -213,15 +216,14 @@ export default function Dashboard() {
     }
   }, [profile, isLoading, setLocation]);
 
-  // Load personalized tip when profile is available
+  // Load personalized tip when tips are available
   useEffect(() => {
-    if (profile && !currentTip) {
-      const allTips = getPersonalizedTips(profile);
+    if (allTips.length > 0 && !currentTip) {
       const dismissedTipIds = getDismissedTips();
       const tip = getRandomTip(allTips, dismissedTipIds);
       setCurrentTip(tip);
     }
-  }, [profile, currentTip]);
+  }, [allTips, currentTip]);
 
   const handleDismissTip = () => {
     if (currentTip) {
@@ -230,7 +232,6 @@ export default function Dashboard() {
       
       // Load next tip after dismissing
       setTimeout(() => {
-        const allTips = getPersonalizedTips(profile);
         const dismissedTipIds = getDismissedTips();
         const nextTip = getRandomTip(allTips, dismissedTipIds);
         setCurrentTip(nextTip);
