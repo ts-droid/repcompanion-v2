@@ -172,6 +172,7 @@ export const programTemplates = pgTable("program_templates", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   templateName: varchar("template_name", { length: 100 }).notNull(),
+  muscleFocus: varchar("muscle_focus", { length: 100 }), // e.g., "Överkropp - Push", "Ben & Rumpa"
   dayOfWeek: integer("day_of_week"), // 1=Monday, 2=Tuesday, ..., 7=Sunday
   estimatedDurationMinutes: integer("estimated_duration_minutes"), // AI's calculated session duration
   createdAt: timestamp("created_at").defaultNow(),

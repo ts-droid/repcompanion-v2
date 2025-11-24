@@ -83,6 +83,7 @@ Svara ENDAST med JSON:
   "sessions": [
     {
       "name": string,
+      "muscleFocus": string (kort namn baserat på muskelgrupper, t.ex. "Överkropp - Push", "Ben & Rumpa", "Rygg & Biceps", "Helkropp", "Core & Kondition"),
       "day": string,
       "focus": string,
       "targetDurationMinutes": number,
@@ -206,6 +207,7 @@ Svara ENDAST med ett JSON-objekt enligt denna struktur (ingen text före eller e
   "sessions": [
     {
       "name": string,
+      "muscleFocus": string (kort namn baserat på muskelgrupper, t.ex. "Överkropp - Push", "Ben & Rumpa", "Rygg & Biceps", "Helkropp", "Core & Kondition"),
       "day": string,
       "focus": string,
       "targetDurationMinutes": number,

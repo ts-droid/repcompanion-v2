@@ -29,6 +29,7 @@ const exerciseSchema = z.object({
 
 const sessionSchema = z.object({
   sessionName: z.string(),
+  muscleFocus: z.string().optional(), // Muscle group focus (e.g., "Överkropp - Push", "Ben & Rumpa")
   sessionType: z.string(),
   weekday: z.string(),
   exercises: z.array(exerciseSchema).min(1).max(15),
@@ -53,6 +54,7 @@ const weeklySessionSchema = z.object({
   session_number: z.number(),
   weekday: z.string().optional(), // Optional weekday from optimized prompt
   session_name: z.string(),
+  muscle_focus: z.string().optional(), // Muscle group focus (e.g., "Överkropp - Push", "Ben & Rumpa")
   session_type: z.string(),
   estimated_duration_minutes: z.number(),
   warmup: z.array(z.object({
@@ -124,6 +126,7 @@ const exerciseSchemaV2 = z.object({
 
 const sessionSchemaV2 = z.object({
   name: z.string(),
+  muscleFocus: z.string().optional(), // Muscle group focus (e.g., "Överkropp - Push", "Ben & Rumpa")
   day: z.string(),
   focus: z.string(),
   targetDurationMinutes: z.number(),
@@ -843,6 +846,7 @@ export function convertV2ToDeepSeekFormat(
       session_number: idx + 1,
       weekday: session.day,
       session_name: session.name,
+      muscle_focus: session.muscleFocus || undefined, // Include muscle group focus
       session_type: session.focus.toLowerCase(),
       estimated_duration_minutes: session.estimatedDurationMinutes, // Preserve V2 validated duration
       warmup: [

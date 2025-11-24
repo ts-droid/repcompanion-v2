@@ -132,6 +132,7 @@ Generera ett komplett 4-veckors träningsprogram. Returnera ENDAST ett giltigt J
       "sessions": [
         {
           "sessionName": "Överkropp Styrka",
+          "muscleFocus": "Överkropp - Push" (kort namn baserat på muskelgrupper, t.ex. "Överkropp - Push", "Ben & Rumpa", "Rygg & Biceps", "Helkropp", "Core & Kondition"),
           "sessionType": "strength",
           "weekday": "Måndag",
           "exercises": [
@@ -277,6 +278,7 @@ Svara med ett JSON-objekt enligt denna exakta struktur:
       "session_number": 1,
       "weekday": "En dag från listan",
       "session_name": "Namn på passet",
+      "muscle_focus": "Kort namn baserat på muskelgrupper" (t.ex. "Överkropp - Push", "Ben & Rumpa", "Rygg & Biceps", "Helkropp", "Core & Kondition"),
       "session_type": "strength/hypertrophy/endurance/cardio",
       "estimated_duration_minutes": ${sessionDuration},
       "warmup": [

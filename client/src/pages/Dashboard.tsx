@@ -414,7 +414,7 @@ export default function Dashboard() {
                       {activeSession ? (
                         `Du har ett pågående träningspass`
                       ) : nextTemplate ? (
-                        `${nextTemplate.template.templateName} • ${nextTemplate.exercises.length} övningar`
+                        `${nextTemplate.template.muscleFocus || nextTemplate.template.templateName} • ${nextTemplate.exercises.length} övningar`
                       ) : (
                         `Generera ditt personliga träningsprogram`
                       )}
@@ -557,7 +557,7 @@ export default function Dashboard() {
                         <div className="flex-1">
                           <div className="flex items-center gap-2 mb-1">
                             <h3 className="font-bold text-foreground">
-                              {template.templateName}
+                              {template.muscleFocus || template.templateName}
                             </h3>
                             {isCurrent && (
                               <Badge variant="default" className="text-xs" data-testid="badge-current">

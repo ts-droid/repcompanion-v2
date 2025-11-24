@@ -950,6 +950,7 @@ export class DatabaseStorage implements IStorage {
         .values({
           userId,
           templateName,
+          muscleFocus: session.muscle_focus || null,
           dayOfWeek: dayOfWeek,
           estimatedDurationMinutes: session.estimated_duration_minutes,
         })

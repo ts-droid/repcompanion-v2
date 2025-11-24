@@ -346,7 +346,7 @@ export default function EditProgram() {
             <ArrowLeft className="w-5 h-5" />
           </Button>
           <div className="flex-1">
-            <h1 className="text-xl font-bold text-foreground">{template.templateName}</h1>
+            <h1 className="text-xl font-bold text-foreground">{template.muscleFocus || template.templateName}</h1>
             <div className="flex items-center gap-2 mt-1">
               <Calendar className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
               <Select
