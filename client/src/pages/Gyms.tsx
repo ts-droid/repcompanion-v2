@@ -302,13 +302,37 @@ export default function Gyms() {
     );
   };
 
-  const handleEquipmentDetectedForEdit = (detected: string[]) => {
-    const newEquipment = detected.filter(eq => !editSelectedEquipment.includes(eq));
+  const handleEquipmentDetectedForEdit = async (detected: string[]) => {
+    if (!editGymId) return;
+    
+    const existingEquipment = getGymEquipment(editGymId).map(e => e.equipmentName);
+    const newEquipment = detected.filter(eq => !existingEquipment.includes(eq));
+    
     if (newEquipment.length > 0) {
-      setEditSelectedEquipment(prev => [...prev, ...newEquipment]);
+      try {
+        const promises = newEquipment.map(eq =>
+          addEquipmentMutation.mutateAsync({
+            gymId: editGymId,
+            equipmentName: eq,
+          })
+        );
+        await Promise.all(promises);
+        
+        toast({
+          title: "Utrustning sparad",
+          description: `${newEquipment.length} ny utrustning tillagd`,
+        });
+      } catch (error) {
+        toast({
+          title: "Ett fel uppstod",
+          description: "Kunde inte spara utrustning",
+          variant: "destructive",
+        });
+      }
+    } else {
       toast({
-        title: "Utrustning tillagd",
-        description: `${newEquipment.length} ny utrustning`,
+        title: "Redan tillagd",
+        description: "Denna utrustning finns redan",
       });
     }
   };

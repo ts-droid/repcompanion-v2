@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Lightbulb, Zap, Apple, Shield } from "lucide-react";
+import { Lightbulb, Zap, Apple, Moon } from "lucide-react";
 import type { ProfileTrainingTip } from "@shared/schema";
 
 interface TipSectionProps {
@@ -11,8 +10,8 @@ interface TipSectionProps {
   limit?: number;
 }
 
-function TipCard({ category, icon, title, limit = 2 }: TipSectionProps) {
-  const { data: tips = [] } = useQuery<ProfileTrainingTip[]>({
+function TipCard({ category, icon, title, limit = 1 }: TipSectionProps) {
+  const { data: tips = [], isLoading } = useQuery<ProfileTrainingTip[]>({
     queryKey: ["/api/tips/personalized", category, limit],
     queryFn: async () => {
       const response = await fetch(
@@ -25,10 +24,26 @@ function TipCard({ category, icon, title, limit = 2 }: TipSectionProps) {
     },
   });
 
+  if (isLoading) {
+    return (
+      <Card className="animate-pulse" data-testid={`card-tip-${category}-loading`}>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            {icon}
+            {title}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="h-12 bg-muted rounded" />
+        </CardContent>
+      </Card>
+    );
+  }
+
   if (tips.length === 0) return null;
 
   return (
-    <Card className="hover-elevate transition-all">
+    <Card className="hover-elevate transition-all" data-testid={`card-tip-${category}`}>
       <CardHeader className="pb-3">
         <CardTitle className="text-base flex items-center gap-2">
           {icon}
@@ -47,26 +62,26 @@ function TipCard({ category, icon, title, limit = 2 }: TipSectionProps) {
 }
 
 export function TipsSection() {
-  const tips = [
+  const tipCategories = [
     {
-      category: "Återhämtning",
-      icon: <Shield className="w-4 h-4 text-blue-500" />,
+      category: "recovery",
+      icon: <Moon className="w-4 h-4 text-blue-500" />,
       title: "Återhämtning",
     },
     {
-      category: "Kost",
+      category: "nutrition",
       icon: <Apple className="w-4 h-4 text-green-500" />,
       title: "Näring",
     },
     {
-      category: "Träning",
+      category: "progression",
       icon: <Zap className="w-4 h-4 text-amber-500" />,
       title: "Träning",
     },
   ];
 
   return (
-    <div className="px-4 mt-6">
+    <div className="px-4 mt-6" data-testid="section-personalized-tips">
       <div className="mb-4">
         <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
           <Lightbulb className="w-5 h-5 text-primary" />
@@ -77,7 +92,7 @@ export function TipsSection() {
         </p>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        {tips.map((tip) => (
+        {tipCategories.map((tip) => (
           <TipCard
             key={tip.category}
             category={tip.category}
