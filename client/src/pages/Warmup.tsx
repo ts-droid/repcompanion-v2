@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { CheckCircle2, Activity, Bike, Waves, Flame } from "lucide-react";
-import type { UserEquipment } from "@shared/schema";
+import type { UserEquipment, UserProfile } from "@shared/schema";
 
 export default function Warmup() {
   const [, setLocation] = useLocation();
@@ -12,6 +12,10 @@ export default function Warmup() {
 
   const { data: equipment, isLoading } = useQuery<UserEquipment[]>({
     queryKey: ["/api/equipment"],
+  });
+
+  const { data: profile } = useQuery<UserProfile>({
+    queryKey: ["/api/profile"],
   });
 
   if (!templateId) {
@@ -48,8 +52,13 @@ export default function Warmup() {
       "elliptical",
     ];
     
+    // Filter by selected gym first
+    const gymEquipment = profile?.selectedGymId 
+      ? equipment.filter((eq) => eq.gymId === profile.selectedGymId)
+      : equipment;
+    
     // Filter for cardio equipment and deduplicate by equipment name
-    const filtered = equipment.filter((eq) => {
+    const filtered = gymEquipment.filter((eq) => {
       const name = eq.equipmentName.toLowerCase();
       return cardioNames.some((cardio) => name.includes(cardio));
     });

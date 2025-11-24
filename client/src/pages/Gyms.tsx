@@ -94,10 +94,7 @@ export default function Gyms() {
 
   const deleteGymMutation = useMutation({
     mutationFn: async (gymId: string) => {
-      // If deleting the selected gym, clear the selectedGymId first
-      if (gymId === profile?.selectedGymId) {
-        await apiRequest("PATCH", "/api/profile", { selectedGymId: null });
-      }
+      // Backend auto-selects another gym if deleting the selected one
       return apiRequest("DELETE", `/api/gyms/${gymId}`);
     },
     onSuccess: () => {
