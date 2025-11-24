@@ -297,8 +297,8 @@ Svara nu ENDAST med JSON-objektet enligt den definierade strukturen.`;
  */
 export const AI_CONFIG_V2 = {
   ultrafast: {
-    max_tokens: 900,
-    timeout_ms: 25000,
+    max_tokens: 2500,
+    timeout_ms: 45000,
     buildSystemPrompt: buildSystemPromptV2Ultrafast,
     buildUserPrompt: buildUserPromptV2Ultrafast,
   },

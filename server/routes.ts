@@ -283,7 +283,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             extendedProfile || undefined
           );
           
-          // Clear any existing templates before creating new ones (important for dev users)
+          // Clear any existing templates AFTER successful generation (prevents data loss if AI fails)
           await storage.clearUserProgramTemplates(userId);
           
           await storage.createProgramTemplatesFromDeepSeek(userId, program);

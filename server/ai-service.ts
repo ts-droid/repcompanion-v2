@@ -460,7 +460,7 @@ export async function generateWorkoutProgramV2WithOpenAI(
       ],
       response_format: { type: "json_object" },
       max_completion_tokens: config.max_tokens,
-      temperature: 0.5,
+      temperature: 1,
     });
     
     const response = await Promise.race([apiCallPromise, timeoutPromise]);
