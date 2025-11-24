@@ -1,10 +1,11 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, Redirect } from "wouter";
 import { queryClient } from "./lib/queryClient";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { useAuth } from "@/hooks/useAuth";
+import type { UserProfile } from "@shared/schema";
 import Landing from "@/pages/Landing";
 import Dashboard from "@/pages/Dashboard";
 import Profile from "@/pages/Profile";
@@ -22,10 +23,38 @@ import SessionDetails from "@/pages/SessionDetails";
 import Progress from "@/pages/Progress";
 import NotFound from "@/pages/not-found";
 
-function Router() {
-  const { isAuthenticated, isLoading } = useAuth();
+function LoadingSpinner({ message = "Laddar..." }: { message?: string }) {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="text-center space-y-4">
+        <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto"></div>
+        <p className="text-muted-foreground">{message}</p>
+      </div>
+    </div>
+  );
+}
 
-  if (isLoading) {
+function ProtectedRoute({ component: Component, params }: { component: React.ComponentType<any>; params?: any }) {
+  const { data: profile, isLoading: profileLoading } = useQuery<UserProfile | null>({
+    queryKey: ["/api/profile"],
+    retry: false,
+  });
+
+  if (profileLoading) {
+    return <LoadingSpinner message="Laddar profil..." />;
+  }
+
+  if (!profile || !profile.onboardingCompleted) {
+    return <Redirect to="/onboarding" />;
+  }
+
+  return <Component {...params} />;
+}
+
+function Router() {
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
+
+  if (authLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="text-center space-y-6">
@@ -50,21 +79,21 @@ function Router() {
         <Route path="/" component={Landing} />
       ) : (
         <>
-          <Route path="/" component={Dashboard} />
-          <Route path="/dashboard" component={Dashboard} />
-          <Route path="/profile" component={Profile} />
-          <Route path="/adjust-training" component={AdjustTraining} />
-          <Route path="/edit-program/:id" component={EditProgram} />
-          <Route path="/generating-program" component={ProgramGenerating} />
-          <Route path="/gyms" component={Gyms} />
-          <Route path="/alternatives" component={Alternatives} />
-          <Route path="/workout/:id" component={WorkoutDetail} />
-          <Route path="/warmup" component={Warmup} />
-          <Route path="/session/start" component={ActiveSession} />
-          <Route path="/session/active" component={ActiveSession} />
-          <Route path="/session/complete" component={SessionComplete} />
-          <Route path="/session/:sessionId" component={SessionDetails} />
-          <Route path="/progress" component={Progress} />
+          <Route path="/">{() => <ProtectedRoute component={Dashboard} />}</Route>
+          <Route path="/dashboard">{() => <ProtectedRoute component={Dashboard} />}</Route>
+          <Route path="/profile">{() => <ProtectedRoute component={Profile} />}</Route>
+          <Route path="/adjust-training">{() => <ProtectedRoute component={AdjustTraining} />}</Route>
+          <Route path="/edit-program/:id">{(params) => <ProtectedRoute component={EditProgram} params={params} />}</Route>
+          <Route path="/generating-program">{() => <ProtectedRoute component={ProgramGenerating} />}</Route>
+          <Route path="/gyms">{() => <ProtectedRoute component={Gyms} />}</Route>
+          <Route path="/alternatives">{() => <ProtectedRoute component={Alternatives} />}</Route>
+          <Route path="/workout/:id">{(params) => <ProtectedRoute component={WorkoutDetail} params={params} />}</Route>
+          <Route path="/warmup">{() => <ProtectedRoute component={Warmup} />}</Route>
+          <Route path="/session/start">{() => <ProtectedRoute component={ActiveSession} />}</Route>
+          <Route path="/session/active">{() => <ProtectedRoute component={ActiveSession} />}</Route>
+          <Route path="/session/complete">{() => <ProtectedRoute component={SessionComplete} />}</Route>
+          <Route path="/session/:sessionId">{(params) => <ProtectedRoute component={SessionDetails} params={params} />}</Route>
+          <Route path="/progress">{() => <ProtectedRoute component={Progress} />}</Route>
           <Route path="/onboarding" component={Onboarding} />
         </>
       )}
