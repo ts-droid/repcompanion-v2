@@ -202,6 +202,25 @@ export default function EditProgram() {
     setHasChanges(true);
   };
 
+  const extractMinReps = (reps: string | number): number => {
+    if (typeof reps === "number") return reps;
+    
+    const repsStr = reps.toString().trim();
+    
+    // If it's a range (e.g., "8-12"), extract the first number
+    if (repsStr.includes("-")) {
+      const parts = repsStr.split("-").map(s => parseInt(s.trim()));
+      if (parts.length >= 1 && !isNaN(parts[0])) {
+        return parts[0];
+      }
+    }
+    
+    // If it's a single number, extract it
+    const cleaned = repsStr.replace(/[^\d]/g, '');
+    const num = parseInt(cleaned);
+    return isNaN(num) ? 8 : num; // Default to 8 if unparseable
+  };
+
 
 
   // Calculate estimated total time using AI's duration (if available) or fallback to calculation
@@ -381,7 +400,7 @@ export default function EditProgram() {
                     type="number"
                     min="1"
                     step="1"
-                    value={exercise.targetSets}
+                    value={exercise.targetSets || 3}
                     onChange={(e) => updateExercise(index, "targetSets", parseInt(e.target.value) || 1)}
                     className="w-full h-8 px-2 text-center text-foreground bg-card border border-border rounded-md [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-auto"
                     data-testid={`input-sets-${index}`}
@@ -391,10 +410,12 @@ export default function EditProgram() {
                 <div className="space-y-2">
                   <label className="text-xs font-medium text-muted-foreground">Reps</label>
                   <input
-                    type="text"
-                    value={exercise.targetReps}
-                    onChange={(e) => updateExercise(index, "targetReps", e.target.value)}
-                    className="w-full h-8 px-2 text-center text-foreground bg-card border border-border rounded-md"
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={extractMinReps(exercise.targetReps)}
+                    onChange={(e) => updateExercise(index, "targetReps", parseInt(e.target.value) || 1)}
+                    className="w-full h-8 px-2 text-center text-foreground bg-card border border-border rounded-md [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-auto"
                     data-testid={`input-reps-${index}`}
                   />
                 </div>
