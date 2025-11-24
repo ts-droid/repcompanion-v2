@@ -33,6 +33,7 @@ import {
   type InsertUserSubscription,
   type TrainingTip,
   type InsertTrainingTip,
+  type ProfileTrainingTip,
   users,
   userProfiles,
   gyms,
@@ -49,6 +50,7 @@ import {
   notificationPreferences,
   userSubscriptions,
   trainingTips,
+  profileTrainingTips,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, gte, sql, inArray, isNull, isNotNull } from "drizzle-orm";
@@ -122,6 +124,10 @@ export interface IStorage {
   createTrainingTip(tip: InsertTrainingTip): Promise<TrainingTip>;
   getTrainingTips(filters?: { category?: string; workoutType?: string; isActive?: boolean }): Promise<TrainingTip[]>;
   getTrainingTip(id: string): Promise<TrainingTip | undefined>;
+  
+  // Profile training tips operations
+  getPersonalizedTips(userId: string, limit?: number): Promise<ProfileTrainingTip[]>;
+  getProfileTipsByCategory(userId: string, category: string, limit?: number): Promise<ProfileTrainingTip[]>;
   
   // Exercise catalog operations
   getExerciseByName(name: string): Promise<{ id: string; name: string; nameEn: string | null; youtubeUrl: string | null; videoType: string | null } | undefined>;
@@ -708,6 +714,129 @@ export class DatabaseStorage implements IStorage {
       .from(trainingTips)
       .where(eq(trainingTips.id, id));
     return tip;
+  }
+
+  // ========== Profile training tips operations ==========
+  
+  async getPersonalizedTips(userId: string, limit: number = 5): Promise<ProfileTrainingTip[]> {
+    // Get user profile
+    const profile = await this.getUserProfile(userId);
+    if (!profile) {
+      return [];
+    }
+
+    // Map user age to age group
+    const getAgeGroup = (age: number | null): string => {
+      if (!age) return "18–29"; // Default
+      if (age >= 13 && age <= 17) return "13–17";
+      if (age >= 18 && age <= 29) return "18–29";
+      if (age >= 30 && age <= 39) return "30–39";
+      if (age >= 40 && age <= 59) return "40–59";
+      return "60+";
+    };
+
+    // Map user sex to gender filter
+    const getGenderFilter = (sex: string | null): string => {
+      if (!sex) return "både";
+      const normalized = sex.toLowerCase();
+      if (normalized === "man" || normalized === "male") return "man";
+      if (normalized === "kvinna" || normalized === "female" || normalized === "woman") return "kvinna";
+      return "både";
+    };
+
+    const ageGroup = getAgeGroup(profile.age);
+    const gender = getGenderFilter(profile.sex);
+    const trainingLevel = profile.trainingLevel || "nybörjare";
+    const sport = profile.specificSport?.toLowerCase() || null;
+
+    // Build query conditions
+    const conditions = [
+      eq(profileTrainingTips.ageGroup, ageGroup),
+      eq(profileTrainingTips.trainingLevel, trainingLevel),
+    ];
+
+    // Gender filter: match exactly or "både"
+    conditions.push(
+      sql`${profileTrainingTips.gender} = ${gender} OR ${profileTrainingTips.gender} = 'både'`
+    );
+
+    // Sport filter: match exactly or null (general tips)
+    if (sport) {
+      conditions.push(
+        sql`${profileTrainingTips.sport} = ${sport} OR ${profileTrainingTips.sport} IS NULL`
+      );
+    } else {
+      conditions.push(isNull(profileTrainingTips.sport));
+    }
+
+    // Fetch personalized tips
+    const tips = await db
+      .select()
+      .from(profileTrainingTips)
+      .where(and(...conditions))
+      .limit(limit);
+
+    return tips;
+  }
+
+  async getProfileTipsByCategory(userId: string, category: string, limit: number = 10): Promise<ProfileTrainingTip[]> {
+    // Get user profile
+    const profile = await this.getUserProfile(userId);
+    if (!profile) {
+      return [];
+    }
+
+    // Map user age to age group
+    const getAgeGroup = (age: number | null): string => {
+      if (!age) return "18–29";
+      if (age >= 13 && age <= 17) return "13–17";
+      if (age >= 18 && age <= 29) return "18–29";
+      if (age >= 30 && age <= 39) return "30–39";
+      if (age >= 40 && age <= 59) return "40–59";
+      return "60+";
+    };
+
+    const getGenderFilter = (sex: string | null): string => {
+      if (!sex) return "både";
+      const normalized = sex.toLowerCase();
+      if (normalized === "man" || normalized === "male") return "man";
+      if (normalized === "kvinna" || normalized === "female" || normalized === "woman") return "kvinna";
+      return "både";
+    };
+
+    const ageGroup = getAgeGroup(profile.age);
+    const gender = getGenderFilter(profile.sex);
+    const trainingLevel = profile.trainingLevel || "nybörjare";
+    const sport = profile.specificSport?.toLowerCase() || null;
+
+    // Build query with category filter
+    const conditions = [
+      eq(profileTrainingTips.ageGroup, ageGroup),
+      eq(profileTrainingTips.category, category),
+      eq(profileTrainingTips.trainingLevel, trainingLevel),
+    ];
+
+    // Gender filter
+    conditions.push(
+      sql`${profileTrainingTips.gender} = ${gender} OR ${profileTrainingTips.gender} = 'både'`
+    );
+
+    // Sport filter
+    if (sport) {
+      conditions.push(
+        sql`${profileTrainingTips.sport} = ${sport} OR ${profileTrainingTips.sport} IS NULL`
+      );
+    } else {
+      conditions.push(isNull(profileTrainingTips.sport));
+    }
+
+    const tips = await db
+      .select()
+      .from(profileTrainingTips)
+      .where(and(...conditions))
+      .limit(limit);
+
+    return tips;
   }
 
   // ========== Exercise catalog operations ==========

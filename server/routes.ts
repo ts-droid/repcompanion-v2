@@ -1435,6 +1435,35 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
     }
   });
 
+  // Personalized profile-based tips
+  app.get("/api/tips/personalized", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const limit = req.query.limit ? parseInt(String(req.query.limit)) : 5;
+      
+      const tips = await storage.getPersonalizedTips(userId, limit);
+      res.json(tips);
+    } catch (error) {
+      console.error("Error fetching personalized tips:", error);
+      res.status(500).json({ message: "Failed to fetch personalized tips" });
+    }
+  });
+
+  // Personalized tips by category
+  app.get("/api/tips/personalized/:category", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { category } = req.params;
+      const limit = req.query.limit ? parseInt(String(req.query.limit)) : 10;
+      
+      const tips = await storage.getProfileTipsByCategory(userId, category, limit);
+      res.json(tips);
+    } catch (error) {
+      console.error("Error fetching personalized tips by category:", error);
+      res.status(500).json({ message: "Failed to fetch tips for category" });
+    }
+  });
+
   // ========== EXERCISE CATALOG ROUTES ==========
   
   app.get("/api/exercises/videos", isAuthenticatedOrDev, async (req: any, res) => {
