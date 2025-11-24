@@ -325,31 +325,27 @@ export default function Dashboard() {
       
       <div className="sticky top-0 z-20 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border">
         <div className="relative h-16 flex items-center">
-          <a 
-            href="https://www.RepCompanion.com" 
-            target="_blank" 
-            rel="noopener noreferrer"
-            className="absolute left-4 top-1/2 -translate-y-1/2"
-            data-testid="link-icon"
+          <button 
+            onClick={() => setLocation("/")}
+            className="absolute left-4 top-1/2 -translate-y-1/2 hover-elevate rounded"
+            data-testid="button-logo-icon"
           >
             <Logo 
               variant="icon" 
               className="h-9 w-auto"
             />
-          </a>
+          </button>
           
-          <a 
-            href="https://www.RepCompanion.com" 
-            target="_blank" 
-            rel="noopener noreferrer"
-            className="absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2"
-            data-testid="link-home"
+          <button 
+            onClick={() => setLocation("/")}
+            className="absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 hover-elevate rounded"
+            data-testid="button-logo-text"
           >
             <Logo 
               variant="text" 
               className="h-8 w-auto"
             />
-          </a>
+          </button>
           
           <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
             <Button 

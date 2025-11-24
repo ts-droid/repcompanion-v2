@@ -15,6 +15,7 @@ import ThemeSelector from "@/components/ThemeSelector";
 import { useTheme, type Theme } from "@/contexts/ThemeContext";
 import ProgramBuildingAnimation from "@/components/ProgramBuildingAnimation";
 import { useVitalLink } from "@tryvital/vital-link";
+import { Logo } from "@/components/Logo";
 
 export default function Onboarding() {
   const [, setLocation] = useLocation();
@@ -410,11 +411,30 @@ export default function Onboarding() {
 
         {step === 1 && (
           <div className="space-y-6">
+            <div className="text-center mb-12 space-y-4">
+              <div className="flex justify-center">
+                <div className="w-20 h-20 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center border border-primary/20">
+                  <Logo 
+                    variant="icon" 
+                    theme="main"
+                    className="w-12 h-12"
+                  />
+                </div>
+              </div>
+              <div>
+                <h1 className="text-3xl font-bold text-foreground mb-1">
+                  RepCompanion
+                </h1>
+                <p className="text-sm text-muted-foreground">
+                  Din AI-drivna träningspartner
+                </p>
+              </div>
+            </div>
+
             <div className="text-center mb-8">
-              <div className="text-4xl mb-4">💪</div>
-              <h1 className="text-2xl font-bold text-foreground mb-2">
+              <h2 className="text-2xl font-bold text-foreground mb-2">
                 Vad motiverar dig att träna?
-              </h1>
+              </h2>
               <p className="text-muted-foreground">
                 Välj ditt primära träningsmål
               </p>
