@@ -504,18 +504,20 @@ export default function EditProgram() {
               </div>
             </Card>
           ))}
-
-          {/* Add Exercise Button */}
-          <Button
-            className="w-full h-10 text-base font-semibold"
-            variant="outline"
-            onClick={() => setShowAddExercise(true)}
-            data-testid="button-add-exercise"
-          >
-            <Plus className="w-5 h-5 mr-2" />
-            Lägg till övning
-          </Button>
         </div>
+      </div>
+
+      {/* Add Exercise Button */}
+      <div className="p-4 pt-2">
+        <Button
+          className="w-full h-10 text-base font-semibold"
+          variant="outline"
+          onClick={() => setShowAddExercise(true)}
+          data-testid="button-add-exercise"
+        >
+          <Plus className="w-5 h-5 mr-2" />
+          Lägg till övning
+        </Button>
       </div>
 
       {/* Add Exercise Dialog */}
