@@ -13,6 +13,7 @@ import BottomNav from "@/components/BottomNav";
 import { PromoCard } from "@/components/PromoCard";
 import ProgramBuildingAnimation from "@/components/ProgramBuildingAnimation";
 import HealthMetricsCard from "@/components/HealthMetricsCard";
+import { PersonalizedTipsCard } from "@/components/PersonalizedTipsCard";
 import { ResumeSessionDialog } from "@/components/ResumeSessionDialog";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -474,6 +475,10 @@ export default function Dashboard() {
 
           <div className="px-4 mt-6">
             <HealthMetricsCard />
+          </div>
+
+          <div className="px-4 mt-6">
+            <PersonalizedTipsCard limit={3} />
           </div>
 
           {showNotification && currentTip && (

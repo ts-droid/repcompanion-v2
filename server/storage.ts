@@ -53,7 +53,7 @@ import {
   profileTrainingTips,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, gte, sql, inArray, isNull, isNotNull } from "drizzle-orm";
+import { eq, desc, and, or, gte, sql, inArray, isNull, isNotNull } from "drizzle-orm";
 import { matchExercise } from "./exercise-matcher";
 
 export interface IStorage {
@@ -722,6 +722,7 @@ export class DatabaseStorage implements IStorage {
     // Get user profile
     const profile = await this.getUserProfile(userId);
     if (!profile) {
+      console.warn(`No profile found for user ${userId} - returning empty tips array`);
       return [];
     }
 
@@ -735,19 +736,19 @@ export class DatabaseStorage implements IStorage {
       return "60+";
     };
 
-    // Map user sex to gender filter
-    const getGenderFilter = (sex: string | null): string => {
-      if (!sex) return "både";
+    // Map user sex to gender - returns specific gender or null for neutral matching
+    const getUserGender = (sex: string | null): string | null => {
+      if (!sex) return null; // No specific gender - will match "både" only
       const normalized = sex.toLowerCase();
-      if (normalized === "man" || normalized === "male") return "man";
-      if (normalized === "kvinna" || normalized === "female" || normalized === "woman") return "kvinna";
-      return "både";
+      if (normalized === "man" || normalized === "male" || normalized === "m") return "man";
+      if (normalized === "kvinna" || normalized === "female" || normalized === "woman" || normalized === "f") return "kvinna";
+      return null; // Unknown gender - will match "både" only
     };
 
     const ageGroup = getAgeGroup(profile.age);
-    const gender = getGenderFilter(profile.sex);
+    const userGender = getUserGender(profile.sex);
     const trainingLevel = profile.trainingLevel || "nybörjare";
-    const sport = profile.specificSport?.toLowerCase() || null;
+    const sport = profile.specificSport?.trim() || null;
 
     // Build query conditions
     const conditions = [
@@ -755,34 +756,44 @@ export class DatabaseStorage implements IStorage {
       eq(profileTrainingTips.trainingLevel, trainingLevel),
     ];
 
-    // Gender filter: match exactly or "både"
-    conditions.push(
-      sql`${profileTrainingTips.gender} = ${gender} OR ${profileTrainingTips.gender} = 'både'`
-    );
+    // Gender: case-insensitive matching. If user has specific gender, match that OR "både". If no gender, match all (no filter)
+    if (userGender) {
+      conditions.push(
+        or(
+          sql`LOWER(${profileTrainingTips.gender}) = LOWER(${userGender})`,
+          sql`LOWER(${profileTrainingTips.gender}) = 'både'`
+        )
+      );
+    }
+    // If userGender is null, don't add gender filter - match all genders
 
-    // Sport filter: match exactly or null (general tips)
+    // Sport filter: case-insensitive comparison. If user has sport, match that OR general. If no sport, match all (no filter)
     if (sport) {
       conditions.push(
-        sql`${profileTrainingTips.sport} = ${sport} OR ${profileTrainingTips.sport} IS NULL`
+        or(
+          sql`LOWER(${profileTrainingTips.sport}) = LOWER(${sport})`,
+          isNull(profileTrainingTips.sport)
+        )
       );
-    } else {
-      conditions.push(isNull(profileTrainingTips.sport));
     }
+    // If no sport, don't add sport filter - match all sports including general
 
-    // Fetch personalized tips
-    const tips = await db
+    // Fetch all matching tips, then randomize and limit
+    const allTips = await db
       .select()
       .from(profileTrainingTips)
-      .where(and(...conditions))
-      .limit(limit);
+      .where(and(...conditions));
 
-    return tips;
+    // Randomize order and apply limit
+    const shuffled = allTips.sort(() => Math.random() - 0.5);
+    return shuffled.slice(0, limit);
   }
 
   async getProfileTipsByCategory(userId: string, category: string, limit: number = 10): Promise<ProfileTrainingTip[]> {
     // Get user profile
     const profile = await this.getUserProfile(userId);
     if (!profile) {
+      console.warn(`No profile found for user ${userId} - returning empty tips array`);
       return [];
     }
 
@@ -796,18 +807,18 @@ export class DatabaseStorage implements IStorage {
       return "60+";
     };
 
-    const getGenderFilter = (sex: string | null): string => {
-      if (!sex) return "både";
+    const getUserGender = (sex: string | null): string | null => {
+      if (!sex) return null;
       const normalized = sex.toLowerCase();
-      if (normalized === "man" || normalized === "male") return "man";
-      if (normalized === "kvinna" || normalized === "female" || normalized === "woman") return "kvinna";
-      return "både";
+      if (normalized === "man" || normalized === "male" || normalized === "m") return "man";
+      if (normalized === "kvinna" || normalized === "female" || normalized === "woman" || normalized === "f") return "kvinna";
+      return null;
     };
 
     const ageGroup = getAgeGroup(profile.age);
-    const gender = getGenderFilter(profile.sex);
+    const userGender = getUserGender(profile.sex);
     const trainingLevel = profile.trainingLevel || "nybörjare";
-    const sport = profile.specificSport?.toLowerCase() || null;
+    const sport = profile.specificSport?.trim() || null;
 
     // Build query with category filter
     const conditions = [
@@ -816,27 +827,37 @@ export class DatabaseStorage implements IStorage {
       eq(profileTrainingTips.trainingLevel, trainingLevel),
     ];
 
-    // Gender filter
-    conditions.push(
-      sql`${profileTrainingTips.gender} = ${gender} OR ${profileTrainingTips.gender} = 'både'`
-    );
+    // Gender: case-insensitive matching. If user has specific gender, match that OR "både". If no gender, match all (no filter)
+    if (userGender) {
+      conditions.push(
+        or(
+          sql`LOWER(${profileTrainingTips.gender}) = LOWER(${userGender})`,
+          sql`LOWER(${profileTrainingTips.gender}) = 'både'`
+        )
+      );
+    }
+    // If userGender is null, don't add gender filter - match all genders
 
-    // Sport filter
+    // Sport filter: case-insensitive comparison. If user has sport, match that OR general. If no sport, match all (no filter)
     if (sport) {
       conditions.push(
-        sql`${profileTrainingTips.sport} = ${sport} OR ${profileTrainingTips.sport} IS NULL`
+        or(
+          sql`LOWER(${profileTrainingTips.sport}) = LOWER(${sport})`,
+          isNull(profileTrainingTips.sport)
+        )
       );
-    } else {
-      conditions.push(isNull(profileTrainingTips.sport));
     }
+    // If no sport, don't add sport filter - match all sports including general
 
-    const tips = await db
+    // Fetch all matching tips, then randomize and limit
+    const allTips = await db
       .select()
       .from(profileTrainingTips)
-      .where(and(...conditions))
-      .limit(limit);
+      .where(and(...conditions));
 
-    return tips;
+    // Randomize order and apply limit
+    const shuffled = allTips.sort(() => Math.random() - 0.5);
+    return shuffled.slice(0, limit);
   }
 
   // ========== Exercise catalog operations ==========
