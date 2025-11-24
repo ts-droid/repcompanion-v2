@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useLocation, useRoute } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ArrowLeft, ChevronUp, ChevronDown, Plus, Trash2, Play, Calendar, PlayCircle } from "lucide-react";
+import { ArrowLeft, ChevronUp, ChevronDown, Play, Calendar, PlayCircle } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -202,22 +202,6 @@ export default function EditProgram() {
     setHasChanges(true);
   };
 
-  const addSet = (index: number) => {
-    const newExercises = exercises.map((ex, idx) => 
-      idx === index ? { ...ex, targetSets: ex.targetSets + 1 } : ex
-    );
-    setExercises(newExercises);
-    setHasChanges(true);
-  };
-
-  const removeSet = (index: number) => {
-    if (exercises[index].targetSets <= 1) return;
-    const newExercises = exercises.map((ex, idx) => 
-      idx === index ? { ...ex, targetSets: ex.targetSets - 1 } : ex
-    );
-    setExercises(newExercises);
-    setHasChanges(true);
-  };
 
 
   // Calculate estimated total time using AI's duration (if available) or fallback to calculation
@@ -393,35 +377,15 @@ export default function EditProgram() {
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-2">
                   <label className="text-xs font-medium text-muted-foreground">Set</label>
-                  <div className="flex items-center gap-1">
-                    <Button
-                      size="icon"
-                      variant="outline"
-                      onClick={() => removeSet(index)}
-                      disabled={exercise.targetSets <= 1}
-                      className="h-8 w-8"
-                      data-testid={`button-remove-set-${index}`}
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </Button>
-                    <input
-                      type="number"
-                      min="1"
-                      value={exercise.targetSets}
-                      onChange={(e) => updateExercise(index, "targetSets", parseInt(e.target.value) || 1)}
-                      className="flex-1 h-8 px-2 text-center text-foreground bg-card border border-border rounded-md"
-                      data-testid={`input-sets-${index}`}
-                    />
-                    <Button
-                      size="icon"
-                      variant="outline"
-                      onClick={() => addSet(index)}
-                      className="h-8 w-8"
-                      data-testid={`button-add-set-${index}`}
-                    >
-                      <Plus className="w-3 h-3" />
-                    </Button>
-                  </div>
+                  <input
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={exercise.targetSets}
+                    onChange={(e) => updateExercise(index, "targetSets", parseInt(e.target.value) || 1)}
+                    className="w-full h-8 px-2 text-center text-foreground bg-card border border-border rounded-md [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-auto"
+                    data-testid={`input-sets-${index}`}
+                  />
                 </div>
 
                 <div className="space-y-2">
