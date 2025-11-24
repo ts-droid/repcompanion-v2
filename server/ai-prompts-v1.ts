@@ -51,6 +51,18 @@ Du kommer att få användardata och måste generera ett strukturerat 4-veckors t
 }
 
 /**
+ * Calculate number of passes based on training frequency
+ * 1-2 sessions/week -> 2 passes (A, B cycle)
+ * 3 sessions/week -> 3 passes (A, B, C cycle)
+ * 4+ sessions/week -> 4 passes (A, B, C, D cycle)
+ */
+function calculatePassesPerCycle(sessionsPerWeek: number): number {
+  if (sessionsPerWeek <= 2) return 2;
+  if (sessionsPerWeek === 3) return 3;
+  return 4;
+}
+
+/**
  * Build optimized user prompt with complete workout parameters
  */
 export function buildUserPromptV1(context: PromptContext): string {
@@ -65,6 +77,10 @@ export function buildUserPromptV1(context: PromptContext): string {
     weekdays, 
     weekdayList 
   } = context;
+
+  const passesPerCycle = calculatePassesPerCycle(profile.sessionsPerWeek);
+  const passNames = ['A', 'B', 'C', 'D'].slice(0, passesPerCycle);
+  const cycleDurationWeeks = Math.ceil(passesPerCycle / profile.sessionsPerWeek) * 2; // 2 full weeks per cycle
 
   return `Du är en expert-tränare med specialistkompetens inom tidsoptimering och träningsperiodisering. Generera ett personligt anpassat träningsprogram baserat på dessa preferenser:
 
@@ -120,19 +136,27 @@ VARJE pass MÅSTE ha en 'estimated_duration_minutes' som beräknas enligt denna 
 **VECKODAGSSTRUKTUR FÖR ${sessionsCount} PASS/VECKA:**
 ${weekdays.map((day: string, i: number) => `- Pass ${i + 1}: ${day}`).join('\n')}
 
-Generera ett komplett 4-veckors träningsprogram. Returnera ENDAST ett giltigt JSON-objekt med exakt denna struktur (ingen markdown, ingen förklaring):
+Generera ett träningsprogram med ${passesPerCycle} träningspass (${passNames.join(', ')}-program). Varje pass körs ${Math.ceil(profile.sessionsPerWeek / passesPerCycle)} gånger per vecka och cyklar sedan till nästa pass.
+
+**PASS-STRUKTUR (VIKTIGT):**
+- **${passesPerCycle} PASS: Pass ${passNames.join(', ')}**
+- Användaren kommer att köra dessa pass i cykel: ${passNames.join(' → ')} → ${passNames[0]} → ...
+- Varje pass bör träna olika muskelgrupper för optimal recovery
+- En full cykel tar cirka ${cycleDurationWeeks} veckor
+
+Returnera ENDAST ett giltigt JSON-objekt med denna struktur:
 
 {
   "programName": "Programnamn baserat på primära mål",
-  "duration": "4 weeks",
+  "duration": "${cycleDurationWeeks} weeks",
   "phases": [
     {
-      "phaseName": "Vecka 1-2: Grundläggande",
+      "phaseName": "Vecka 1-2: Pass ${passNames[0]}-${passNames[Math.min(1, passesPerCycle - 1)]}",
       "weekRange": "1-2",
       "sessions": [
         {
-          "sessionName": "Överkropp Styrka",
-          "muscleFocus": "Överkropp - Push" (kort namn baserat på muskelgrupper, t.ex. "Överkropp - Push", "Ben & Rumpa", "Rygg & Biceps", "Helkropp", "Core & Kondition"),
+          "sessionName": "Pass A - Överkropp",
+          "muscleFocus": "Överkropp - Push",
           "sessionType": "strength",
           "weekday": "Måndag",
           "exercises": [
@@ -153,21 +177,22 @@ Generera ett komplett 4-veckors träningsprogram. Returnera ENDAST ett giltigt J
   ]
 }
 
-**KRITISKA REGLER:**
-- Skapa exakt ${sessionsCount} olika pass per vecka
-- Varje pass MÅSTE ha ett "weekday" fält med en av dessa dagar: ${weekdayList}
+**KRITISKA REGLER FÖR ${passesPerCycle}-PASS PROGRAM:**
+- Skapa EXAKT ${passesPerCycle} OLIKA PASS (${passNames.join(', ')})
+- Varje pass är ett UNIKT träningspass med olika muskelgruppsfördelning
+- Varje pass körs ${Math.ceil(profile.sessionsPerWeek / passesPerCycle)}-${Math.ceil(profile.sessionsPerWeek / Math.max(1, passesPerCycle - 1))} gånger per vecka beroende på användarens schema
+- **MUSKELGRUPPSFÖRDELNING:** Varje pass måste fokusera på OLIKA muskelgrupper för optimal recovery:
+  ${passesPerCycle === 2 ? '  • Pass A: Överkropp (Bröst, Rygg, Axlar)\n  • Pass B: Ben & Rumpa' : ''}
+  ${passesPerCycle === 3 ? '  • Pass A: Push (Bröst, Axlar, Triceps)\n  • Pass B: Pull (Rygg, Biceps)\n  • Pass C: Ben & Rumpa' : ''}
+  ${passesPerCycle >= 4 ? '  • Pass A: Överkropp Push\n  • Pass B: Överkropp Pull  \n  • Pass C: Ben & Rumpa\n  • Pass D: Specialisering/Svag punkt' : ''}
+- Varje pass MÅSTE ha ett "weekday" fält (vid behov, kan användaren anpassa)
 - Sikta på ${exerciseRange} övningar med ${setsPerExerciseRange} set vardera (totalt: ${totalSetRange} set per pass)
 - Denna volym är designad för att fylla ${sessionDuration}-minuters passlängden
 - Använd ENDAST övningar med tillgänglig utrustning: ${equipmentList || "kroppsvikt"}
-- Varje övning MÅSTE ha "equipment" array (använd exakta namn: ${equipmentList}) och "muscleGroups" array
-- Inkludera 2 faser: Vecka 1-2 och Vecka 3-4
-- **MUSKELGRUPPSBALANS:** Se till att varje pass tränar olika muskelgrupper och att samma muskelgrupp inte tränas på pass som är närmare än 48 timmar
-- För ${sessionsCount} pass/vecka:
-  ${sessionsCount === 2 ? '  • Använd helkroppspass eller överkropp/underkropp split med minst 2 dagars vila mellan' : ''}
-  ${sessionsCount === 3 ? '  • Använd push/pull/legs eller 3-vägs split (överkropp drag/tryck, ben)' : ''}
-  ${sessionsCount >= 4 ? '  • Använd upper/lower split eller push/pull/legs med lämplig vila mellan samma muskelgrupper' : ''}
-- **KRITISKT**: Använd ENDAST ENGELSKA namn för alla övningar (t.ex. "Bench Press", "Squat", "Deadlift")
-- Svara ENDAST med giltig JSON, INGA förklaringar, INGEN markdown`;
+- Varje övning MÅSTE ha "equipment" array (använd exakta namn) och "muscleGroups" array
+- Inkludera 2 faser för att visa hela cykelns progression
+- **KRITISKT**: Använd ENDAST ENGELSKA namn för alla övningar
+- Svara ENDAST med giltig JSON, INGA förklaringar`;
 }
 
 /**
@@ -213,6 +238,8 @@ export function buildReasonerUserPromptV1(
   weekdayList: string,
   equipmentList: string
 ): string {
+  const passesPerCycle = calculatePassesPerCycle(profile.sessionsPerWeek);
+  const passNames = ['A', 'B', 'C', 'D'].slice(0, passesPerCycle);
   // Calculate distribution percentages
   const total = profile.goalStrength + profile.goalVolume + profile.goalEndurance + profile.goalCardio;
   const distribution = {
@@ -316,10 +343,11 @@ Svara med ett JSON-objekt enligt denna exakta struktur:
 }
 
 **VIKTIGA KRAV:**
-1. Skapa exakt ${profile.sessionsPerWeek} pass (weekly_sessions)
+1. Skapa EXAKT ${passesPerCycle} OLIKA PASS (${passNames.join(', ')}) - inte en per session, utan UNIKA pass som cyklas
 2. Varje pass måste ha "estimated_duration_minutes" inom ±10% av ${sessionDuration} min
 3. Använd ENDAST övningar med tillgänglig utrustning: ${equipmentList || "kroppsvikt"}
 4. Alla övningsnamn MÅSTE vara på ENGELSKA
 5. Fördela muskelgrupper så att samma grupp inte tränas med < 48h mellanrum
-6. Svara ENDAST med JSON (ingen markdown, inga förklaringar)`;
+6. Varje pass bör fokusera på OLIKA muskelgrupper för optimal recovery mellan pass
+7. Svara ENDAST med JSON (ingen markdown, inga förklaringar)`;
 }

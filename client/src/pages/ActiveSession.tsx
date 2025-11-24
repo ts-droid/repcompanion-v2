@@ -1067,7 +1067,8 @@ export default function ActiveSession() {
     }
 
     const currentExercise = exercises[currentExerciseIdx];
-    const newSetNumber = currentExercise.targetSets + 1;
+    const oldTargetSets = currentExercise.targetSets;
+    const newSetNumber = oldTargetSets + 1;
     
     try {
       // Skapa placeholder log för det extra settet
@@ -1098,6 +1099,13 @@ export default function ActiveSession() {
         targetSets: newSetNumber,
       };
       setExercises(updatedExercises);
+
+      // CRITICAL: If currentSetIdx is at or past the original targetSets, move to next incomplete set
+      // This prevents "Set 4/3" bug where currentSetIdx exceeds targetSets
+      if (currentSetIdx >= oldTargetSets - 1) {
+        console.log(`[DEBUG] Extra set added: Moving to set ${newSetNumber}. Old: ${oldTargetSets}, New: ${newSetNumber}`);
+        setCurrentSetIdx(oldTargetSets); // Point to the newly available set (0-indexed)
+      }
 
       toast({
         title: "Extra set tillagt",
