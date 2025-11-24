@@ -56,6 +56,12 @@ RepCompanion is a PWA with a mobile-first, gradient-based UI, offering 8 customi
   - **Top Exercises**: Bar chart and pie chart showing most-performed exercises by volume
   - **Strength Progress**: Individual line charts tracking weight progression for compound lifts (Squat, Bench Press, Deadlift, etc.)
   - **Route**: `/api/stats/progress` returns aggregated data; `/progress` page displays all graphs and analytics
+  - **Mobile Responsiveness**: All pages use ResponsiveContainer with proper overflow handling to prevent horizontal scrolling
+- **Vital API Workout Sync**: Auto-syncs completed workouts to Apple Health, Google Fit, and other connected platforms:
+  - On session completion, VitalService.syncWorkoutToVital() calculates active_minutes and calories_burned
+  - Metrics stored in health_metrics table and synced via Vital webhooks
+  - Activity ring shows 100% when workout synced successfully
+  - Non-blocking: Sync failures don't prevent session completion
 
 ### System Design Choices
 - **Security**: Protected routes with `userId` validation, Zod schema input validation.
@@ -66,6 +72,7 @@ RepCompanion is a PWA with a mobile-first, gradient-based UI, offering 8 customi
 - **Weekly Program Generation Rate Limiting**: 5 generations/week limit, tracked in DB.
 - **Equipment Filtering**: Warmup page now filters equipment by selected gym (not all user equipment).
 - **Gym Deletion**: Backend auto-selects next gym when current gym is deleted (no frontend PATCH needed).
+- **EditProgram Exercise Management**: Users can remove exercises from templates with a delete button (×), with automatic re-indexing and proper state management.
 
 ## External Dependencies
 - **Replit Auth**: OAuth authentication.
