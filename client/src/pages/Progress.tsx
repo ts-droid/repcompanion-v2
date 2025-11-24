@@ -1,7 +1,9 @@
+import { useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
-import { TrendingUp, Flame, Dumbbell, Calendar, Clock } from "lucide-react";
+import { TrendingUp, Flame, Dumbbell, Calendar, Clock, ArrowLeft } from "lucide-react";
 import type { WorkoutSession, ExerciseLog } from "@shared/schema";
 
 interface ExerciseProgressData {
@@ -24,6 +26,8 @@ interface ProgressStats {
 }
 
 export default function Progress() {
+  const [, setLocation] = useLocation();
+
   const { data: sessions } = useQuery<WorkoutSession[]>({
     queryKey: ["/api/sessions"],
   });
@@ -48,12 +52,22 @@ export default function Progress() {
   return (
     <div className="min-h-screen bg-background pb-20">
       <div className="sticky top-0 z-20 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border">
-        <div className="p-4">
-          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
-            <TrendingUp className="w-6 h-6 text-primary" />
-            Träningsstatistik
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">Övervaka din utveckling över tid</p>
+        <div className="p-4 flex items-center justify-between">
+          <div className="flex-1">
+            <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
+              <TrendingUp className="w-6 h-6 text-primary" />
+              Träningsstatistik
+            </h1>
+            <p className="text-sm text-muted-foreground mt-1">Övervaka din utveckling över tid</p>
+          </div>
+          <Button
+            size="icon"
+            variant="ghost"
+            onClick={() => setLocation("/dashboard")}
+            data-testid="button-back"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </Button>
         </div>
       </div>
 
