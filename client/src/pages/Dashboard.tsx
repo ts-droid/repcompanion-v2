@@ -346,30 +346,37 @@ export default function Dashboard() {
       )}
       
       <div className="sticky top-0 z-20 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border">
-        <div className="relative h-16 flex items-center">
-          <button 
-            onClick={() => setLocation("/")}
-            className="absolute left-4 top-1/2 -translate-y-1/2 hover-elevate rounded"
-            data-testid="button-logo-icon"
-          >
-            <Logo 
-              variant="icon" 
-              className="h-9 w-auto"
-            />
-          </button>
+        <div className="h-16 flex items-center px-4">
+          {/* Left column - fixed width for balance */}
+          <div className="w-12 flex-shrink-0">
+            <button 
+              onClick={() => setLocation("/")}
+              className="hover-elevate rounded"
+              data-testid="button-logo-icon"
+            >
+              <Logo 
+                variant="icon" 
+                className="h-9 w-auto"
+              />
+            </button>
+          </div>
           
-          <button 
-            onClick={() => setLocation("/")}
-            className="absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 hover-elevate rounded"
-            data-testid="button-logo-text"
-          >
-            <Logo 
-              variant="text" 
-              className="h-8 w-auto"
-            />
-          </button>
+          {/* Center column - truly centered text logo */}
+          <div className="flex-1 flex justify-center">
+            <button 
+              onClick={() => setLocation("/")}
+              className="hover-elevate rounded"
+              data-testid="button-logo-text"
+            >
+              <Logo 
+                variant="text" 
+                className="h-8 w-auto"
+              />
+            </button>
+          </div>
           
-          <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
+          {/* Right column - same width as left for balance */}
+          <div className="w-12 flex-shrink-0 flex justify-end">
             <Button 
               size="icon" 
               variant="ghost" 
