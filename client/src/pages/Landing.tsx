@@ -217,7 +217,7 @@ export default function Landing() {
           <div className="flex flex-col sm:flex-row justify-between items-center gap-4 text-xs text-muted-foreground">
             <div className="flex items-center gap-2">
               <Logo variant="icon" theme="main" className="w-5 h-5" />
-              <span>© 2024 RepCompanion</span>
+              <span>© 2025 RepCompanion</span>
             </div>
             <div className="flex gap-6">
               <a href="#" data-testid="link-terms" className="hover-elevate px-1 py-1 rounded transition-colors">Användarvillkor</a>
