@@ -758,23 +758,21 @@ export class DatabaseStorage implements IStorage {
 
     // Gender: case-insensitive matching. If user has specific gender, match that OR "både". If no gender, match all (no filter)
     if (userGender) {
-      conditions.push(
-        or(
-          sql`LOWER(${profileTrainingTips.gender}) = LOWER(${userGender})`,
-          sql`LOWER(${profileTrainingTips.gender}) = 'både'`
-        )
+      const genderCondition = or(
+        sql`LOWER(${profileTrainingTips.gender}) = LOWER(${userGender})`,
+        sql`LOWER(${profileTrainingTips.gender}) = 'både'`
       );
+      if (genderCondition) conditions.push(genderCondition);
     }
     // If userGender is null, don't add gender filter - match all genders
 
     // Sport filter: case-insensitive comparison. If user has sport, match that OR general. If no sport, match all (no filter)
     if (sport) {
-      conditions.push(
-        or(
-          sql`LOWER(${profileTrainingTips.sport}) = LOWER(${sport})`,
-          isNull(profileTrainingTips.sport)
-        )
+      const sportCondition = or(
+        sql`LOWER(${profileTrainingTips.sport}) = LOWER(${sport})`,
+        isNull(profileTrainingTips.sport)
       );
+      if (sportCondition) conditions.push(sportCondition);
     }
     // If no sport, don't add sport filter - match all sports including general
 
@@ -829,23 +827,21 @@ export class DatabaseStorage implements IStorage {
 
     // Gender: case-insensitive matching. If user has specific gender, match that OR "både". If no gender, match all (no filter)
     if (userGender) {
-      conditions.push(
-        or(
-          sql`LOWER(${profileTrainingTips.gender}) = LOWER(${userGender})`,
-          sql`LOWER(${profileTrainingTips.gender}) = 'både'`
-        )
+      const genderCondition = or(
+        sql`LOWER(${profileTrainingTips.gender}) = LOWER(${userGender})`,
+        sql`LOWER(${profileTrainingTips.gender}) = 'både'`
       );
+      if (genderCondition) conditions.push(genderCondition);
     }
     // If userGender is null, don't add gender filter - match all genders
 
     // Sport filter: case-insensitive comparison. If user has sport, match that OR general. If no sport, match all (no filter)
     if (sport) {
-      conditions.push(
-        or(
-          sql`LOWER(${profileTrainingTips.sport}) = LOWER(${sport})`,
-          isNull(profileTrainingTips.sport)
-        )
+      const sportCondition = or(
+        sql`LOWER(${profileTrainingTips.sport}) = LOWER(${sport})`,
+        isNull(profileTrainingTips.sport)
       );
+      if (sportCondition) conditions.push(sportCondition);
     }
     // If no sport, don't add sport filter - match all sports including general
 
