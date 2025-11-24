@@ -219,67 +219,6 @@ export default function EditProgram() {
     setHasChanges(true);
   };
 
-  const incrementReps = (index: number) => {
-    const exercise = exercises[index];
-    const reps = exercise.targetReps.trim();
-    
-    // Check if it's a range format (e.g., "8-12")
-    if (reps.includes("-")) {
-      const parts = reps.split("-").map(s => parseInt(s.trim()));
-      if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
-        const [min, max] = parts;
-        const newReps = `${min + 1}-${max + 1}`;
-        updateExercise(index, "targetReps", newReps);
-      }
-    } else {
-      // Single number format - strip any non-numeric characters
-      const cleaned = reps.replace(/[^\d]/g, '');
-      const num = parseInt(cleaned) || 0;
-      updateExercise(index, "targetReps", String(num + 1));
-    }
-  };
-
-  const decrementReps = (index: number) => {
-    const exercise = exercises[index];
-    const reps = exercise.targetReps.trim();
-    
-    // Check if it's a range format (e.g., "8-12")
-    if (reps.includes("-")) {
-      const parts = reps.split("-").map(s => parseInt(s.trim()));
-      if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
-        const [min, max] = parts;
-        if (min <= 1) return; // Don't go below 1-X range
-        const newReps = `${min - 1}-${max - 1}`;
-        updateExercise(index, "targetReps", newReps);
-      }
-    } else {
-      // Single number format - strip any non-numeric characters
-      const cleaned = reps.replace(/[^\d]/g, '');
-      const num = parseInt(cleaned) || 0;
-      if (num <= 1) return; // Don't go below 1
-      updateExercise(index, "targetReps", String(num - 1));
-    }
-  };
-
-  const incrementWeight = (index: number) => {
-    const exercise = exercises[index];
-    const currentWeight = exercise.targetWeight || 0;
-    // Determine increment based on current weight
-    // Use 2.5kg for smaller weights, 5kg for larger
-    const increment = currentWeight < 50 ? 2.5 : 5;
-    const newWeight = currentWeight + increment;
-    updateExercise(index, "targetWeight", newWeight);
-  };
-
-  const decrementWeight = (index: number) => {
-    const exercise = exercises[index];
-    const currentWeight = exercise.targetWeight || 0;
-    if (currentWeight <= 0) return;
-    // Determine decrement based on current weight
-    const decrement = currentWeight <= 50 ? 2.5 : 5;
-    const newWeight = Math.max(0, currentWeight - decrement);
-    updateExercise(index, "targetWeight", newWeight);
-  };
 
   // Calculate estimated total time using AI's duration (if available) or fallback to calculation
   const calculateTotalTime = () => {
@@ -487,68 +426,27 @@ export default function EditProgram() {
 
                 <div className="space-y-2">
                   <label className="text-xs font-medium text-muted-foreground">Reps</label>
-                  <div className="flex items-center gap-1">
-                    <Button
-                      size="icon"
-                      variant="outline"
-                      onClick={() => decrementReps(index)}
-                      className="h-8 w-8"
-                      data-testid={`button-decrease-reps-${index}`}
-                    >
-                      <ChevronDown className="w-3 h-3" />
-                    </Button>
-                    <input
-                      type="text"
-                      value={exercise.targetReps}
-                      onChange={(e) => updateExercise(index, "targetReps", e.target.value)}
-                      className="flex-1 h-8 px-2 text-center text-foreground bg-card border border-border rounded-md"
-                      data-testid={`input-reps-${index}`}
-                    />
-                    <Button
-                      size="icon"
-                      variant="outline"
-                      onClick={() => incrementReps(index)}
-                      className="h-8 w-8"
-                      data-testid={`button-increase-reps-${index}`}
-                    >
-                      <ChevronUp className="w-3 h-3" />
-                    </Button>
-                  </div>
+                  <input
+                    type="text"
+                    value={exercise.targetReps}
+                    onChange={(e) => updateExercise(index, "targetReps", e.target.value)}
+                    className="w-full h-8 px-2 text-center text-foreground bg-card border border-border rounded-md"
+                    data-testid={`input-reps-${index}`}
+                  />
                 </div>
 
                 <div className="space-y-2">
                   <label className="text-xs font-medium text-muted-foreground">Kg</label>
-                  <div className="flex items-center gap-1">
-                    <Button
-                      size="icon"
-                      variant="outline"
-                      onClick={() => decrementWeight(index)}
-                      disabled={!exercise.targetWeight || exercise.targetWeight <= 0}
-                      className="h-8 w-8"
-                      data-testid={`button-decrease-weight-${index}`}
-                    >
-                      <ChevronDown className="w-3 h-3" />
-                    </Button>
-                    <input
-                      type="number"
-                      min="0"
-                      step="2.5"
-                      value={exercise.targetWeight || ""}
-                      onChange={(e) => updateExercise(index, "targetWeight", parseFloat(e.target.value) || null)}
-                      placeholder="-"
-                      className="flex-1 h-8 px-2 text-center text-foreground bg-card border border-border rounded-md"
-                      data-testid={`input-weight-${index}`}
-                    />
-                    <Button
-                      size="icon"
-                      variant="outline"
-                      onClick={() => incrementWeight(index)}
-                      className="h-8 w-8"
-                      data-testid={`button-increase-weight-${index}`}
-                    >
-                      <ChevronUp className="w-3 h-3" />
-                    </Button>
-                  </div>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={exercise.targetWeight ?? ""}
+                    onChange={(e) => updateExercise(index, "targetWeight", e.target.value ? parseFloat(e.target.value) : null)}
+                    placeholder="-"
+                    className="w-full h-8 px-2 text-center text-foreground bg-card border border-border rounded-md [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-auto"
+                    data-testid={`input-weight-${index}`}
+                  />
                 </div>
               </div>
             </Card>
