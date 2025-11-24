@@ -48,9 +48,19 @@ export default function Warmup() {
       "elliptical",
     ];
     
-    return equipment.filter((eq) => {
+    // Filter for cardio equipment and deduplicate by equipment name
+    const filtered = equipment.filter((eq) => {
       const name = eq.equipmentName.toLowerCase();
       return cardioNames.some((cardio) => name.includes(cardio));
+    });
+
+    // Remove duplicates by equipment name (keep first occurrence)
+    const seen = new Set<string>();
+    return filtered.filter((eq) => {
+      const name = eq.equipmentName.toLowerCase();
+      if (seen.has(name)) return false;
+      seen.add(name);
+      return true;
     });
   };
 

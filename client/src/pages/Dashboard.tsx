@@ -17,7 +17,7 @@ import { PersonalizedTipsCard } from "@/components/PersonalizedTipsCard";
 import { ResumeSessionDialog } from "@/components/ResumeSessionDialog";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import type { UserProfile, WorkoutSession, ProgramTemplate, TrainingTip } from "@shared/schema";
+import type { UserProfile, WorkoutSession, ProgramTemplate, ProfileTrainingTip } from "@shared/schema";
 import { useTrainingTips, getRandomTip, getDismissedTips, dismissTip } from "@/hooks/use-training-tips";
 import { getShortDayName } from "@/lib/utils";
 
@@ -28,7 +28,7 @@ export default function Dashboard() {
   
   const [activeTab, setActiveTab] = useState(tabFromUrl === "programs" ? "programs" : "home");
   const [showNotification, setShowNotification] = useState(true);
-  const [currentTip, setCurrentTip] = useState<TrainingTip | null>(null);
+  const [currentTip, setCurrentTip] = useState<ProfileTrainingTip | null>(null);
   const [showResumeDialog, setShowResumeDialog] = useState(false);
   const [, setLocation] = useLocation();
   const { toast } = useToast();

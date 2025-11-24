@@ -1443,7 +1443,7 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
   app.get("/api/tips/personalized", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const limit = req.query.limit ? parseInt(String(req.query.limit)) : 5;
+      const limit = req.query.limit ? parseInt(String(req.query.limit)) : 1;
       
       const tips = await storage.getPersonalizedTips(userId, limit);
       res.json(tips);
