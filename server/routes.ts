@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { isAuthenticatedOrDev } from "./devAuth";
-import { insertUserProfileSchema, updateUserProfileSchema, insertGymSchema, updateGymSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema, updateExerciseLogSchema, suggestAlternativeRequestSchema, suggestAlternativeResponseSchema, trackPromoImpressionSchema, trackAffiliateClickSchema, insertNotificationPreferencesSchema, promoIdParamSchema, promoPlacementParamSchema, generateProgramRequestSchema, exercises, exerciseLogs } from "@shared/schema";
+import { insertUserProfileSchema, updateUserProfileSchema, insertGymSchema, updateGymSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema, updateExerciseLogSchema, suggestAlternativeRequestSchema, suggestAlternativeResponseSchema, trackPromoImpressionSchema, trackAffiliateClickSchema, insertNotificationPreferencesSchema, promoIdParamSchema, promoPlacementParamSchema, generateProgramRequestSchema, exercises, exerciseLogs, workoutSessions, type ExerciseLog } from "@shared/schema";
 import { z, ZodError } from "zod";
 import { generateWorkoutProgram, generateWorkoutProgramWithReasoner, generateWorkoutProgramWithVersionSwitch } from "./ai-service";
 import { recognizeEquipmentFromImage } from "./roboflow-service";
@@ -1788,27 +1788,37 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
     try {
       const userId = req.user.claims.sub;
       
-      // Get all completed sessions with exercise logs
+      // Get all completed sessions
       const sessions = await storage.getUserWorkoutSessions(userId, 1000);
-      const sessionsWithLogs = await Promise.all(
-        sessions.map(async (session) => ({
-          session,
-          logs: await storage.getSessionExerciseLogs(session.id),
-        }))
-      );
+
+      // Get all exercise logs in one query for ALL sessions (avoid N+1)
+      const allLogs = await db
+        .select()
+        .from(exerciseLogs)
+        .innerJoin(workoutSessions, eq(exerciseLogs.workoutSessionId, workoutSessions.id))
+        .where(eq(workoutSessions.userId, userId));
+
+      // Group logs by session ID
+      const logsBySessionId = new Map<string, ExerciseLog[]>();
+      allLogs.forEach(({ exercise_logs }) => {
+        const logs = logsBySessionId.get(exercise_logs.workoutSessionId) || [];
+        logs.push(exercise_logs);
+        logsBySessionId.set(exercise_logs.workoutSessionId, logs);
+      });
+
+      // Extract just the logs for easier calculation
+      const allExerciseLogs: ExerciseLog[] = allLogs.map(row => row.exercise_logs);
 
       // Calculate summary stats
       const totalSessions = sessions.length;
-      const totalVolume = sessionsWithLogs.reduce((sum, { logs }) => {
-        return sum + logs.reduce((sessionSum, log) => {
-          return sessionSum + ((log.weight || 0) * (log.reps || 0));
-        }, 0);
+      const totalVolume = allExerciseLogs.reduce((sum, log) => {
+        return sum + ((log.weight || 0) * (log.reps || 0));
       }, 0);
 
       // Unique exercises
       const uniqueExercises = new Set<string>();
-      sessionsWithLogs.forEach(({ logs }) => {
-        logs.forEach((log) => uniqueExercises.add(log.exerciseTitle));
+      allExerciseLogs.forEach((log) => {
+        uniqueExercises.add(log.exerciseTitle);
       });
 
       // Average session duration
@@ -1846,13 +1856,11 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
 
       // Top exercises
       const exerciseMap = new Map<string, { volume: number; count: number }>();
-      sessionsWithLogs.forEach(({ logs }) => {
-        logs.forEach((log) => {
-          const current = exerciseMap.get(log.exerciseTitle) || { volume: 0, count: 0 };
-          current.volume += (log.weight || 0) * (log.reps || 0);
-          current.count += 1;
-          exerciseMap.set(log.exerciseTitle, current);
-        });
+      allExerciseLogs.forEach((log) => {
+        const current = exerciseMap.get(log.exerciseTitle) || { volume: 0, count: 0 };
+        current.volume += (log.weight || 0) * (log.reps || 0);
+        current.count += 1;
+        exerciseMap.set(log.exerciseTitle, current);
       });
 
       const topExercises = Array.from(exerciseMap.entries())
@@ -1864,12 +1872,11 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
       const strengthProgress: any[] = [];
       const compoundLiftNames = [
         "Squat", "Bänkpress", "Dödlyft", "Marklyft",
-        "Lat Pull-Down", "Bänkpress", "Rad",
+        "Lat Pull-Down", "Rad",
       ];
 
       compoundLiftNames.forEach((liftName) => {
-        const liftLogs = sessionsWithLogs
-          .flatMap(({ logs }) => logs)
+        const liftLogs = allExerciseLogs
           .filter((log) => log.exerciseTitle.toLowerCase().includes(liftName.toLowerCase()))
           .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
 
