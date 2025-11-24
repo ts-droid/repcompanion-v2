@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useLocation, useRoute } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ArrowLeft, ChevronUp, ChevronDown, Play, Calendar, PlayCircle } from "lucide-react";
+import { ArrowLeft, ChevronUp, ChevronDown, Play, Calendar, PlayCircle, Plus, X } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -16,6 +16,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 type TemplateWithExercises = ProgramTemplate & { exercises: ProgramTemplateExercise[] };
 
@@ -68,6 +76,8 @@ export default function EditProgram() {
 
   const [exercises, setExercises] = useState<ProgramTemplateExercise[]>([]);
   const [hasChanges, setHasChanges] = useState(false);
+  const [showAddExercise, setShowAddExercise] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
 
   const { data: template, isLoading } = useQuery<TemplateWithExercises>({
     queryKey: ["/api/program", templateId],
@@ -113,6 +123,11 @@ export default function EditProgram() {
       return await response.json();
     },
     enabled: exerciseNames.length > 0,
+  });
+
+  const { data: availableExercises = [] } = useQuery<any[]>({
+    queryKey: [`/api/exercises/for-template/${templateId}`],
+    enabled: showAddExercise && !!templateId,
   });
 
   const isNextTemplate = templatesData?.find(t => t.template.id === templateId)?.isNext || false;
@@ -204,6 +219,38 @@ export default function EditProgram() {
     setExercises(reindexedExercises);
     setHasChanges(true);
   };
+
+  const addExerciseMutation = useMutation({
+    mutationFn: async (exerciseName: string) => {
+      const response = await apiRequest("POST", `/api/program/templates/${templateId}/exercises`, {
+        exerciseName,
+        targetSets: 3,
+        targetReps: 8,
+      });
+      return response as ProgramTemplateExercise;
+    },
+    onSuccess: (newExercise: ProgramTemplateExercise) => {
+      setExercises([...exercises, newExercise]);
+      setHasChanges(true);
+      setShowAddExercise(false);
+      setSearchTerm("");
+      toast({
+        title: "Övning tillagd!",
+        description: `${newExercise.exerciseName} har lagts till i passet`,
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Fel",
+        description: error.message || "Kunde inte lägga till övningen",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const filteredExercises = availableExercises.filter(ex =>
+    ex.name.toLowerCase().includes(searchTerm.toLowerCase())
+  );
 
   const updateExercise = (index: number, field: keyof ProgramTemplateExercise, value: any) => {
     const newExercises = exercises.map((ex, idx) => 
@@ -459,6 +506,67 @@ export default function EditProgram() {
           ))}
         </div>
       </div>
+
+      {/* Add Exercise Button */}
+      <div className="p-4">
+        <Button
+          className="w-full h-10 text-base font-semibold"
+          variant="outline"
+          onClick={() => setShowAddExercise(true)}
+          data-testid="button-add-exercise"
+        >
+          <Plus className="w-5 h-5 mr-2" />
+          Lägg till övning
+        </Button>
+      </div>
+
+      {/* Add Exercise Dialog */}
+      <Dialog open={showAddExercise} onOpenChange={setShowAddExercise}>
+        <DialogContent className="max-w-md" data-testid="dialog-add-exercise">
+          <DialogHeader>
+            <DialogTitle>Lägg till övning</DialogTitle>
+            <DialogDescription>
+              Välj en övning som passar {template?.muscleFocus || "passet"}
+            </DialogDescription>
+          </DialogHeader>
+
+          <input
+            type="text"
+            placeholder="Sök övning..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full h-9 px-3 text-sm bg-card border border-border rounded-md text-foreground placeholder:text-muted-foreground"
+            data-testid="input-search-exercise"
+          />
+
+          <ScrollArea className="h-72 border border-border rounded-md p-2">
+            <div className="space-y-1">
+              {filteredExercises.length === 0 ? (
+                <div className="py-8 text-center text-sm text-muted-foreground">
+                  {availableExercises.length === 0 ? "Inga övningar tillgängliga" : "Ingen övning hittad"}
+                </div>
+              ) : (
+                filteredExercises.map((exercise) => (
+                  <button
+                    key={exercise.id}
+                    onClick={() => addExerciseMutation.mutate(exercise.name)}
+                    disabled={addExerciseMutation.isPending}
+                    className="w-full text-left p-2 rounded-md hover:bg-card/80 active:bg-card transition-colors text-sm"
+                    data-testid={`button-exercise-${normalizeTestId(exercise.name)}`}
+                  >
+                    <div className="font-medium text-foreground">{exercise.name}</div>
+                    {exercise.primaryMuscles && exercise.primaryMuscles.length > 0 && (
+                      <div className="text-xs text-muted-foreground">
+                        {exercise.primaryMuscles.join(", ")}
+                      </div>
+                    )}
+                  </button>
+                ))
+              )}
+            </div>
+          </ScrollArea>
+        </DialogContent>
+      </Dialog>
 
       {/* Fixed Bottom Actions */}
       <div className="fixed bottom-0 left-0 right-0 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-t border-border p-4 space-y-2">

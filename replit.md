@@ -72,7 +72,7 @@ RepCompanion is a PWA with a mobile-first, gradient-based UI, offering 8 customi
 - **Weekly Program Generation Rate Limiting**: 5 generations/week limit, tracked in DB.
 - **Equipment Filtering**: Warmup page now filters equipment by selected gym (not all user equipment).
 - **Gym Deletion**: Backend auto-selects next gym when current gym is deleted (no frontend PATCH needed).
-- **EditProgram Exercise Management**: Users can remove exercises from templates with a delete button (×), with automatic re-indexing and proper state management.
+- **EditProgram Exercise Management**: Users can remove exercises from templates with a delete button (×), with automatic re-indexing and proper state management. Users can also add new exercises via "Lägg till övning" button with smart filtering based on template's muscle focus and searchable exercise list.
 
 ## External Dependencies
 - **Replit Auth**: OAuth authentication.

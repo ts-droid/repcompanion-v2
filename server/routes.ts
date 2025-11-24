@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { isAuthenticatedOrDev } from "./devAuth";
-import { insertUserProfileSchema, updateUserProfileSchema, insertGymSchema, updateGymSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema, updateExerciseLogSchema, suggestAlternativeRequestSchema, suggestAlternativeResponseSchema, trackPromoImpressionSchema, trackAffiliateClickSchema, insertNotificationPreferencesSchema, promoIdParamSchema, promoPlacementParamSchema, generateProgramRequestSchema, exercises, exerciseLogs, workoutSessions, type ExerciseLog } from "@shared/schema";
+import { insertUserProfileSchema, updateUserProfileSchema, insertGymSchema, updateGymSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema, updateExerciseLogSchema, suggestAlternativeRequestSchema, suggestAlternativeResponseSchema, trackPromoImpressionSchema, trackAffiliateClickSchema, insertNotificationPreferencesSchema, promoIdParamSchema, promoPlacementParamSchema, generateProgramRequestSchema, exercises, exerciseLogs, workoutSessions, programTemplateExercises, type ExerciseLog } from "@shared/schema";
 import { z, ZodError } from "zod";
 import { generateWorkoutProgram, generateWorkoutProgramWithReasoner, generateWorkoutProgramWithVersionSwitch } from "./ai-service";
 import { recognizeEquipmentFromImage } from "./roboflow-service";
@@ -621,6 +621,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
     targetSets: z.number().int().min(1),
     targetReps: z.string(),
     targetWeight: z.number().int().nullable().optional(),
+  });
+
+  // Add exercise to template
+  app.post("/api/program/templates/:templateId/exercises", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { templateId } = req.params;
+      const { exerciseName, targetSets = 3, targetReps = 8, targetWeight = null } = req.body;
+      
+      const template = await storage.getProgramTemplate(templateId);
+      if (!template) {
+        return res.status(404).json({ message: "Template not found" });
+      }
+      
+      if (template.userId !== userId) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      
+      // Get current exercises to determine next orderIndex
+      const currentExercises = await storage.getTemplateExercises(templateId);
+      const nextOrderIndex = currentExercises.length;
+      
+      // Find exercise in catalog to get metadata
+      const [exerciseFromCatalog] = await db
+        .select()
+        .from(exercises)
+        .where(eq(exercises.name, exerciseName));
+      
+      // Create new exercise in template using Drizzle's insert builder
+      const result = await db
+        .insert(programTemplateExercises)
+        .values([{
+          templateId,
+          exerciseKey: exerciseFromCatalog?.id || exerciseName.toLowerCase().replace(/\s+/g, '-'),
+          exerciseName,
+          orderIndex: nextOrderIndex,
+          targetSets: parseInt(String(targetSets)) || 3,
+          targetReps: String(parseInt(String(targetReps)) || 8),
+          targetWeight: targetWeight ? parseInt(String(targetWeight)) : null,
+          muscles: exerciseFromCatalog?.primaryMuscles || [],
+          requiredEquipment: exerciseFromCatalog?.requiredEquipment || [],
+        }])
+        .returning();
+      
+      res.json(result[0]);
+    } catch (error) {
+      console.error("Error adding exercise to template:", error);
+      res.status(500).json({ message: "Failed to add exercise" });
+    }
   });
 
   app.patch("/api/program/templates/:id", isAuthenticatedOrDev, async (req: any, res) => {
@@ -1527,6 +1576,54 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
 
   // ========== EXERCISE CATALOG ROUTES ==========
   
+  // Get exercises suitable for a template (filtered by muscle focus)
+  app.get("/api/exercises/for-template/:templateId", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { templateId } = req.params;
+      
+      const template = await storage.getProgramTemplate(templateId);
+      if (!template) {
+        return res.status(404).json({ message: "Template not found" });
+      }
+      
+      // Verify ownership
+      if (template.userId !== userId) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      
+      // Get all exercises from catalog
+      const allExercises = await db.select().from(exercises);
+      
+      // Get currently used exercises in this template
+      const templateExercises = await storage.getTemplateExercises(templateId);
+      const currentExerciseNames = new Set(templateExercises.map(e => e.exerciseName));
+      
+      // Filter exercises that match template's muscle focus
+      // Match by: primaryMuscles or secondaryMuscles containing keywords from muscleFocus
+      const muscleFocusKeywords = (template.muscleFocus || "").toLowerCase().split(/[,\-&]/);
+      
+      const matchingExercises = allExercises.filter(ex => {
+        // Skip if already in template
+        if (currentExerciseNames.has(ex.name)) return false;
+        
+        const primaryMuscles = (ex.primaryMuscles || []).map(m => m.toLowerCase());
+        const secondaryMuscles = (ex.secondaryMuscles || []).map(m => m.toLowerCase());
+        const allMuscles = [...primaryMuscles, ...secondaryMuscles];
+        
+        // Check if any muscle matches any keyword
+        return muscleFocusKeywords.some(keyword => 
+          keyword.trim() && allMuscles.some(muscle => muscle.includes(keyword.trim()))
+        );
+      });
+      
+      res.json(matchingExercises);
+    } catch (error) {
+      console.error("Error fetching exercises for template:", error);
+      res.status(500).json({ message: "Failed to fetch exercises" });
+    }
+  });
+
   app.get("/api/exercises/videos", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const namesParam = req.query.names;
