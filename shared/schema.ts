@@ -68,6 +68,7 @@ export const userProfiles = pgTable("user_profiles", {
   
   // UI preferences
   theme: varchar("theme", { length: 20 }).default("main"),
+  avatarEmoji: varchar("avatar_emoji", { length: 10 }).default("💪"),
   
   // Onboarding tracking
   onboardingCompleted: boolean("onboarding_completed").default(false),
@@ -380,6 +381,7 @@ export const insertUserProfileSchema = createInsertSchema(userProfiles).omit({
 
 export const updateUserProfileSchema = z.object({
   theme: z.enum(["main", "forest", "purple", "ocean", "sunset", "slate", "crimson", "pink"]).optional(),
+  avatarEmoji: z.string().max(10).optional(),
   motivationType: z.enum(["fitness", "viktminskning", "rehabilitering", "hälsa_livsstil", "sport"]).optional(),
   trainingGoals: z.string().optional(),
   trainingLevel: z.enum(["nybörjare", "van", "mycket_van", "elit"]).optional(),

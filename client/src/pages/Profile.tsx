@@ -1,21 +1,24 @@
 import { useEffect, useState } from "react";
 import { useLocation, Link } from "wouter";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Settings, Dumbbell, MapPin, Calendar, Clock, Target, LogOut, Download } from "lucide-react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { ArrowLeft, Settings, Dumbbell, MapPin, Calendar, Clock, Target, LogOut, Download, Edit2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import ThemeSelector from "@/components/ThemeSelector";
 import HealthConnectButton from "@/components/HealthConnectButton";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { UserProfile, Gym } from "@shared/schema";
+
+const EMOJIS = ["💪", "🏋️", "🤸", "🧘", "🏃", "⚡", "🔥", "🎯", "🚀", "💯", "🏆", "⭐"];
 
 export default function Profile() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [isExporting, setIsExporting] = useState(false);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
 
   const { data: user } = useQuery<any>({
     queryKey: ["/api/auth/user"],
@@ -38,6 +41,20 @@ export default function Profile() {
       setLocation("/onboarding");
     }
   }, [profile, profileLoading, setLocation]);
+
+  const updateAvatarMutation = useMutation({
+    mutationFn: async (emoji: string) => {
+      return await apiRequest("PATCH", "/api/profile", { avatarEmoji: emoji });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/profile"] });
+      setShowEmojiPicker(false);
+      toast({
+        title: "Avatar uppdaterad",
+        description: "Din profil-avatar har uppdaterats",
+      });
+    },
+  });
 
   const handleExportExercises = async () => {
     setIsExporting(true);
@@ -120,35 +137,105 @@ export default function Profile() {
       <div className="p-4 space-y-6">
         <Card>
           <CardContent className="pt-6">
-            <div className="flex items-center gap-4 mb-6">
-              <Avatar className="w-20 h-20">
-                <AvatarFallback className="bg-primary text-primary-foreground text-2xl">
-                  {user?.firstName?.[0]?.toUpperCase() || user?.email?.[0]?.toUpperCase() || "U"}
-                </AvatarFallback>
-              </Avatar>
-              <div className="flex-1">
-                <h2 className="text-2xl font-bold text-foreground">
-                  {user?.firstName || user?.email?.split('@')[0] || "Användare"}
-                </h2>
-                <p className="text-muted-foreground text-sm">{user?.email}</p>
+            <div className="flex items-start justify-between gap-4 mb-6">
+              <div className="flex items-center gap-4 flex-1">
+                <div className="relative">
+                  <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center text-4xl cursor-pointer hover-elevate" onClick={() => setShowEmojiPicker(!showEmojiPicker)} data-testid="button-avatar-emoji">
+                    {profile?.avatarEmoji || "💪"}
+                  </div>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="absolute bottom-0 right-0 rounded-full"
+                    onClick={() => setShowEmojiPicker(!showEmojiPicker)}
+                    data-testid="button-edit-avatar"
+                  >
+                    <Edit2 className="w-3 h-3" />
+                  </Button>
+                </div>
+                <div className="flex-1">
+                  <h2 className="text-2xl font-bold text-foreground">
+                    {user?.firstName || user?.email?.split('@')[0] || "Användare"}
+                  </h2>
+                  <p className="text-muted-foreground text-sm">{user?.email}</p>
+                </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="bg-muted/30 rounded-lg p-4">
-                <div className="flex items-center gap-2 mb-2">
+            {showEmojiPicker && (
+              <div className="mb-6 p-4 bg-muted/30 rounded-lg">
+                <p className="text-xs text-muted-foreground mb-3">Välj avatar</p>
+                <div className="grid grid-cols-6 gap-2">
+                  {EMOJIS.map((emoji) => (
+                    <button
+                      key={emoji}
+                      onClick={() => updateAvatarMutation.mutate(emoji)}
+                      className="text-2xl p-2 rounded-lg hover:bg-muted transition-colors"
+                      data-testid={`button-emoji-${emoji}`}
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-3 gap-3 mb-6">
+              <div className="bg-muted/30 rounded-lg p-3">
+                <div className="flex items-center gap-1 mb-2">
                   <Calendar className="w-4 h-4 text-primary" />
                   <span className="text-xs text-muted-foreground">Pass/vecka</span>
                 </div>
-                <p className="text-2xl font-bold text-foreground">{profile.sessionsPerWeek}</p>
+                <p className="text-xl font-bold text-foreground">{profile.sessionsPerWeek}</p>
               </div>
               
-              <div className="bg-muted/30 rounded-lg p-4">
-                <div className="flex items-center gap-2 mb-2">
+              <div className="bg-muted/30 rounded-lg p-3">
+                <div className="flex items-center gap-1 mb-2">
                   <Clock className="w-4 h-4 text-primary" />
-                  <span className="text-xs text-muted-foreground">Minuter/pass</span>
+                  <span className="text-xs text-muted-foreground">Min/pass</span>
                 </div>
-                <p className="text-2xl font-bold text-foreground">{profile.sessionDuration}</p>
+                <p className="text-xl font-bold text-foreground">{profile.sessionDuration}</p>
+              </div>
+
+              <div className="bg-muted/30 rounded-lg p-3">
+                <div className="flex items-center gap-1 mb-2">
+                  <Target className="w-4 h-4 text-primary" />
+                  <span className="text-xs text-muted-foreground">Ålder</span>
+                </div>
+                <p className="text-xl font-bold text-foreground">{profile.age || "—"}</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              <div className="bg-muted/30 rounded-lg p-3">
+                <div className="flex items-center gap-1 mb-2">
+                  <span className="text-xs text-muted-foreground">Kön</span>
+                </div>
+                <p className="text-sm font-semibold text-foreground">
+                  {profile.sex === "man" ? "Man" : profile.sex === "kvinna" ? "Kvinna" : profile.sex === "både" ? "Både" : "—"}
+                </p>
+              </div>
+
+              <div className="bg-muted/30 rounded-lg p-3">
+                <div className="flex items-center gap-1 mb-2">
+                  <span className="text-xs text-muted-foreground">Träningsnivå</span>
+                </div>
+                <p className="text-sm font-semibold text-foreground capitalize">
+                  {profile.trainingLevel?.replace(/_/g, " ") || "—"}
+                </p>
+              </div>
+
+              <div className="bg-muted/30 rounded-lg p-3">
+                <div className="flex items-center gap-1 mb-2">
+                  <span className="text-xs text-muted-foreground">Fokus</span>
+                </div>
+                <p className="text-sm font-semibold text-foreground">
+                  {profile.motivationType === "fitness" ? "Fitness" : 
+                   profile.motivationType === "viktminskning" ? "Vikt" :
+                   profile.motivationType === "rehabilitering" ? "Rehab" :
+                   profile.motivationType === "hälsa_livsstil" ? "Hälsa" :
+                   profile.motivationType === "sport" ? "Sport" : "—"}
+                </p>
               </div>
             </div>
           </CardContent>
