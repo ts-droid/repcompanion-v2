@@ -66,8 +66,11 @@ export default function Dashboard() {
     enabled: !!profile && !activeSession,
   });
 
-  // Fetch training tips from database
-  const { data: allTips = [] } = useTrainingTips({ isActive: true });
+  // Fetch personalized training tips from database
+  const { data: tips = [] } = useQuery<any[]>({
+    queryKey: ["/api/tips/personalized"],
+    enabled: !!profile,
+  });
 
   // Show resume dialog when active session is detected
   useEffect(() => {
@@ -219,24 +222,20 @@ export default function Dashboard() {
 
   // Load personalized tip when tips are available
   useEffect(() => {
-    if (allTips.length > 0 && !currentTip) {
-      const dismissedTipIds = getDismissedTips();
-      const tip = getRandomTip(allTips, dismissedTipIds);
-      setCurrentTip(tip);
+    if (tips.length > 0 && !currentTip) {
+      setCurrentTip(tips[0]);
     }
-  }, [allTips, currentTip]);
+  }, [tips, currentTip]);
 
   const handleDismissTip = () => {
     if (currentTip) {
-      dismissTip(currentTip.id);
       setShowNotification(false);
       
       // Load next tip after dismissing
       setTimeout(() => {
-        const dismissedTipIds = getDismissedTips();
-        const nextTip = getRandomTip(allTips, dismissedTipIds);
-        setCurrentTip(nextTip);
-        if (nextTip) {
+        if (tips.length > 1) {
+          const randomIndex = Math.floor(Math.random() * tips.length);
+          setCurrentTip(tips[randomIndex]);
           setShowNotification(true);
         }
       }, 100);
@@ -477,27 +476,39 @@ export default function Dashboard() {
             <HealthMetricsCard />
           </div>
 
-          <div className="px-4 mt-6">
-            <PersonalizedTipsCard limit={3} />
-          </div>
-
           {showNotification && currentTip && (
-            <div className="px-4 mt-6 space-y-3">
-              <NotificationBanner
-                message={currentTip.message}
-                icon={currentTip.icon}
-                onDismiss={handleDismissTip}
-              />
-              {/* Show related promo/affiliate content if available */}
-              {currentTip.relatedPromoPlacement && (
-                <PromoCard 
-                  placement={currentTip.relatedPromoPlacement}
-                  metadata={{ 
-                    tipId: currentTip.id,
-                    tipCategory: currentTip.category
-                  }}
-                />
-              )}
+            <div className="px-4 mt-6">
+              <Card className="border-primary/50" data-testid="card-training-tip">
+                <CardHeader>
+                  <CardTitle className="text-base flex items-start justify-between">
+                    <span>Träningstips</span>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={handleDismissTip}
+                      data-testid="button-dismiss-tip"
+                    >
+                      ✕
+                    </Button>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <p className="text-sm text-foreground leading-relaxed">{currentTip.tipText}</p>
+                  {currentTip.affiliateLink && (
+                    <a
+                      href={currentTip.affiliateLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-block"
+                      data-testid="link-affiliate-product"
+                    >
+                      <Button size="sm" variant="outline">
+                        Läs mer →
+                      </Button>
+                    </a>
+                  )}
+                </CardContent>
+              </Card>
             </div>
           )}
 

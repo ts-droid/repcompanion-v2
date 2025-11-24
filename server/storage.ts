@@ -718,7 +718,7 @@ export class DatabaseStorage implements IStorage {
 
   // ========== Profile training tips operations ==========
   
-  async getPersonalizedTips(userId: string, limit: number = 5): Promise<ProfileTrainingTip[]> {
+  async getPersonalizedTips(userId: string, limit: number = 1): Promise<ProfileTrainingTip[]> {
     // Get user profile
     const profile = await this.getUserProfile(userId);
     if (!profile) {
@@ -782,7 +782,7 @@ export class DatabaseStorage implements IStorage {
       .from(profileTrainingTips)
       .where(and(...conditions));
 
-    // Randomize order and apply limit
+    // Randomize order and apply limit (default 1 for single tip)
     const shuffled = allTips.sort(() => Math.random() - 0.5);
     return shuffled.slice(0, limit);
   }

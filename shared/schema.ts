@@ -346,6 +346,7 @@ export const profileTrainingTips = pgTable("profile_training_tips", {
   category: varchar("category", { length: 100 }).notNull(), // "kost", "återhämtning", "blandad träning", "kondition", "periodisering", etc.
   gender: varchar("gender", { length: 10 }).notNull(), // "både", "man", "kvinna"
   trainingLevel: varchar("training_level", { length: 50 }).notNull(), // "helt nybörjare", "nybörjare", "medel", "van", "avancerad", "elit"
+  affiliateLink: varchar("affiliate_link", { length: 500 }), // Optional: product link or affiliate URL
   wordCount: integer("word_count"),
   createdAt: timestamp("created_at").defaultNow(),
 });
