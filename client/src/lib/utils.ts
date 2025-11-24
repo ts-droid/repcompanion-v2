@@ -46,6 +46,19 @@ export function normalizeTestId(text: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+export function formatExerciseWeight(weight: number | undefined | null, exerciseName: string): string {
+  if (!weight) return "";
+  
+  const isDumbbell = exerciseName.toLowerCase().includes("dumbbell");
+  
+  if (isDumbbell) {
+    const perSide = weight / 2;
+    return `2x${perSide}kg`;
+  }
+  
+  return `${weight}kg`;
+}
+
 export function extractYouTubeVideoId(url: string): string | null {
   try {
     const urlObj = new URL(url);

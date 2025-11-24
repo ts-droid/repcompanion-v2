@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Calendar, Clock, CheckCircle2, XCircle, Dumbbell } from "lucide-react";
 import type { WorkoutSession, ExerciseLog } from "@shared/schema";
+import { formatExerciseWeight } from "@/lib/utils";
 
 interface SessionDetailsResponse {
   session: WorkoutSession;
@@ -244,7 +245,7 @@ export default function SessionDetails() {
                           <div className="flex items-center gap-4 text-sm">
                             {set.weight && (
                               <span className="font-medium text-foreground" data-testid={`text-weight-${idx}-${setIdx}`}>
-                                {set.weight} kg
+                                {formatExerciseWeight(set.weight, exercise.exerciseTitle)}
                               </span>
                             )}
                             {set.reps && (

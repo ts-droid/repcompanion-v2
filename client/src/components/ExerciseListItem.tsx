@@ -1,6 +1,7 @@
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ChevronRight } from "lucide-react";
+import { formatExerciseWeight } from "@/lib/utils";
 
 interface ExerciseListItemProps {
   name: string;
@@ -55,8 +56,7 @@ export default function ExerciseListItem({
             </div>
             {weight && (
               <div className="flex items-center gap-1">
-                <span className="text-2xl font-bold text-foreground">{weight}</span>
-                <span className="text-xs text-muted-foreground">kg</span>
+                <span className="text-2xl font-bold text-foreground">{formatExerciseWeight(weight, name)}</span>
               </div>
             )}
           </div>

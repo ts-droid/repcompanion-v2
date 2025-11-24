@@ -21,7 +21,7 @@ import RestTimer from "@/components/RestTimer";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { calculateWeight } from "@shared/weight-calculator";
-import { normalizeTestId } from "@/lib/utils";
+import { normalizeTestId, formatExerciseWeight } from "@/lib/utils";
 import { VideoPlayerDialog } from "@/components/VideoPlayerDialog";
 import type { UserProfile, ProgramTemplateExercise, ExerciseLog } from "@shared/schema";
 
@@ -1330,7 +1330,7 @@ export default function ActiveSession() {
                   return (
                     <div className="flex justify-between text-sm pt-2 border-t border-border">
                       <span className="text-muted-foreground">AI-förslag:</span>
-                      <span className="font-medium">{currentExercise.targetWeight} kg</span>
+                      <span className="font-medium">{formatExerciseWeight(currentExercise.targetWeight, currentExercise.exerciseName)}</span>
                     </div>
                   );
                 }
