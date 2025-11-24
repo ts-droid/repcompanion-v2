@@ -373,15 +373,6 @@ export default function Dashboard() {
             <Button 
               size="icon" 
               variant="ghost" 
-              className="rounded-full" 
-              data-testid="button-progress"
-              onClick={() => setLocation("/progress")}
-            >
-              <TrendingUp className="w-5 h-5" />
-            </Button>
-            <Button 
-              size="icon" 
-              variant="ghost" 
               className="rounded-full relative" 
               data-testid="button-notifications"
               onClick={() => setShowNotification(!showNotification)}
