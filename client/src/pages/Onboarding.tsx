@@ -260,6 +260,9 @@ export default function Onboarding() {
 
       if (motivationType === "sport" && specificSport) {
         profile.specificSport = specificSport;
+      } else {
+        // Explicitly clear sport when motivation type is not "sport"
+        profile.specificSport = null;
       }
 
       if (age) profile.age = age;
