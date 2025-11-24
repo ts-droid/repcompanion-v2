@@ -10,10 +10,9 @@ const openai = new OpenAI({
 });
 
 // Version control: AI_PROMPT_VERSION env variable controls which prompt system to use
-// Default: 'v1' (current stable system)
-// Set to 'v2' to use ultrafast prompts with auto-1RM
-// TEMPORARY: Hardcoded to v2 for testing
-const AI_PROMPT_VERSION = process.env.AI_PROMPT_VERSION || 'v2';
+// Default: 'v1' (current stable system with 16000 max_tokens)
+// Set to 'v2' to use ultrafast prompts with auto-1RM (experimental, max 2500 tokens)
+const AI_PROMPT_VERSION = process.env.AI_PROMPT_VERSION || 'v1';
 console.log(`[AI VERSION] Using prompt version: ${AI_PROMPT_VERSION}`);
 
 const exerciseSchema = z.object({
