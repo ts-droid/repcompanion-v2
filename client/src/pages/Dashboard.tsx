@@ -530,7 +530,7 @@ export default function Dashboard() {
       {activeTab === "programs" && (
         <div className="px-4 pt-6">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-bold text-foreground">Träningscykel</h2>
+            <h2 className="text-lg font-bold text-foreground">Träningsprogram</h2>
             <p className="text-sm text-muted-foreground">Pass {profile?.currentPassNumber || 1}/4</p>
           </div>
           
