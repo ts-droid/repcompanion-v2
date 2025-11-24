@@ -215,10 +215,13 @@ export default function Dashboard() {
   };
 
   useEffect(() => {
-    if (!isLoading && profile && !profile.onboardingCompleted) {
+    // Redirect to onboarding if:
+    // 1. Profile doesn't exist (brand new user)
+    // 2. Profile exists but onboarding not completed
+    if (!isLoading && (!profile || !profile.onboardingCompleted)) {
       setLocation("/onboarding");
     }
-  }, [profile?.onboardingCompleted, isLoading, setLocation]);
+  }, [profile, isLoading, setLocation]);
 
   // Load personalized tip when tips are available
   useEffect(() => {
@@ -314,7 +317,14 @@ export default function Dashboard() {
   }
 
   if (!profile.onboardingCompleted) {
-    return null;
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="text-center space-y-4">
+          <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <p className="text-muted-foreground">Läser av profil...</p>
+        </div>
+      </div>
+    );
   }
 
   return (
