@@ -204,6 +204,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/upload-avatar", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      if (!req.files || !req.files.image) {
+        return res.status(400).json({ message: "No image file provided" });
+      }
+
+      const imageFile = req.files.image;
+      
+      if (imageFile.size > 10 * 1024 * 1024) {
+        return res.status(400).json({ message: "File too large (max 10MB)" });
+      }
+
+      // Create a data URL from the uploaded file for storage
+      const buffer = imageFile.data;
+      const base64 = buffer.toString("base64");
+      const mimeType = imageFile.mimetype || "image/jpeg";
+      const imageUrl = `data:${mimeType};base64,${base64}`;
+
+      // Update profile with image URL
+      await storage.updateUserProfile(userId, {
+        avatarType: "image",
+        avatarImageUrl: imageUrl,
+      });
+
+      res.json({ imageUrl });
+    } catch (error) {
+      console.error("Error uploading avatar:", error);
+      res.status(500).json({ message: "Failed to upload avatar" });
+    }
+  });
+
   app.post("/api/onboarding/complete", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;

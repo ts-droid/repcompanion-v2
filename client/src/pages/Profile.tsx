@@ -4,21 +4,21 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { ArrowLeft, Settings, Dumbbell, MapPin, Calendar, Clock, Target, LogOut, Download, Edit2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import ThemeSelector from "@/components/ThemeSelector";
 import HealthConnectButton from "@/components/HealthConnectButton";
+import AvatarSelector from "@/components/AvatarSelector";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { UserProfile, Gym } from "@shared/schema";
-
-const EMOJIS = ["💪", "🏋️", "🤸", "🧘", "🏃", "⚡", "🔥", "🎯", "🚀", "💯", "🏆", "⭐"];
+import AvatarGenerator from "react-nice-avatar";
 
 export default function Profile() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [isExporting, setIsExporting] = useState(false);
-  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [showAvatarSelector, setShowAvatarSelector] = useState(false);
 
   const { data: user } = useQuery<any>({
     queryKey: ["/api/auth/user"],
@@ -42,19 +42,6 @@ export default function Profile() {
     }
   }, [profile, profileLoading, setLocation]);
 
-  const updateAvatarMutation = useMutation({
-    mutationFn: async (emoji: string) => {
-      return await apiRequest("PATCH", "/api/profile", { avatarEmoji: emoji });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/profile"] });
-      setShowEmojiPicker(false);
-      toast({
-        title: "Avatar uppdaterad",
-        description: "Din profil-avatar har uppdaterats",
-      });
-    },
-  });
 
   const handleExportExercises = async () => {
     setIsExporting(true);
@@ -140,14 +127,31 @@ export default function Profile() {
             <div className="flex items-start justify-between gap-4 mb-6">
               <div className="flex items-center gap-4 flex-1">
                 <div className="relative">
-                  <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center text-4xl cursor-pointer hover-elevate" onClick={() => setShowEmojiPicker(!showEmojiPicker)} data-testid="button-avatar-emoji">
-                    {profile?.avatarEmoji || "💪"}
+                  <div
+                    className="w-20 h-20 rounded-full flex items-center justify-center text-4xl cursor-pointer hover-elevate bg-primary/10 overflow-hidden"
+                    onClick={() => setShowAvatarSelector(true)}
+                    data-testid="button-avatar-selector"
+                  >
+                    {profile?.avatarType === "emoji" && (profile?.avatarEmoji || "💪")}
+                    {profile?.avatarType === "image" && profile?.avatarImageUrl && (
+                      <img
+                        src={profile.avatarImageUrl}
+                        alt="Avatar"
+                        className="w-full h-full object-cover"
+                      />
+                    )}
+                    {profile?.avatarType === "generated" && profile?.avatarConfig && (
+                      <AvatarGenerator
+                        style={{ width: "100%", height: "100%" }}
+                        {...profile.avatarConfig}
+                      />
+                    )}
                   </div>
                   <Button
                     size="icon"
                     variant="ghost"
                     className="absolute bottom-0 right-0 rounded-full"
-                    onClick={() => setShowEmojiPicker(!showEmojiPicker)}
+                    onClick={() => setShowAvatarSelector(true)}
                     data-testid="button-edit-avatar"
                   >
                     <Edit2 className="w-3 h-3" />
@@ -161,24 +165,6 @@ export default function Profile() {
                 </div>
               </div>
             </div>
-
-            {showEmojiPicker && (
-              <div className="mb-6 p-4 bg-muted/30 rounded-lg">
-                <p className="text-xs text-muted-foreground mb-3">Välj avatar</p>
-                <div className="grid grid-cols-6 gap-2">
-                  {EMOJIS.map((emoji) => (
-                    <button
-                      key={emoji}
-                      onClick={() => updateAvatarMutation.mutate(emoji)}
-                      className="text-2xl p-2 rounded-lg hover:bg-muted transition-colors"
-                      data-testid={`button-emoji-${emoji}`}
-                    >
-                      {emoji}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
 
             <div className="grid grid-cols-3 gap-3 mb-6">
               <div className="bg-muted/30 rounded-lg p-3">
@@ -408,6 +394,13 @@ export default function Profile() {
           </Button>
         </div>
       </div>
+
+      {showAvatarSelector && profile && (
+        <AvatarSelector
+          profile={profile}
+          onClose={() => setShowAvatarSelector(false)}
+        />
+      )}
     </div>
   );
 }
