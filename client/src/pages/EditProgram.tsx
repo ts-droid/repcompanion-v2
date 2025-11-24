@@ -194,6 +194,17 @@ export default function EditProgram() {
     setHasChanges(true);
   };
 
+  const removeExercise = (index: number) => {
+    const newExercises = exercises.filter((_, idx) => idx !== index);
+    // Re-index remaining exercises
+    const reindexedExercises = newExercises.map((ex, idx) => ({
+      ...ex,
+      orderIndex: idx,
+    }));
+    setExercises(reindexedExercises);
+    setHasChanges(true);
+  };
+
   const updateExercise = (index: number, field: keyof ProgramTemplateExercise, value: any) => {
     const newExercises = exercises.map((ex, idx) => 
       idx === index ? { ...ex, [field]: value } : ex
@@ -352,7 +363,7 @@ export default function EditProgram() {
           {exercises.map((exercise, index) => (
             <Card key={exercise.id} className="p-4 space-y-3" data-testid={`card-exercise-${index}`}>
               {/* Exercise Header with Move Buttons */}
-              <div className="flex items-start gap-2">
+              <div className="flex items-start gap-1">
                 <div className="flex flex-col gap-1">
                   <Button
                     size="icon"
@@ -375,6 +386,16 @@ export default function EditProgram() {
                     <ChevronDown className="w-4 h-4" />
                   </Button>
                 </div>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => removeExercise(index)}
+                  className="h-6 w-6 text-destructive hover:text-destructive"
+                  data-testid={`button-remove-exercise-${index}`}
+                  title="Ta bort övningen"
+                >
+                  <span className="text-sm font-bold">×</span>
+                </Button>
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
                     <h3 className="font-semibold text-foreground">{exercise.exerciseName}</h3>

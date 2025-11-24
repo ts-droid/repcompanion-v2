@@ -328,7 +328,7 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-background pb-20">
+    <div className="min-h-screen bg-background pb-20 overflow-x-hidden w-full">
       {/* Resume session dialog */}
       <ResumeSessionDialog
         session={activeSession || null}
@@ -395,7 +395,7 @@ export default function Dashboard() {
       </div>
 
       {activeTab === "home" && (
-        <>
+        <div className="w-full max-w-full">
           {/* Smart CTA Card - Start/Resume Training */}
           {(() => {
             // Always show CTA if there's an active session or program templates exist
@@ -541,7 +541,7 @@ export default function Dashboard() {
           <div className="px-4 mt-6 pb-6">
             <PromoCard placement="dashboard-hero" />
           </div>
-        </>
+        </div>
       )}
 
       {activeTab === "programs" && (

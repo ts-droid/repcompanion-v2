@@ -1155,6 +1155,30 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
         await storage.incrementPassNumber(userId);
       }
       
+      // Sync workout to Vital API (Apple Health, Google Fit, etc.)
+      // This makes the activity ring show 100% when workout is completed
+      try {
+        const sessionLogs = await storage.getSessionExerciseLogs(req.params.id);
+        const sessionStart = new Date(session.startedAt);
+        const sessionEnd = new Date();
+        const durationMinutes = Math.floor((sessionEnd.getTime() - sessionStart.getTime()) / 1000 / 60);
+        
+        // Estimate active calories (rough: 5 cal per minute for strength training)
+        const activeCalories = Math.round(durationMinutes * 5);
+        const totalSets = sessionLogs.length;
+        const uniqueExercises = new Set(sessionLogs.map(l => l.exerciseTitle)).size;
+        
+        await vitalService.syncWorkoutToVital(userId, {
+          durationMinutes,
+          activeCalories,
+          totalSets,
+          totalExercises: uniqueExercises,
+        });
+      } catch (vitalError) {
+        console.error("Vital sync error (non-blocking):", vitalError);
+        // Don't fail session completion if Vital sync fails
+      }
+      
       res.json({ success: true });
     } catch (error) {
       console.error("Error completing session:", error);

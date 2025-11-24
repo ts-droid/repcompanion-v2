@@ -50,7 +50,7 @@ export default function Progress() {
   const chartColors = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6"];
 
   return (
-    <div className="min-h-screen bg-background pb-20">
+    <div className="min-h-screen bg-background pb-20 overflow-x-hidden">
       <div className="sticky top-0 z-20 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border">
         <div className="p-4 flex items-center justify-between">
           <div className="flex-1">
@@ -71,9 +71,9 @@ export default function Progress() {
         </div>
       </div>
 
-      <div className="px-4 pt-6 max-w-6xl mx-auto space-y-6">
+      <div className="px-4 pt-6 max-w-full mx-auto space-y-6 w-full">
         {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full">
           <Card data-testid="card-total-sessions">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
@@ -155,7 +155,7 @@ export default function Progress() {
         </Card>
 
         {/* Top Exercises */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full">
           <Card data-testid="card-top-exercises">
             <CardHeader>
               <CardTitle>Toppövningar</CardTitle>

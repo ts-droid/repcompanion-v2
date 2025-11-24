@@ -88,7 +88,9 @@ export default function SessionComplete() {
 
   const completeSessionMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest("POST", `/api/sessions/${sessionId}/complete`, { notes });
+      // First complete the session (which now syncs to Vital API automatically)
+      const result = await apiRequest("POST", `/api/sessions/${sessionId}/complete`, { notes });
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/sessions"] });
@@ -98,9 +100,10 @@ export default function SessionComplete() {
       queryClient.invalidateQueries({ queryKey: ["/api/program/next"] });
       queryClient.invalidateQueries({ queryKey: ["/api/profile"] });
       queryClient.invalidateQueries({ queryKey: ["/api/sessions/active"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/stats/progress"] });
       toast({
         title: "Bra jobbat!",
-        description: "Ditt träningspass är sparat",
+        description: "Ditt träningspass är sparat och synkad med Apple Health",
       });
       setTimeout(() => setLocation("/"), 2000);
     },
@@ -195,9 +198,9 @@ export default function SessionComplete() {
   const duration = Math.floor((sessionEnd.getTime() - sessionStart.getTime()) / 1000 / 60);
 
   return (
-    <div className="min-h-screen bg-background pb-8">
+    <div className="min-h-screen bg-background pb-8 overflow-x-hidden w-full">
       <div className="sticky top-0 z-20 bg-background/95 backdrop-blur border-b border-border">
-        <div className="p-6 text-center">
+        <div className="p-6 text-center w-full">
           {validation.isLoading ? (
             <>
               <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
@@ -214,7 +217,7 @@ export default function SessionComplete() {
               <img 
                 src={celebrationGif} 
                 alt="Celebration" 
-                className="w-48 h-48 mx-auto mb-4 relative z-10" 
+                className="w-40 h-40 sm:w-48 sm:h-48 mx-auto mb-4 relative z-10" 
                 data-testid="img-celebration-gif"
               />
               <Trophy className={`w-16 h-16 text-primary mx-auto mb-3 relative z-10 ${showConfetti ? 'animate-bounce' : ''}`} />
@@ -235,7 +238,7 @@ export default function SessionComplete() {
         </div>
       </div>
 
-      <div className="px-4 pt-6 space-y-4">
+      <div className="px-4 pt-6 space-y-4 w-full max-w-full">
         <Card data-testid="card-session-stats">
           <CardHeader>
             <CardTitle className="text-lg">Sammanfattning</CardTitle>

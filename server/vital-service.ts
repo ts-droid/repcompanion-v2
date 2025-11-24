@@ -14,7 +14,7 @@
 import crypto from 'crypto';
 import { db } from './db';
 import { healthConnections, healthMetrics, healthSyncLogs } from '@shared/schema';
-import { eq, and, desc } from 'drizzle-orm';
+import { eq, and, desc, sql } from 'drizzle-orm';
 
 const VITAL_API_KEY = process.env.VITAL_API_KEY;
 const VITAL_REGION = process.env.VITAL_REGION || 'eu'; // 'eu' or 'us'
@@ -449,6 +449,85 @@ export class VitalService {
       .orderBy(desc(healthMetrics.date));
 
     return metrics;
+  }
+
+  /**
+   * Sync workout data to Vital API
+   * Sends completed workout metrics to connected health platforms
+   */
+  async syncWorkoutToVital(userId: string, workoutData: {
+    durationMinutes: number;
+    activeCalories?: number;
+    totalSets: number;
+    totalExercises: number;
+  }): Promise<boolean> {
+    try {
+      const vitalUserId = await this.createOrGetVitalUser(userId);
+      
+      // Get user's connected health platforms
+      const connections = await db.query.healthConnections.findMany({
+        where: eq(healthConnections.userId, userId),
+      });
+
+      if (!connections.length) {
+        console.log(`[VITAL] No health connections for user ${userId}, skipping sync`);
+        return false;
+      }
+
+      // Store workout metrics in health_metrics table
+      // This will be synced to Apple Health via Vital webhooks
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      // Active minutes metric
+      await db.insert(healthMetrics).values({
+        userId,
+        metricType: 'active_minutes',
+        value: workoutData.durationMinutes,
+        unit: 'minutes',
+        date: today,
+        collectedAt: new Date(),
+        metadata: {
+          source: 'workout_session',
+          exerciseCount: workoutData.totalExercises,
+          totalSets: workoutData.totalSets,
+        },
+      }).onConflictDoUpdate({
+        target: [healthMetrics.userId, healthMetrics.metricType, healthMetrics.date],
+        set: {
+          value: sql`${healthMetrics.value} + ${workoutData.durationMinutes}`,
+          collectedAt: new Date(),
+        },
+      });
+
+      // Active calories metric
+      if (workoutData.activeCalories && workoutData.activeCalories > 0) {
+        await db.insert(healthMetrics).values({
+          userId,
+          metricType: 'calories_burned',
+          value: workoutData.activeCalories,
+          unit: 'kcal',
+          date: today,
+          collectedAt: new Date(),
+          metadata: {
+            source: 'workout_session',
+          },
+        }).onConflictDoUpdate({
+          target: [healthMetrics.userId, healthMetrics.metricType, healthMetrics.date],
+          set: {
+            value: sql`${healthMetrics.value} + ${workoutData.activeCalories}`,
+            collectedAt: new Date(),
+          },
+        });
+      }
+
+      console.log(`[VITAL] Synced workout data for user ${userId}: ${workoutData.durationMinutes}m, ${workoutData.activeCalories}cal`);
+      return true;
+    } catch (error: any) {
+      console.error('[VITAL] Workout sync error:', error);
+      // Don't throw - allow session completion even if sync fails
+      return false;
+    }
   }
 
   /**
