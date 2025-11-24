@@ -728,7 +728,7 @@ export class DatabaseStorage implements IStorage {
 
     // Map user age to age group
     const getAgeGroup = (age: number | null): string => {
-      if (!age) return "18–29"; // Default
+      if (!age) return "30–39"; // Default to 30-39 if no age (most common adult range)
       if (age >= 13 && age <= 17) return "13–17";
       if (age >= 18 && age <= 29) return "18–29";
       if (age >= 30 && age <= 39) return "30–39";
@@ -747,40 +747,77 @@ export class DatabaseStorage implements IStorage {
 
     const ageGroup = getAgeGroup(profile.age);
     const userGender = getUserGender(profile.sex);
-    const trainingLevel = profile.trainingLevel || "nybörjare";
+    const trainingLevel = profile.trainingLevel || "van"; // Default to "van" (intermediate)
     const sport = profile.specificSport?.trim() || null;
 
-    // Build query conditions
-    const conditions = [
-      eq(profileTrainingTips.ageGroup, ageGroup),
-      eq(profileTrainingTips.trainingLevel, trainingLevel),
-    ];
+    // Build base query conditions (no age/training level - flexible matching)
+    const baseConditions: any[] = [];
 
-    // Gender: case-insensitive matching. If user has specific gender, match that OR "både". If no gender, match all (no filter)
+    // Gender: case-insensitive matching. If user has specific gender, match that OR "både". If no gender, match all genders
     if (userGender) {
       const genderCondition = or(
         sql`LOWER(${profileTrainingTips.gender}) = LOWER(${userGender})`,
         sql`LOWER(${profileTrainingTips.gender}) = 'både'`
       );
-      if (genderCondition) conditions.push(genderCondition);
+      if (genderCondition) baseConditions.push(genderCondition);
     }
-    // If userGender is null, don't add gender filter - match all genders
 
-    // Sport filter: case-insensitive comparison. If user has sport, match that OR general. If no sport, match all (no filter)
+    // Sport filter: if user has sport, match that OR general. If no sport, match all sports
     if (sport) {
       const sportCondition = or(
         sql`LOWER(${profileTrainingTips.sport}) = LOWER(${sport})`,
         isNull(profileTrainingTips.sport)
       );
-      if (sportCondition) conditions.push(sportCondition);
+      if (sportCondition) baseConditions.push(sportCondition);
     }
-    // If no sport, don't add sport filter - match all sports including general
 
-    // Fetch all matching tips, then randomize and limit
-    const allTips = await db
+    // Try exact match first (age group + training level)
+    let allTips = await db
       .select()
       .from(profileTrainingTips)
-      .where(and(...conditions));
+      .where(and(
+        ...baseConditions,
+        eq(profileTrainingTips.ageGroup, ageGroup),
+        eq(profileTrainingTips.trainingLevel, trainingLevel)
+      ));
+
+    // Fallback 1: Match only training level (ignore age group)
+    if (allTips.length === 0) {
+      allTips = await db
+        .select()
+        .from(profileTrainingTips)
+        .where(and(
+          ...baseConditions,
+          eq(profileTrainingTips.trainingLevel, trainingLevel)
+        ));
+    }
+
+    // Fallback 2: Match only age group (ignore training level)
+    if (allTips.length === 0) {
+      allTips = await db
+        .select()
+        .from(profileTrainingTips)
+        .where(and(
+          ...baseConditions,
+          eq(profileTrainingTips.ageGroup, ageGroup)
+        ));
+    }
+
+    // Fallback 3: Just base conditions (no age/training filter)
+    if (allTips.length === 0 && baseConditions.length > 0) {
+      allTips = await db
+        .select()
+        .from(profileTrainingTips)
+        .where(and(...baseConditions));
+    }
+
+    // Fallback 4: Any tips if nothing else matches
+    if (allTips.length === 0) {
+      allTips = await db
+        .select()
+        .from(profileTrainingTips)
+        .limit(limit * 3); // Fetch more to allow randomization
+    }
 
     // Randomize order and apply limit (default 1 for single tip)
     const shuffled = allTips.sort(() => Math.random() - 0.5);
@@ -797,7 +834,7 @@ export class DatabaseStorage implements IStorage {
 
     // Map user age to age group
     const getAgeGroup = (age: number | null): string => {
-      if (!age) return "18–29";
+      if (!age) return "30–39"; // Default to 30-39 if no age (most common adult range)
       if (age >= 13 && age <= 17) return "13–17";
       if (age >= 18 && age <= 29) return "18–29";
       if (age >= 30 && age <= 39) return "30–39";
@@ -815,41 +852,72 @@ export class DatabaseStorage implements IStorage {
 
     const ageGroup = getAgeGroup(profile.age);
     const userGender = getUserGender(profile.sex);
-    const trainingLevel = profile.trainingLevel || "nybörjare";
+    const trainingLevel = profile.trainingLevel || "van"; // Default to "van" (intermediate) if not specified
     const sport = profile.specificSport?.trim() || null;
 
-    // Build query with category filter
-    const conditions = [
-      eq(profileTrainingTips.ageGroup, ageGroup),
+    // Build query with category filter - use flexible matching
+    // First try exact match, then fall back to broader matches
+    const baseConditions = [
       eq(profileTrainingTips.category, category),
-      eq(profileTrainingTips.trainingLevel, trainingLevel),
     ];
 
-    // Gender: case-insensitive matching. If user has specific gender, match that OR "både". If no gender, match all (no filter)
+    // Gender: case-insensitive matching. If user has specific gender, match that OR "både". If no gender, match all genders
     if (userGender) {
       const genderCondition = or(
         sql`LOWER(${profileTrainingTips.gender}) = LOWER(${userGender})`,
         sql`LOWER(${profileTrainingTips.gender}) = 'både'`
       );
-      if (genderCondition) conditions.push(genderCondition);
+      if (genderCondition) baseConditions.push(genderCondition);
     }
-    // If userGender is null, don't add gender filter - match all genders
 
-    // Sport filter: case-insensitive comparison. If user has sport, match that OR general. If no sport, match all (no filter)
+    // Sport filter: if user has sport, match that OR general. If no sport, match all sports
     if (sport) {
       const sportCondition = or(
         sql`LOWER(${profileTrainingTips.sport}) = LOWER(${sport})`,
         isNull(profileTrainingTips.sport)
       );
-      if (sportCondition) conditions.push(sportCondition);
+      if (sportCondition) baseConditions.push(sportCondition);
     }
-    // If no sport, don't add sport filter - match all sports including general
 
-    // Fetch all matching tips, then randomize and limit
-    const allTips = await db
+    // Try exact match first (age group + training level)
+    let allTips = await db
       .select()
       .from(profileTrainingTips)
-      .where(and(...conditions));
+      .where(and(
+        ...baseConditions,
+        eq(profileTrainingTips.ageGroup, ageGroup),
+        eq(profileTrainingTips.trainingLevel, trainingLevel)
+      ));
+
+    // Fallback 1: Match only training level (ignore age group)
+    if (allTips.length === 0) {
+      allTips = await db
+        .select()
+        .from(profileTrainingTips)
+        .where(and(
+          ...baseConditions,
+          eq(profileTrainingTips.trainingLevel, trainingLevel)
+        ));
+    }
+
+    // Fallback 2: Match only age group (ignore training level)
+    if (allTips.length === 0) {
+      allTips = await db
+        .select()
+        .from(profileTrainingTips)
+        .where(and(
+          ...baseConditions,
+          eq(profileTrainingTips.ageGroup, ageGroup)
+        ));
+    }
+
+    // Fallback 3: Just match category (no age/training filter)
+    if (allTips.length === 0) {
+      allTips = await db
+        .select()
+        .from(profileTrainingTips)
+        .where(and(...baseConditions));
+    }
 
     // Randomize order and apply limit
     const shuffled = allTips.sort(() => Math.random() - 0.5);
