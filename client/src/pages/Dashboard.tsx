@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Bell, Sparkles, Calendar, Clock, CheckCircle2, XCircle, TrendingUp } from "lucide-react";
+import { Bell, Sparkles, Calendar, Clock, CheckCircle2, XCircle, TrendingUp, ArrowLeft } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -533,6 +533,20 @@ export default function Dashboard() {
             <h2 className="text-lg font-bold text-foreground">Träningscykel</h2>
             <p className="text-sm text-muted-foreground">Pass {profile?.currentPassNumber || 1}/4</p>
           </div>
+
+          {/* Detailed Statistics Button */}
+          <Card className="mb-4 border-primary/50 bg-primary/5 hover-elevate cursor-pointer" onClick={() => setLocation("/progress")} data-testid="card-progress-stats">
+            <CardContent className="pt-4">
+              <div className="flex items-center gap-3">
+                <TrendingUp className="w-5 h-5 text-primary" />
+                <div className="flex-1">
+                  <h3 className="font-semibold text-foreground">Träningsstatistik</h3>
+                  <p className="text-xs text-muted-foreground">Se grafer, volym och styreutveckling</p>
+                </div>
+                <ArrowLeft className="w-4 h-4 text-muted-foreground rotate-180" />
+              </div>
+            </CardContent>
+          </Card>
           
           {/* Warning if program count doesn't match profile */}
           {profile && programTemplates && programTemplates.length > 0 && 
