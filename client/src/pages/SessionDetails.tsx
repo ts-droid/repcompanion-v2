@@ -150,7 +150,7 @@ export default function SessionDetails() {
                     <span>Färdigt</span>
                   </Badge>
                 ) : session.status === 'cancelled' ? (
-                  <Badge variant="outline" className="gap-1 bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/20" data-testid="badge-status-cancelled">
+                  <Badge variant="destructive" className="gap-1" data-testid="badge-status-cancelled">
                     <XCircle className="w-3 h-3" />
                     <span>Avbrutet</span>
                   </Badge>

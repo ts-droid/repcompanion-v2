@@ -64,6 +64,57 @@
 - Filter tabs: Alla, Hantlar, Cables, Resistance Bands, Machines
 - Selection state with checkmark overlay
 
+## Theme System & Gradient Guidelines
+
+**CRITICAL RULE:** ALL primary buttons and badges MUST use the gradient system defined in `index.css`. NEVER use custom hardcoded colors like `bg-green-*`, `bg-orange-*`, `bg-emerald-*`, `bg-blue-*`, etc.
+
+### Gradient System
+RepCompanion features 8 customizable themes with dynamic gradient colors:
+- **Main** (default): Cyan-green gradient
+- **Forest**: Green gradient
+- **Purple**: Purple-blue gradient
+- **Ocean**: Light blue gradient
+- **Sunset**: Amber-orange gradient
+- **Slate**: Gray-blue gradient
+- **Crimson**: Red-burgundy gradient
+- **Pink**: Magenta-pink gradient
+
+### Button & Badge Styling Rules
+
+**Buttons:**
+- Primary CTA: Use `variant="default"` - automatically applies theme gradient
+- Secondary: Use `variant="outline"` or `variant="ghost"` 
+- Destructive: Use `variant="destructive"` for errors/warnings
+- NEVER override with custom bg colors unless absolutely necessary for design
+
+**Badges:**
+- Status (completed, active): Use `variant="default"` - automatically applies theme gradient
+- Informational: Use `variant="secondary"` for neutral information
+- Errors/Warnings: Use `variant="destructive"` for cancelled/error states
+- Minimal: Use `variant="outline"` for subtle labels
+- NEVER use custom colors like `bg-orange-500/10`, `bg-green-600`, etc.
+
+### Why Use the Gradient System?
+1. **Consistency**: All 8 themes work automatically
+2. **Maintainability**: Single source of truth in `index.css`
+3. **User Experience**: Themes switch seamlessly without broken colors
+4. **Future-proof**: New themes automatically work with existing components
+
+### Examples of Correct Usage
+```tsx
+// ✅ CORRECT - Uses gradient system
+<Badge variant="default">Färdigt</Badge>
+<Button variant="default">Starta pass</Button>
+
+// ✅ CORRECT - Uses theme-based variants
+<Badge variant="destructive">Avbrutet</Badge>
+<Badge variant="outline">Info</Badge>
+
+// ❌ WRONG - Custom hardcoded colors
+<Badge className="bg-green-600">Färdigt</Badge>
+<Badge className="bg-orange-500/10 text-orange-600">Avbrutet</Badge>
+```
+
 ## Component Library
 
 ### Cards

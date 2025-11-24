@@ -70,15 +70,15 @@ export function PersonalizedTipsCard({ limit = 3, category, onSeeMore }: Persona
     );
   }
 
-  const getCategoryColor = (cat: string): string => {
-    const colors: Record<string, string> = {
-      "Kost": "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-      "Träning": "bg-blue-500/10 text-blue-700 dark:text-blue-400",
-      "Återhämtning": "bg-purple-500/10 text-purple-700 dark:text-purple-400",
-      "Motivation": "bg-amber-500/10 text-amber-700 dark:text-amber-400",
-      "Hälsa": "bg-rose-500/10 text-rose-700 dark:text-rose-400",
+  const getCategoryVariant = (cat: string): "default" | "secondary" | "outline" => {
+    const variants: Record<string, "default" | "secondary" | "outline"> = {
+      "Kost": "default",
+      "Träning": "default",
+      "Återhämtning": "secondary",
+      "Motivation": "secondary",
+      "Hälsa": "outline",
     };
-    return colors[cat] || "bg-gray-500/10 text-gray-700 dark:text-gray-400";
+    return variants[cat] || "default";
   };
 
   return (
@@ -113,8 +113,8 @@ export function PersonalizedTipsCard({ limit = 3, category, onSeeMore }: Persona
               <p className="text-sm leading-relaxed">{tip.tipText}</p>
               <div className="flex items-center gap-2 flex-wrap">
                 <Badge 
-                  variant="secondary" 
-                  className={`text-xs ${getCategoryColor(tip.category)}`}
+                  variant={getCategoryVariant(tip.category)}
+                  className="text-xs"
                   data-testid={`badge-category-${tip.id}`}
                 >
                   {tip.category}

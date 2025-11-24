@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Bell, Sparkles, Calendar, Clock, CheckCircle2 } from "lucide-react";
+import { Bell, Sparkles, Calendar, Clock, CheckCircle2, XCircle } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -695,8 +695,8 @@ export default function Dashboard() {
                                 <span>Färdigt</span>
                               </Badge>
                             ) : session.status === 'cancelled' ? (
-                              <Badge variant="outline" className="gap-1 bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/20">
-                                <CheckCircle2 className="w-3 h-3" />
+                              <Badge variant="destructive" className="gap-1">
+                                <XCircle className="w-3 h-3" />
                                 <span>Avbrutet</span>
                               </Badge>
                             ) : (
