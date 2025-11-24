@@ -337,6 +337,19 @@ export const trainingTips = pgTable("training_tips", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Profile-based training tips - granular advice filtered by age, sport, gender, level
+export const profileTrainingTips = pgTable("profile_training_tips", {
+  id: varchar("id").primaryKey(), // e.g., "TIP00001" from JSON
+  tipText: text("tip_text").notNull(),
+  ageGroup: varchar("age_group", { length: 20 }).notNull(), // "13–17", "18–29", "30–39", "40–59", "60+"
+  sport: varchar("sport", { length: 100 }), // "fotboll", "golf", "allmän", etc. (null = general/non-sport-specific)
+  category: varchar("category", { length: 100 }).notNull(), // "kost", "återhämtning", "blandad träning", "kondition", "periodisering", etc.
+  gender: varchar("gender", { length: 10 }).notNull(), // "både", "man", "kvinna"
+  trainingLevel: varchar("training_level", { length: 50 }).notNull(), // "helt nybörjare", "nybörjare", "medel", "van", "avancerad", "elit"
+  wordCount: integer("word_count"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // ========== SUBSCRIPTION TABLES ==========
 
 // User subscriptions - premium subscription status
@@ -458,6 +471,14 @@ export const insertTrainingTipSchema = createInsertSchema(trainingTips).omit({
   workoutTypes: z.array(z.string()).min(0).default([]),
 });
 
+export const insertProfileTrainingTipSchema = createInsertSchema(profileTrainingTips).omit({
+  createdAt: true,
+}).extend({
+  ageGroup: z.enum(["13–17", "18–29", "30–39", "40–59", "60+"]),
+  gender: z.enum(["både", "man", "kvinna"]),
+  trainingLevel: z.enum(["helt nybörjare", "nybörjare", "medel", "van", "avancerad", "elit"]),
+});
+
 export const insertUserSubscriptionSchema = createInsertSchema(userSubscriptions).omit({
   id: true,
   createdAt: true,
@@ -527,6 +548,9 @@ export type InsertNotificationSchedule = z.infer<typeof insertNotificationSchedu
 
 export type TrainingTip = typeof trainingTips.$inferSelect;
 export type InsertTrainingTip = z.infer<typeof insertTrainingTipSchema>;
+
+export type ProfileTrainingTip = typeof profileTrainingTips.$inferSelect;
+export type InsertProfileTrainingTip = z.infer<typeof insertProfileTrainingTipSchema>;
 
 export type UserSubscription = typeof userSubscriptions.$inferSelect;
 export type InsertUserSubscription = z.infer<typeof insertUserSubscriptionSchema>;
