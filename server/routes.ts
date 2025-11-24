@@ -282,6 +282,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
             workoutData.session_length_minutes,
             extendedProfile || undefined
           );
+          
+          // Clear any existing templates before creating new ones (important for dev users)
+          await storage.clearUserProgramTemplates(userId);
+          
           await storage.createProgramTemplatesFromDeepSeek(userId, program);
           // Reset pass counter to 1 for new program cycle
           await storage.updateUserProfile(userId, { currentPassNumber: 1 });
