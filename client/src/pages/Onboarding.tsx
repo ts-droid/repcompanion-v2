@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ArrowLeft, Heart, Flame, Activity, TrendingUp, Lock, Check, Scan, Sparkles, Grid3x3, Palette, User, Smartphone, Info } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { EquipmentScanner } from "@/components/EquipmentScanner";
 import { equipmentOptions } from "@shared/equipment-mapping";
@@ -282,6 +282,9 @@ export default function Onboarding() {
     },
     onSuccess: () => {
       setGenerationCancelled(false); // Reset flag on success
+      // Invalidate profile cache so Dashboard picks up the new profile with correct sessionsPerWeek
+      queryClient.invalidateQueries({ queryKey: ['/api/profile'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/program/templates'] });
       toast({
         title: "Profile created",
         description: "Your training profile has been set up successfully",

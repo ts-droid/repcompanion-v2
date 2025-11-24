@@ -716,6 +716,7 @@ Generera ett komplett 4-veckors träningsprogram. Returnera ENDAST ett giltigt J
           "sessionName": "Överkropp Styrka",
           "sessionType": "strength",
           "weekday": "Måndag",
+          "muscle_focus": "Överkropp - Push",
           "exercises": [
             {
               "exerciseKey": "barbell_bench_press",
@@ -737,6 +738,7 @@ Generera ett komplett 4-veckors träningsprogram. Returnera ENDAST ett giltigt J
 **KRITISKA REGLER:**
 - Skapa exakt ${sessionsCount} olika pass per vecka
 - Varje pass MÅSTE ha ett "weekday" fält med en av dessa dagar: ${weekdayList}
+- **VIKTIGT**: Lägg till "muscle_focus" för varje session (t.ex. "Överkropp - Push", "Ben", "Överkropp - Pull", "Helkropp", etc) baserat på vilka muskelgrupper som tränas i passet
 - Sikta på ${exerciseRange} övningar med ${setsPerExerciseRange} set vardera (totalt: ${totalSetRange} set per pass)
 - Denna volym är designad för att fylla ${sessionDuration}-minuters passlängden
 - Använd ENDAST övningar med tillgänglig utrustning: ${equipmentList || "kroppsvikt"}

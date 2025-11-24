@@ -1091,12 +1091,39 @@ export class DatabaseStorage implements IStorage {
       
       console.log(`[STORAGE] Creating template ${i + 1}/${weeklySessions.length}: ${templateName} - ${session.session_name} (${session.weekday} → dayOfWeek=${dayOfWeek}, ${session.estimated_duration_minutes}min)`);
       
+      // Generate muscle_focus if AI didn't provide it (defensive fallback)
+      let muscleFocus = session.muscle_focus || null;
+      if (!muscleFocus && session.main_work && session.main_work.length > 0) {
+        const muscles = new Set<string>();
+        session.main_work.forEach((ex: any) => {
+          if (ex.target_muscles && Array.isArray(ex.target_muscles)) {
+            ex.target_muscles.forEach((m: string) => muscles.add(m));
+          }
+        });
+        if (muscles.size > 0) {
+          const muscleArray = Array.from(muscles);
+          // Generate descriptive focus based on muscle groups
+          if (muscleArray.length === 1) {
+            muscleFocus = muscleArray[0];
+          } else if (muscleArray.some(m => m.toLowerCase().includes('chest') || m.toLowerCase().includes('bröst'))) {
+            muscleFocus = "Upper Body - Push";
+          } else if (muscleArray.some(m => m.toLowerCase().includes('back') || m.toLowerCase().includes('rygg'))) {
+            muscleFocus = "Upper Body - Pull";
+          } else if (muscleArray.some(m => m.toLowerCase().includes('leg') || m.toLowerCase().includes('ben'))) {
+            muscleFocus = "Legs";
+          } else {
+            muscleFocus = muscleArray.slice(0, 2).join(" - ");
+          }
+          console.log(`[STORAGE] Generated muscle_focus from exercises: "${muscleFocus}"`);
+        }
+      }
+      
       const [template] = await db
         .insert(programTemplates)
         .values({
           userId,
           templateName,
-          muscleFocus: session.muscle_focus || null,
+          muscleFocus: muscleFocus,
           dayOfWeek: dayOfWeek,
           estimatedDurationMinutes: session.estimated_duration_minutes,
         })

@@ -329,6 +329,12 @@ KRITISKT - PASSLÄNGD (estimated_duration_minutes):
 - Justera antal övningar, set och vilotider för att matcha måltiden EXAKT.
 - Detta valideras automatiskt - program som inte följer detta AVVISAS.
 
+KRITISKT - MUSCLE_FOCUS för varje pass:
+- Varje pass MÅSTE ha ett "muscle_focus" värde som beskriver huvudsaklig muskelgrupp/fokus.
+- Exempel värden: "Chest", "Back", "Legs", "Upper Body - Push", "Upper Body - Pull", "Full Body", "Shoulders", "Arms", "Glutes and Quads"
+- Basera detta på exercises' "target_muscles" i main_work sektionen.
+- Använd engelska namn för muskelgrupper.
+
 KRITISKT - REPS vs TID för "reps" fältet i main_work:
 - **Reps-baserade övningar** (alla dynamiska styrkeövningar): Använd ALLTID repetitioner som värde.
   - Format: "8-12", "5", "10-15", "6-8", etc.
@@ -375,6 +381,7 @@ JSON-SCHEMA:
       "session_name": "string",
       "session_type": "string",
       "estimated_duration_minutes": 0,
+      "muscle_focus": "string",
       "warmup": [
         {
           "exercise_name": "string",
