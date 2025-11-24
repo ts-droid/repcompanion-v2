@@ -533,20 +533,6 @@ export default function Dashboard() {
             <h2 className="text-lg font-bold text-foreground">Träningscykel</h2>
             <p className="text-sm text-muted-foreground">Pass {profile?.currentPassNumber || 1}/4</p>
           </div>
-
-          {/* Detailed Statistics Button */}
-          <Card className="mb-4 border-primary/50 bg-primary/5 hover-elevate cursor-pointer" onClick={() => setLocation("/progress")} data-testid="card-progress-stats">
-            <CardContent className="pt-4">
-              <div className="flex items-center gap-3">
-                <TrendingUp className="w-5 h-5 text-primary" />
-                <div className="flex-1">
-                  <h3 className="font-semibold text-foreground">Träningsstatistik</h3>
-                  <p className="text-xs text-muted-foreground">Se grafer, volym och styreutveckling</p>
-                </div>
-                <ArrowLeft className="w-4 h-4 text-muted-foreground rotate-180" />
-              </div>
-            </CardContent>
-          </Card>
           
           {/* Warning if program count doesn't match profile */}
           {profile && programTemplates && programTemplates.length > 0 && 
@@ -674,7 +660,25 @@ export default function Dashboard() {
       {activeTab === "stats" && (
         <div className="px-4 pt-6">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-bold text-foreground">Träningshistorik</h2>
+            <h2 className="text-lg font-bold text-foreground">Statistik</h2>
+          </div>
+
+          {/* Detailed Statistics Button */}
+          <Card className="mb-4 border-primary/50 bg-primary/5 hover-elevate cursor-pointer" onClick={() => setLocation("/progress")} data-testid="card-progress-stats">
+            <CardContent className="pt-4">
+              <div className="flex items-center gap-3">
+                <TrendingUp className="w-5 h-5 text-primary" />
+                <div className="flex-1">
+                  <h3 className="font-semibold text-foreground">Träningsstatistik</h3>
+                  <p className="text-xs text-muted-foreground">Se grafer, volym och styreutveckling</p>
+                </div>
+                <ArrowLeft className="w-4 h-4 text-muted-foreground rotate-180" />
+              </div>
+            </CardContent>
+          </Card>
+
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-base font-bold text-foreground">Träningshistorik</h2>
           </div>
           
           {sessions && sessions.length > 0 ? (
