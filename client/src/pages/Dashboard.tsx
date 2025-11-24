@@ -218,7 +218,7 @@ export default function Dashboard() {
     if (!isLoading && profile && !profile.onboardingCompleted) {
       setLocation("/onboarding");
     }
-  }, [profile, isLoading, setLocation]);
+  }, [profile?.onboardingCompleted, isLoading, setLocation]);
 
   // Load personalized tip when tips are available
   useEffect(() => {
@@ -302,7 +302,18 @@ export default function Dashboard() {
     );
   }
 
-  if (!profile?.onboardingCompleted) {
+  if (isLoading || !profile) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="text-center space-y-4">
+          <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <p className="text-muted-foreground">Laddar...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!profile.onboardingCompleted) {
     return null;
   }
 
