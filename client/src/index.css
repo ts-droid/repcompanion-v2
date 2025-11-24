@@ -171,6 +171,8 @@
 :root[data-theme="main"], :root:not([data-theme]) {
   --primary: 180 70% 45%;
   --primary-foreground: 0 0% 100%;
+  --primary-gradient-from: 180 75% 48%;
+  --primary-gradient-to: 142 70% 42%;
   --accent: 180 20% 92%;
   --accent-foreground: 180 20% 15%;
   --sidebar-primary: 180 70% 45%;
@@ -187,6 +189,8 @@
 .dark[data-theme="main"], .dark:not([data-theme]) {
   --primary: 180 65% 50%;
   --primary-foreground: 0 0% 100%;
+  --primary-gradient-from: 180 70% 55%;
+  --primary-gradient-to: 142 65% 48%;
   --accent: 180 25% 18%;
   --accent-foreground: 180 25% 90%;
   --sidebar-primary: 180 65% 50%;
@@ -206,6 +210,8 @@
 :root[data-theme="purple"] {
   --primary: 270 80% 55%;
   --primary-foreground: 0 0% 100%;
+  --primary-gradient-from: 280 75% 60%;
+  --primary-gradient-to: 240 80% 58%;
   --accent: 270 20% 92%;
   --accent-foreground: 270 20% 15%;
   --sidebar-primary: 270 80% 55%;
@@ -222,6 +228,8 @@
 .dark[data-theme="purple"] {
   --primary: 270 70% 60%;
   --primary-foreground: 0 0% 100%;
+  --primary-gradient-from: 280 70% 65%;
+  --primary-gradient-to: 240 75% 62%;
   --accent: 270 25% 18%;
   --accent-foreground: 270 25% 90%;
   --sidebar-primary: 270 70% 60%;
@@ -241,6 +249,8 @@
 :root[data-theme="ocean"] {
   --primary: 200 85% 58%;
   --primary-foreground: 0 0% 100%;
+  --primary-gradient-from: 210 80% 60%;
+  --primary-gradient-to: 180 85% 55%;
   --accent: 200 20% 92%;
   --accent-foreground: 200 20% 15%;
   --sidebar-primary: 200 85% 58%;
@@ -257,6 +267,8 @@
 .dark[data-theme="ocean"] {
   --primary: 200 75% 62%;
   --primary-foreground: 0 0% 100%;
+  --primary-gradient-from: 210 75% 65%;
+  --primary-gradient-to: 180 80% 60%;
   --accent: 200 25% 18%;
   --accent-foreground: 200 25% 90%;
   --sidebar-primary: 200 75% 62%;
@@ -276,6 +288,8 @@
 :root[data-theme="forest"] {
   --primary: 142 76% 36%;
   --primary-foreground: 0 0% 100%;
+  --primary-gradient-from: 142 76% 40%;
+  --primary-gradient-to: 168 70% 38%;
   --accent: 142 20% 92%;
   --accent-foreground: 142 20% 15%;
   --sidebar-primary: 142 76% 36%;
@@ -292,6 +306,8 @@
 .dark[data-theme="forest"] {
   --primary: 142 70% 45%;
   --primary-foreground: 0 0% 100%;
+  --primary-gradient-from: 142 70% 48%;
+  --primary-gradient-to: 168 65% 45%;
   --accent: 142 25% 18%;
   --accent-foreground: 142 25% 90%;
   --sidebar-primary: 142 70% 45%;
@@ -311,6 +327,8 @@
 :root[data-theme="sunset"] {
   --primary: 35 90% 50%;
   --primary-foreground: 0 0% 100%;
+  --primary-gradient-from: 40 92% 52%;
+  --primary-gradient-to: 20 88% 50%;
   --accent: 35 20% 92%;
   --accent-foreground: 35 20% 15%;
   --sidebar-primary: 35 90% 50%;
@@ -327,6 +345,8 @@
 .dark[data-theme="sunset"] {
   --primary: 35 85% 58%;
   --primary-foreground: 0 0% 100%;
+  --primary-gradient-from: 40 88% 60%;
+  --primary-gradient-to: 20 82% 55%;
   --accent: 35 25% 18%;
   --accent-foreground: 35 25% 90%;
   --sidebar-primary: 35 85% 58%;
@@ -346,6 +366,8 @@
 :root[data-theme="slate"] {
   --primary: 215 20% 45%;
   --primary-foreground: 0 0% 100%;
+  --primary-gradient-from: 220 22% 48%;
+  --primary-gradient-to: 205 18% 42%;
   --accent: 215 15% 92%;
   --accent-foreground: 215 15% 15%;
   --sidebar-primary: 215 20% 45%;
@@ -362,6 +384,8 @@
 .dark[data-theme="slate"] {
   --primary: 215 18% 55%;
   --primary-foreground: 0 0% 100%;
+  --primary-gradient-from: 220 20% 58%;
+  --primary-gradient-to: 205 16% 50%;
   --accent: 215 20% 18%;
   --accent-foreground: 215 20% 90%;
   --sidebar-primary: 215 18% 55%;
@@ -381,6 +405,8 @@
 :root[data-theme="crimson"] {
   --primary: 0 70% 50%;
   --primary-foreground: 0 0% 100%;
+  --primary-gradient-from: 355 72% 52%;
+  --primary-gradient-to: 10 68% 48%;
   --accent: 0 80% 92%;
   --accent-foreground: 0 80% 15%;
   --sidebar-primary: 0 70% 50%;
@@ -397,6 +423,8 @@
 .dark[data-theme="crimson"] {
   --primary: 0 75% 60%;
   --primary-foreground: 0 0% 100%;
+  --primary-gradient-from: 355 75% 62%;
+  --primary-gradient-to: 10 72% 58%;
   --accent: 0 70% 18%;
   --accent-foreground: 0 70% 90%;
   --sidebar-primary: 0 75% 60%;
@@ -416,6 +444,8 @@
 :root[data-theme="pink"] {
   --primary: 330 70% 55%;
   --primary-foreground: 0 0% 100%;
+  --primary-gradient-from: 340 75% 58%;
+  --primary-gradient-to: 320 72% 55%;
   --accent: 330 75% 92%;
   --accent-foreground: 330 75% 15%;
   --sidebar-primary: 330 70% 55%;
@@ -432,6 +462,8 @@
 .dark[data-theme="pink"] {
   --primary: 330 75% 65%;
   --primary-foreground: 0 0% 100%;
+  --primary-gradient-from: 340 78% 68%;
+  --primary-gradient-to: 320 75% 62%;
   --accent: 330 70% 18%;
   --accent-foreground: 330 70% 90%;
   --sidebar-primary: 330 75% 65%;
