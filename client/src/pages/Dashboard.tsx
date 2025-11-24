@@ -14,6 +14,7 @@ import { PromoCard } from "@/components/PromoCard";
 import ProgramBuildingAnimation from "@/components/ProgramBuildingAnimation";
 import HealthMetricsCard from "@/components/HealthMetricsCard";
 import { PersonalizedTipsCard } from "@/components/PersonalizedTipsCard";
+import { TipsSection } from "@/components/TipsSection";
 import { ResumeSessionDialog } from "@/components/ResumeSessionDialog";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -501,6 +502,8 @@ export default function Dashboard() {
           <div className="px-4 mt-6">
             <HealthMetricsCard />
           </div>
+
+          <TipsSection />
 
           {showNotification && currentTip && (
             <div className="px-4 mt-6">
