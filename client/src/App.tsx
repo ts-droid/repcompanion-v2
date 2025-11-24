@@ -19,6 +19,7 @@ import Warmup from "@/pages/Warmup";
 import ActiveSession from "@/pages/ActiveSession";
 import SessionComplete from "@/pages/SessionComplete";
 import SessionDetails from "@/pages/SessionDetails";
+import Progress from "@/pages/Progress";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -56,6 +57,7 @@ function Router() {
           <Route path="/session/active" component={ActiveSession} />
           <Route path="/session/complete" component={SessionComplete} />
           <Route path="/session/:sessionId" component={SessionDetails} />
+          <Route path="/progress" component={Progress} />
           <Route path="/onboarding" component={Onboarding} />
         </>
       )}

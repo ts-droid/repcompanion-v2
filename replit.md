@@ -1,7 +1,7 @@
 # RepCompanion
 
 ## Overview
-RepCompanion is a Progressive Web App (PWA) providing a mobile-first, customizable fitness experience. It offers AI-generated personalized workout programs, integrates with Apple Health via Vital API for metrics, and enables detailed session tracking. The project aims for a professional aesthetic, supporting personalized planning, multi-gym equipment management, an 8-theme customization system with dynamic gradient-colored logos, and a freemium monetization foundation. The vision is to be a leading fitness application through AI-driven personalization and an engaging, customizable interface.
+RepCompanion is a Progressive Web App (PWA) providing a mobile-first, customizable fitness experience. It offers AI-generated personalized workout programs, integrates with Apple Health via Vital API for metrics, and enables detailed session tracking. Features include comprehensive workout statistics with detailed progress graphs showing strength development, volume tracking, exercise performance metrics, and personalized training tips. The project aims for a professional aesthetic, supporting personalized planning, multi-gym equipment management, an 8-theme customization system with dynamic gradient-colored logos, and a freemium monetization foundation. The vision is to be a leading fitness application through AI-driven personalization and an engaging, customizable interface.
 
 ## User Preferences
 - **Communication Style**: I prefer clear, concise, and direct explanations.
@@ -20,7 +20,7 @@ RepCompanion is a Progressive Web App (PWA) providing a mobile-first, customizab
 RepCompanion is a PWA with a mobile-first, gradient-based UI, offering 8 customizable themes with dynamic gradient-colored logos for light/dark modes.
 
 ### Tech Stack
-- **Frontend**: React, Vite, TypeScript, TailwindCSS, Shadcn/UI
+- **Frontend**: React, Vite, TypeScript, TailwindCSS, Shadcn/UI, Recharts (for graphs)
 - **Backend**: Express, Node.js
 - **Database**: PostgreSQL
 - **Authentication**: Replit Auth with OIDC
@@ -50,6 +50,12 @@ RepCompanion is a PWA with a mobile-first, gradient-based UI, offering 8 customi
   - **Automatic 1RM Estimation in V2**: When 1RM values are missing, AI auto-generates realistic estimates using gender-adjusted strength tables (women: 55-70% of male), age adjustments (40-59 years: -5 to -15%, 60+ years: -10 to -25%), and training level multipliers (beginner: 0.6-0.8x bodyweight for press, intermediate: 0.8-1.2x, advanced: 1.2-1.5x)
   - **Production Safety**: V2→V1 conversion includes inline schema validation (deepSeekWorkoutProgramSchema.parse) ensuring all generated programs are storage-compliant
   - **Testing V2**: Run regression test with `tsx server/test-v2-conversion.ts` to verify schema compliance before production use
+- **Progress & Statistics System**: Comprehensive workout analytics with Recharts visualization:
+  - **Total Statistics**: Sessions completed, total volume lifted, unique exercises, average session duration
+  - **Weekly Trend**: Line chart showing sessions per week over 12-week period
+  - **Top Exercises**: Bar chart and pie chart showing most-performed exercises by volume
+  - **Strength Progress**: Individual line charts tracking weight progression for compound lifts (Squat, Bench Press, Deadlift, etc.)
+  - **Route**: `/api/stats/progress` returns aggregated data; `/progress` page displays all graphs and analytics
 
 ### System Design Choices
 - **Security**: Protected routes with `userId` validation, Zod schema input validation.
@@ -58,6 +64,8 @@ RepCompanion is a PWA with a mobile-first, gradient-based UI, offering 8 customi
 - **Monetization Foundation**: Schema and API for promotional content, subscriptions.
 - **Training Settings**: User-adjustable preferences via dedicated route and API.
 - **Weekly Program Generation Rate Limiting**: 5 generations/week limit, tracked in DB.
+- **Equipment Filtering**: Warmup page now filters equipment by selected gym (not all user equipment).
+- **Gym Deletion**: Backend auto-selects next gym when current gym is deleted (no frontend PATCH needed).
 
 ## External Dependencies
 - **Replit Auth**: OAuth authentication.
@@ -66,5 +74,6 @@ RepCompanion is a PWA with a mobile-first, gradient-based UI, offering 8 customi
 - **DeepSeek API**: AI workout generation and exercise suggestions.
 - **Vital API (Junction)**: Multi-platform health data aggregation (Apple Health, Google Fit, Fitbit, Oura, WHOOP, Garmin, Samsung Health).
 - **html5-qrcode**: QR code scanning.
+- **Recharts**: Data visualization and charts for progress statistics.
 - **Firebase Cloud Messaging**: (Planned) Push notifications.
 - **Stripe**: (Planned) Premium subscription management.

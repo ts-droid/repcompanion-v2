@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Bell, Sparkles, Calendar, Clock, CheckCircle2, XCircle } from "lucide-react";
+import { Bell, Sparkles, Calendar, Clock, CheckCircle2, XCircle, TrendingUp } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -351,7 +351,16 @@ export default function Dashboard() {
             />
           </a>
           
-          <div className="absolute right-4 top-1/2 -translate-y-1/2">
+          <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
+            <Button 
+              size="icon" 
+              variant="ghost" 
+              className="rounded-full" 
+              data-testid="button-progress"
+              onClick={() => setLocation("/progress")}
+            >
+              <TrendingUp className="w-5 h-5" />
+            </Button>
             <Button 
               size="icon" 
               variant="ghost" 

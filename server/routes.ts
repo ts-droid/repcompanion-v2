@@ -1782,6 +1782,133 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
     }
   });
 
+  // ========== PROGRESS & STATS ROUTES ==========
+
+  app.get("/api/stats/progress", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      // Get all completed sessions with exercise logs
+      const sessions = await storage.getUserWorkoutSessions(userId, 1000);
+      const sessionsWithLogs = await Promise.all(
+        sessions.map(async (session) => ({
+          session,
+          logs: await storage.getSessionExerciseLogs(session.id),
+        }))
+      );
+
+      // Calculate summary stats
+      const totalSessions = sessions.length;
+      const totalVolume = sessionsWithLogs.reduce((sum, { logs }) => {
+        return sum + logs.reduce((sessionSum, log) => {
+          return sessionSum + ((log.weight || 0) * (log.reps || 0));
+        }, 0);
+      }, 0);
+
+      // Unique exercises
+      const uniqueExercises = new Set<string>();
+      sessionsWithLogs.forEach(({ logs }) => {
+        logs.forEach((log) => uniqueExercises.add(log.exerciseTitle));
+      });
+
+      // Average session duration
+      const avgDuration = sessions.length > 0
+        ? Math.round(
+            sessions.reduce((sum, s) => {
+              if (s.completedAt && s.startedAt) {
+                const duration = (new Date(s.completedAt).getTime() - new Date(s.startedAt).getTime()) / (1000 * 60);
+                return sum + duration;
+              }
+              return sum;
+            }, 0) / sessions.length
+          )
+        : 0;
+
+      // Weekly trend (last 12 weeks)
+      const weeklySessionsTrend = [];
+      const weekMap = new Map<string, number>();
+      
+      sessions.forEach((session) => {
+        const date = new Date(session.startedAt);
+        const week = `W${Math.ceil((date.getDate() + 1) / 7)}`;
+        weekMap.set(week, (weekMap.get(week) || 0) + 1);
+      });
+
+      for (let i = 11; i >= 0; i--) {
+        const date = new Date();
+        date.setDate(date.getDate() - i * 7);
+        const week = `W${Math.ceil((date.getDate() + 1) / 7)}`;
+        weeklySessionsTrend.push({
+          week: date.toLocaleDateString('sv-SE', { month: 'short', day: 'numeric' }),
+          sessions: weekMap.get(week) || 0,
+        });
+      }
+
+      // Top exercises
+      const exerciseMap = new Map<string, { volume: number; count: number }>();
+      sessionsWithLogs.forEach(({ logs }) => {
+        logs.forEach((log) => {
+          const current = exerciseMap.get(log.exerciseTitle) || { volume: 0, count: 0 };
+          current.volume += (log.weight || 0) * (log.reps || 0);
+          current.count += 1;
+          exerciseMap.set(log.exerciseTitle, current);
+        });
+      });
+
+      const topExercises = Array.from(exerciseMap.entries())
+        .map(([name, data]) => ({ name, ...data }))
+        .sort((a, b) => b.volume - a.volume)
+        .slice(0, 10);
+
+      // Strength progress for compound lifts
+      const strengthProgress: any[] = [];
+      const compoundLiftNames = [
+        "Squat", "Bänkpress", "Dödlyft", "Marklyft",
+        "Lat Pull-Down", "Bänkpress", "Rad",
+      ];
+
+      compoundLiftNames.forEach((liftName) => {
+        const liftLogs = sessionsWithLogs
+          .flatMap(({ logs }) => logs)
+          .filter((log) => log.exerciseTitle.toLowerCase().includes(liftName.toLowerCase()))
+          .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+
+        if (liftLogs.length > 0) {
+          const weights = liftLogs.map((log) => ({
+            date: new Date(log.createdAt).toLocaleDateString('sv-SE'),
+            weight: log.weight || 0,
+            reps: log.reps || 0,
+          }));
+
+          const maxWeight = Math.max(...weights.map((w) => w.weight));
+          const avgWeight = weights.reduce((sum, w) => sum + w.weight, 0) / weights.length;
+
+          strengthProgress.push({
+            exercise: liftName,
+            weights: weights.slice(-20), // Last 20 logs
+            totalSets: liftLogs.length,
+            totalVolume: liftLogs.reduce((sum, log) => sum + ((log.weight || 0) * (log.reps || 0)), 0),
+            avgWeight: Math.round(avgWeight),
+            maxWeight,
+          });
+        }
+      });
+
+      res.json({
+        totalSessions,
+        totalVolume,
+        totalExercises: uniqueExercises.size,
+        averageSessionDuration: avgDuration,
+        weeklySessionsTrend,
+        topExercises,
+        strengthProgress,
+      });
+    } catch (error: any) {
+      console.error("[STATS] Get progress error:", error);
+      res.status(500).json({ message: "Failed to fetch progress stats" });
+    }
+  });
+
   // ========== ADMIN ROUTES ==========
   
   app.get("/api/admin/unmapped-exercises", isAuthenticatedOrDev, async (req: any, res) => {
