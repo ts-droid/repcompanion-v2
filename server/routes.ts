@@ -621,6 +621,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  const updateTemplateMetaSchema = z.object({
+    dayOfWeek: z.number().int().min(1).max(7).optional(),
+  });
+
+  app.patch("/api/program/:id/meta", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const templateId = req.params.id;
+      
+      const template = await storage.getProgramTemplate(templateId);
+      if (!template) {
+        return res.status(404).json({ message: "Template not found" });
+      }
+      
+      if (template.userId !== userId) {
+        return res.status(403).json({ message: "Forbidden: Template does not belong to user" });
+      }
+      
+      const validatedData = updateTemplateMetaSchema.parse(req.body);
+      
+      const updatedTemplate = await storage.updateProgramTemplate(templateId, validatedData);
+      
+      res.json(updatedTemplate);
+    } catch (error) {
+      console.error("Error updating template metadata:", error);
+      res.status(500).json({ message: "Failed to update template metadata" });
+    }
+  });
+
   app.post("/api/program/migrate", isAuthenticatedOrDev, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;

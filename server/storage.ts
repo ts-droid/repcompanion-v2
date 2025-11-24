@@ -132,6 +132,7 @@ export interface IStorage {
   getProgramTemplate(id: string): Promise<ProgramTemplate | undefined>;
   getTemplateExercises(templateId: string): Promise<ProgramTemplateExercise[]>;
   updateTemplateExercises(templateId: string, exercises: Partial<ProgramTemplateExercise>[]): Promise<void>;
+  updateProgramTemplate(id: string, data: { dayOfWeek?: number }): Promise<ProgramTemplate>;
   getNextTemplate(userId: string): Promise<{ template: ProgramTemplate; exercises: ProgramTemplateExercise[] } | null>;
   createProgramTemplatesFromAI(userId: string, aiProgramData: any): Promise<void>;
   createProgramTemplatesFromDeepSeek(userId: string, program: import("./ai-service").DeepSeekWorkoutProgram): Promise<void>;
@@ -509,6 +510,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   async bulkUpdateExerciseLogs(sessionId: string, exerciseOrderIndex: number, data: { weight?: number; reps?: number }): Promise<void> {
+    // Fetch session and template data first
+    const session = await this.getWorkoutSession(sessionId);
+    
+    // Update exercise logs
     await db
       .update(exerciseLogs)
       .set(data)
@@ -519,6 +524,24 @@ export class DatabaseStorage implements IStorage {
           eq(exerciseLogs.completed, false)
         )
       );
+
+    // Also update the template exercise if the session has a templateId
+    if (session?.templateId) {
+      const templateExercises = await this.getTemplateExercises(session.templateId);
+      const templateExercise = templateExercises.find(ex => ex.orderIndex === exerciseOrderIndex);
+      
+      if (templateExercise) {
+        const updateData: any = {};
+        if (data.weight !== undefined) updateData.targetWeight = data.weight;
+        if (data.reps !== undefined) updateData.targetReps = String(data.reps);
+        
+        // Update template exercise to sync with bulk update
+        await db
+          .update(programTemplateExercises)
+          .set(updateData)
+          .where(eq(programTemplateExercises.id, templateExercise.id));
+      }
+    }
   }
 
   async getSessionExerciseLogs(sessionId: string): Promise<ExerciseLog[]> {
@@ -669,9 +692,10 @@ export class DatabaseStorage implements IStorage {
     let tips = await query.orderBy(desc(trainingTips.priority));
     
     if (filters?.workoutType) {
+      const workoutType = filters.workoutType;
       tips = tips.filter(tip => 
         tip.workoutTypes.length === 0 || 
-        tip.workoutTypes.includes(filters.workoutType)
+        tip.workoutTypes.includes(workoutType)
       );
     }
     
@@ -781,6 +805,15 @@ export class DatabaseStorage implements IStorage {
           )
         );
     }
+  }
+
+  async updateProgramTemplate(id: string, data: { dayOfWeek?: number }): Promise<ProgramTemplate> {
+    const [template] = await db
+      .update(programTemplates)
+      .set(data)
+      .where(eq(programTemplates.id, id))
+      .returning();
+    return template;
   }
 
   async getNextTemplate(userId: string): Promise<{ template: ProgramTemplate; exercises: ProgramTemplateExercise[] } | null> {

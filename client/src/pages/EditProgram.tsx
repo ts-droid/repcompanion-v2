@@ -9,6 +9,13 @@ import { useToast } from "@/hooks/use-toast";
 import type { ProgramTemplate, ProgramTemplateExercise, UserProfile } from "@shared/schema";
 import { getDayName, normalizeTestId } from "@/lib/utils";
 import { VideoPlayerDialog } from "@/components/VideoPlayerDialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 type TemplateWithExercises = ProgramTemplate & { exercises: ProgramTemplateExercise[] };
 
@@ -145,6 +152,28 @@ export default function EditProgram() {
     },
   });
 
+  const updateDayMutation = useMutation({
+    mutationFn: async (dayOfWeek: number) => {
+      return await apiRequest("PATCH", `/api/program/${templateId}/meta`, { dayOfWeek });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/program", templateId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/program/templates"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/program/next"] });
+      toast({
+        title: "Dag uppdaterad!",
+        description: "Träningsdagen har ändrats",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Fel",
+        description: error.message || "Kunde inte ändra dag",
+        variant: "destructive",
+      });
+    },
+  });
+
   const moveExercise = (index: number, direction: "up" | "down") => {
     if (direction === "up" && index === 0) return;
     if (direction === "down" && index === exercises.length - 1) return;
@@ -188,6 +217,68 @@ export default function EditProgram() {
     );
     setExercises(newExercises);
     setHasChanges(true);
+  };
+
+  const incrementReps = (index: number) => {
+    const exercise = exercises[index];
+    const reps = exercise.targetReps.trim();
+    
+    // Check if it's a range format (e.g., "8-12")
+    if (reps.includes("-")) {
+      const parts = reps.split("-").map(s => parseInt(s.trim()));
+      if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+        const [min, max] = parts;
+        const newReps = `${min + 1}-${max + 1}`;
+        updateExercise(index, "targetReps", newReps);
+      }
+    } else {
+      // Single number format - strip any non-numeric characters
+      const cleaned = reps.replace(/[^\d]/g, '');
+      const num = parseInt(cleaned) || 0;
+      updateExercise(index, "targetReps", String(num + 1));
+    }
+  };
+
+  const decrementReps = (index: number) => {
+    const exercise = exercises[index];
+    const reps = exercise.targetReps.trim();
+    
+    // Check if it's a range format (e.g., "8-12")
+    if (reps.includes("-")) {
+      const parts = reps.split("-").map(s => parseInt(s.trim()));
+      if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+        const [min, max] = parts;
+        if (min <= 1) return; // Don't go below 1-X range
+        const newReps = `${min - 1}-${max - 1}`;
+        updateExercise(index, "targetReps", newReps);
+      }
+    } else {
+      // Single number format - strip any non-numeric characters
+      const cleaned = reps.replace(/[^\d]/g, '');
+      const num = parseInt(cleaned) || 0;
+      if (num <= 1) return; // Don't go below 1
+      updateExercise(index, "targetReps", String(num - 1));
+    }
+  };
+
+  const incrementWeight = (index: number) => {
+    const exercise = exercises[index];
+    const currentWeight = exercise.targetWeight || 0;
+    // Determine increment based on current weight
+    // Use 2.5kg for smaller weights, 5kg for larger
+    const increment = currentWeight < 50 ? 2.5 : 5;
+    const newWeight = currentWeight + increment;
+    updateExercise(index, "targetWeight", newWeight);
+  };
+
+  const decrementWeight = (index: number) => {
+    const exercise = exercises[index];
+    const currentWeight = exercise.targetWeight || 0;
+    if (currentWeight <= 0) return;
+    // Determine decrement based on current weight
+    const decrement = currentWeight <= 50 ? 2.5 : 5;
+    const newWeight = Math.max(0, currentWeight - decrement);
+    updateExercise(index, "targetWeight", newWeight);
   };
 
   // Calculate estimated total time using AI's duration (if available) or fallback to calculation
@@ -256,14 +347,32 @@ export default function EditProgram() {
           </Button>
           <div className="flex-1">
             <h1 className="text-xl font-bold text-foreground">{template.templateName}</h1>
-            {template.dayOfWeek && (
-              <div className="flex items-center gap-1.5 mt-1" data-testid="text-weekday">
-                <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
-                <span className="text-sm text-muted-foreground">
-                  {getDayName(template.dayOfWeek)}
-                </span>
-              </div>
-            )}
+            <div className="flex items-center gap-2 mt-1">
+              <Calendar className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+              <Select
+                value={template.dayOfWeek?.toString() || ""}
+                onValueChange={(value) => updateDayMutation.mutate(parseInt(value))}
+                disabled={updateDayMutation.isPending || !template.dayOfWeek}
+              >
+                <SelectTrigger 
+                  className="h-7 w-auto text-sm border-0 bg-transparent p-0 hover-elevate focus:ring-0 text-muted-foreground disabled:opacity-50"
+                  data-testid="select-weekday"
+                >
+                  <SelectValue placeholder={template.dayOfWeek ? getDayName(template.dayOfWeek) : "Laddar..."}>
+                    {template.dayOfWeek ? getDayName(template.dayOfWeek) : "Laddar..."}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="1">Måndag</SelectItem>
+                  <SelectItem value="2">Tisdag</SelectItem>
+                  <SelectItem value="3">Onsdag</SelectItem>
+                  <SelectItem value="4">Torsdag</SelectItem>
+                  <SelectItem value="5">Fredag</SelectItem>
+                  <SelectItem value="6">Lördag</SelectItem>
+                  <SelectItem value="7">Söndag</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         </div>
       </div>
@@ -378,26 +487,68 @@ export default function EditProgram() {
 
                 <div className="space-y-2">
                   <label className="text-xs font-medium text-muted-foreground">Reps</label>
-                  <input
-                    type="text"
-                    value={exercise.targetReps}
-                    onChange={(e) => updateExercise(index, "targetReps", e.target.value)}
-                    className="w-full h-8 px-2 text-center text-foreground bg-card border border-border rounded-md"
-                    data-testid={`input-reps-${index}`}
-                  />
+                  <div className="flex items-center gap-1">
+                    <Button
+                      size="icon"
+                      variant="outline"
+                      onClick={() => decrementReps(index)}
+                      className="h-8 w-8"
+                      data-testid={`button-decrease-reps-${index}`}
+                    >
+                      <ChevronDown className="w-3 h-3" />
+                    </Button>
+                    <input
+                      type="text"
+                      value={exercise.targetReps}
+                      onChange={(e) => updateExercise(index, "targetReps", e.target.value)}
+                      className="flex-1 h-8 px-2 text-center text-foreground bg-card border border-border rounded-md"
+                      data-testid={`input-reps-${index}`}
+                    />
+                    <Button
+                      size="icon"
+                      variant="outline"
+                      onClick={() => incrementReps(index)}
+                      className="h-8 w-8"
+                      data-testid={`button-increase-reps-${index}`}
+                    >
+                      <ChevronUp className="w-3 h-3" />
+                    </Button>
+                  </div>
                 </div>
 
                 <div className="space-y-2">
                   <label className="text-xs font-medium text-muted-foreground">Kg</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={exercise.targetWeight || ""}
-                    onChange={(e) => updateExercise(index, "targetWeight", parseInt(e.target.value) || null)}
-                    placeholder="-"
-                    className="w-full h-8 px-2 text-center text-foreground bg-card border border-border rounded-md"
-                    data-testid={`input-weight-${index}`}
-                  />
+                  <div className="flex items-center gap-1">
+                    <Button
+                      size="icon"
+                      variant="outline"
+                      onClick={() => decrementWeight(index)}
+                      disabled={!exercise.targetWeight || exercise.targetWeight <= 0}
+                      className="h-8 w-8"
+                      data-testid={`button-decrease-weight-${index}`}
+                    >
+                      <ChevronDown className="w-3 h-3" />
+                    </Button>
+                    <input
+                      type="number"
+                      min="0"
+                      step="2.5"
+                      value={exercise.targetWeight || ""}
+                      onChange={(e) => updateExercise(index, "targetWeight", parseFloat(e.target.value) || null)}
+                      placeholder="-"
+                      className="flex-1 h-8 px-2 text-center text-foreground bg-card border border-border rounded-md"
+                      data-testid={`input-weight-${index}`}
+                    />
+                    <Button
+                      size="icon"
+                      variant="outline"
+                      onClick={() => incrementWeight(index)}
+                      className="h-8 w-8"
+                      data-testid={`button-increase-weight-${index}`}
+                    >
+                      <ChevronUp className="w-3 h-3" />
+                    </Button>
+                  </div>
                 </div>
               </div>
             </Card>

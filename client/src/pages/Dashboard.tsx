@@ -371,79 +371,99 @@ export default function Dashboard() {
       {activeTab === "home" && (
         <>
           {/* Smart CTA Card - Start/Resume Training */}
-          <div className="px-4 pt-6">
-            <Card className="border-primary" data-testid="card-main-cta">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  {activeSession ? (
-                    <>
-                      <CheckCircle2 className="w-5 h-5 text-primary" />
-                      Fortsätt ditt pass
-                    </>
-                  ) : nextTemplate ? (
-                    <>
-                      <Sparkles className="w-5 h-5 text-primary" />
-                      Dags att träna!
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="w-5 h-5 text-primary" />
-                      Kom igång
-                    </>
-                  )}
-                </CardTitle>
-                <CardDescription>
-                  {activeSession ? (
-                    `Du har ett pågående träningspass`
-                  ) : nextTemplate ? (
-                    `${nextTemplate.template.templateName} • ${nextTemplate.exercises.length} övningar`
-                  ) : (
-                    `Generera ditt personliga träningsprogram`
-                  )}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                {programTemplates && programTemplates.length > 0 ? (
-                  <Button
-                    className="w-full"
-                    onClick={handleStartWorkout}
-                    data-testid="button-main-cta"
-                  >
-                    {activeSession ? (
-                      <>
-                        <CheckCircle2 className="mr-2 h-4 w-4" />
-                        Fortsätt pass
-                      </>
+          {(() => {
+            // Always show CTA if there's an active session or program templates exist
+            if (!activeSession && !programTemplates?.length) {
+              // No session and no templates - show generate program CTA
+            } else if (activeSession) {
+              // Active session - always show resume CTA
+            } else if (nextTemplate) {
+              // Has templates but no active session - check if scheduled for today
+              const today = new Date().getDay();
+              const todayAsIso = today === 0 ? 7 : today;
+              const isScheduledToday = nextTemplate.template.dayOfWeek === todayAsIso;
+              
+              if (!isScheduledToday) {
+                return null; // Not scheduled for today, hide CTA
+              }
+            }
+            
+            return (
+              <div className="px-4 pt-6">
+                <Card className="border-primary" data-testid="card-main-cta">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      {activeSession ? (
+                        <>
+                          <CheckCircle2 className="w-5 h-5 text-primary" />
+                          Fortsätt ditt pass
+                        </>
+                      ) : nextTemplate ? (
+                        <>
+                          <Sparkles className="w-5 h-5 text-primary" />
+                          Dags att träna!
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="w-5 h-5 text-primary" />
+                          Kom igång
+                        </>
+                      )}
+                    </CardTitle>
+                    <CardDescription>
+                      {activeSession ? (
+                        `Du har ett pågående träningspass`
+                      ) : nextTemplate ? (
+                        `${nextTemplate.template.templateName} • ${nextTemplate.exercises.length} övningar`
+                      ) : (
+                        `Generera ditt personliga träningsprogram`
+                      )}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {programTemplates && programTemplates.length > 0 ? (
+                      <Button
+                        className="w-full"
+                        onClick={handleStartWorkout}
+                        data-testid="button-main-cta"
+                      >
+                        {activeSession ? (
+                          <>
+                            <CheckCircle2 className="mr-2 h-4 w-4" />
+                            Fortsätt pass
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="mr-2 h-4 w-4" />
+                            Starta träning
+                          </>
+                        )}
+                      </Button>
                     ) : (
-                      <>
-                        <Sparkles className="mr-2 h-4 w-4" />
-                        Starta träning
-                      </>
+                      <Button
+                        className="w-full"
+                        onClick={() => generateWorkoutMutation.mutate()}
+                        disabled={generateWorkoutMutation.isPending}
+                        data-testid="button-generate-program"
+                      >
+                        {generateWorkoutMutation.isPending ? (
+                          <>
+                            <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin mr-2" />
+                            Genererar...
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="mr-2 h-4 w-4" />
+                            Generera program
+                          </>
+                        )}
+                      </Button>
                     )}
-                  </Button>
-                ) : (
-                  <Button
-                    className="w-full"
-                    onClick={() => generateWorkoutMutation.mutate()}
-                    disabled={generateWorkoutMutation.isPending}
-                    data-testid="button-generate-program"
-                  >
-                    {generateWorkoutMutation.isPending ? (
-                      <>
-                        <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin mr-2" />
-                        Genererar...
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="mr-2 h-4 w-4" />
-                        Generera program
-                      </>
-                    )}
-                  </Button>
-                )}
-              </CardContent>
-            </Card>
-          </div>
+                  </CardContent>
+                </Card>
+              </div>
+            );
+          })()}
 
           <div className="px-4 mt-6">
             <ActivityRecoveryGauges 
