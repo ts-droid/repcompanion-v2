@@ -2,10 +2,12 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
-import { isAuthenticatedOrDev } from "./devAuth";
-import { insertUserProfileSchema, updateUserProfileSchema, insertGymSchema, updateGymSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema, updateExerciseLogSchema, suggestAlternativeRequestSchema, suggestAlternativeResponseSchema, trackPromoImpressionSchema, trackAffiliateClickSchema, insertNotificationPreferencesSchema, promoIdParamSchema, promoPlacementParamSchema, generateProgramRequestSchema, exercises, exerciseLogs, workoutSessions, programTemplateExercises, type ExerciseLog } from "@shared/schema";
+import { isAuthenticatedOrDev, isDevOnly, ensureDevUserExists } from "./devAuth";
+import jwt from "jsonwebtoken";
+import { insertUserProfileSchema, updateUserProfileSchema, insertGymSchema, updateGymSchema, insertEquipmentSchema, insertWorkoutSessionSchema, insertExerciseLogSchema, updateExerciseLogSchema, suggestAlternativeRequestSchema, suggestAlternativeResponseSchema, trackPromoImpressionSchema, trackAffiliateClickSchema, insertNotificationPreferencesSchema, promoIdParamSchema, promoPlacementParamSchema, generateProgramRequestSchema, exercises, exerciseLogs, workoutSessions, programTemplateExercises, equipmentCatalog, pendingExercises, pendingEquipment, programGenerationJobs, type ExerciseLog } from "@shared/schema";
 import { z, ZodError } from "zod";
 import { generateWorkoutProgram, generateWorkoutProgramWithReasoner, generateWorkoutProgramWithVersionSwitch } from "./ai-service";
+import { createGenerationJob, getJobStatus } from "./program-generation-job";
 import { recognizeEquipmentFromImage } from "./roboflow-service";
 import { promoService } from "./promo-service";
 import { workoutGenerationService } from "./workout-generation-service";
@@ -15,8 +17,12 @@ import { eq, sql, and, gte, lte, desc } from "drizzle-orm";
 import { healthConnections, healthMetrics } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Setup authentication
-  await setupAuth(app);
+  // Setup authentication (skip if REPL_ID is not set - for local development)
+  if (process.env.REPL_ID) {
+    await setupAuth(app);
+  } else {
+    console.log("[AUTH] Skipping Replit Auth setup (REPL_ID not set - local development mode)");
+  }
 
   // ========== AUTH ROUTES ==========
   
@@ -28,6 +34,235 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching user:", error);
       res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // ========== APPLE SIGN-IN ==========
+  
+  app.post("/api/auth/apple", async (req, res) => {
+    try {
+      const { idToken, authorizationCode } = req.body;
+
+      if (!idToken) {
+        return res.status(400).json({ message: "idToken is required" });
+      }
+
+      // Import auth helpers dynamically to avoid errors if packages aren't installed
+      const { verifyAppleToken, createSessionToken } = await import('./auth-helpers');
+
+      // Verify Apple ID token
+      const decoded = await verifyAppleToken(idToken) as any;
+      
+      const appleUserId = decoded.sub;
+      const email = decoded.email;
+      const emailVerified = decoded.email_verified === 'true' || decoded.email_verified === true;
+      
+      // Create user identifier
+      const userId = `apple_${appleUserId}`;
+      
+      // Extract name from Apple token if available (first time only)
+      // Note: Apple only provides name on first sign-in
+      let firstName: string | null = null;
+      let lastName: string | null = null;
+      
+      // Create or update user
+      const user = await storage.upsertUser({
+        id: userId,
+        email: email || null,
+        firstName: firstName,
+        lastName: lastName
+      });
+      
+      // Create session token
+      const sessionToken = createSessionToken(userId);
+      
+      res.json({
+        token: sessionToken,
+        user: {
+          id: user.id,
+          email: user.email,
+          name: user.firstName && user.lastName 
+            ? `${user.firstName} ${user.lastName}` 
+            : user.firstName || null
+        }
+      });
+    } catch (error: any) {
+      console.error("Apple auth error:", error);
+      res.status(401).json({ 
+        message: "Invalid Apple ID token",
+        error: error.message 
+      });
+    }
+  });
+
+  // ========== GOOGLE SIGN-IN ==========
+  
+  app.post("/api/auth/google", async (req, res) => {
+    try {
+      const { idToken, accessToken } = req.body;
+
+      if (!idToken) {
+        return res.status(400).json({ message: "idToken is required" });
+      }
+
+      // Import auth helpers dynamically to avoid errors if packages aren't installed
+      const { verifyGoogleToken, createSessionToken } = await import('./auth-helpers');
+
+      // Verify Google ID token
+      const payload = await verifyGoogleToken(idToken);
+      
+      if (!payload) {
+        return res.status(401).json({ message: "Invalid Google token" });
+      }
+      
+      const googleUserId = payload.sub;
+      const email = payload.email;
+      const name = payload.name;
+      const picture = payload.picture;
+      
+      // Create user identifier
+      const userId = `google_${googleUserId}`;
+      
+      // Split name into first and last name
+      let firstName: string | null = null;
+      let lastName: string | null = null;
+      if (name) {
+        const nameParts = name.split(' ');
+        firstName = nameParts[0] || null;
+        lastName = nameParts.slice(1).join(' ') || null;
+      }
+      
+      // Create or update user
+      const user = await storage.upsertUser({
+        id: userId,
+        email: email || null,
+        firstName: firstName,
+        lastName: lastName,
+        profileImageUrl: picture || null
+      });
+      
+      // Create session token
+      const sessionToken = createSessionToken(userId);
+      
+      res.json({
+        token: sessionToken,
+        user: {
+          id: user.id,
+          email: user.email,
+          name: user.firstName && user.lastName 
+            ? `${user.firstName} ${user.lastName}` 
+            : user.firstName || null
+        }
+      });
+    } catch (error: any) {
+      console.error("Google auth error:", error);
+      res.status(401).json({ 
+        message: "Invalid Google ID token",
+        error: error.message 
+      });
+    }
+  });
+
+  // ========== EMAIL/PASSWORD AUTH (Development Only) ==========
+  
+  // Simple JWT token creation for development
+  function createDevSessionToken(userId: string): string {
+    const secret = process.env.SESSION_SECRET || 'dev-secret-key-change-in-production';
+    return jwt.sign(
+      { sub: userId, email: 'dev@recompute.it' },
+      secret,
+      { expiresIn: '7d' }
+    );
+  }
+  
+  // Simple email/password login for development
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const { email, password } = req.body;
+      
+      if (!email || !password) {
+        return res.status(400).json({ message: "Email and password are required" });
+      }
+      
+      // For development: Accept dev@recompute.it with password dev123
+      // In production, this should verify against a password hash
+      if (email === "dev@recompute.it" && password === "dev123") {
+        // Ensure dev user exists
+        const devUserId = "dev-user-123";
+        const user = await storage.upsertUser({
+          id: devUserId,
+          email: "dev@recompute.it",
+          firstName: "Dev",
+          lastName: "User",
+          profileImageUrl: null,
+        });
+        
+        // Create a simple session token
+        const sessionToken = createDevSessionToken(devUserId);
+        
+        res.json({
+          token: sessionToken,
+          user: {
+            id: user.id,
+            email: user.email,
+            name: user.firstName && user.lastName ? `${user.firstName} ${user.lastName}` : "Dev User",
+          },
+        });
+      } else {
+        res.status(401).json({ message: "Invalid email or password" });
+      }
+    } catch (error: any) {
+      console.error("Login error:", error);
+      res.status(500).json({ message: "Failed to login", error: error.message });
+    }
+  });
+  
+  // Simple email/password signup for development
+  app.post("/api/auth/signup", async (req, res) => {
+    try {
+      const { email, password, name } = req.body;
+      
+      if (!email || !password || !name) {
+        return res.status(400).json({ message: "Email, password, and name are required" });
+      }
+      
+      // For development: Create user directly
+      // In production, hash password and validate email
+      const userId = `email_${email.replace(/[@.]/g, "_")}`;
+      
+      // Check if user already exists
+      const existingUser = await storage.getUser(userId);
+      if (existingUser) {
+        return res.status(409).json({ message: "User already exists" });
+      }
+      
+      // Create new user
+      const nameParts = name.split(" ");
+      const firstName = nameParts[0] || null;
+      const lastName = nameParts.slice(1).join(" ") || null;
+      
+      const user = await storage.upsertUser({
+        id: userId,
+        email: email,
+        firstName: firstName,
+        lastName: lastName,
+        profileImageUrl: null,
+      });
+      
+      // Create session token
+      const sessionToken = createDevSessionToken(userId);
+      
+      res.json({
+        token: sessionToken,
+        user: {
+          id: user.id,
+          email: user.email,
+          name: name,
+        },
+      });
+    } catch (error: any) {
+      console.error("Signup error:", error);
+      res.status(500).json({ message: "Failed to sign up", error: error.message });
     }
   });
 
@@ -57,6 +292,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching generation limit:", error);
       res.status(500).json({ message: "Failed to fetch generation limit" });
+    }
+  });
+
+  // Suggest training goals based on user profile
+  app.post("/api/profile/suggest-goals", async (req: any, res) => {
+    try {
+      const {
+        motivationType,
+        trainingLevel,
+        age,
+        sex,
+        bodyWeight,
+        height,
+        oneRmBench,
+        oneRmOhp,
+        oneRmDeadlift,
+        oneRmSquat,
+        oneRmLatpull,
+      } = req.body;
+
+      const suggestedGoals = calculateSuggestedGoals({
+        motivationType,
+        trainingLevel,
+        age,
+        sex,
+        bodyWeight,
+        height,
+        oneRmValues: {
+          oneRmBench: oneRmBench || null,
+          oneRmOhp: oneRmOhp || null,
+          oneRmDeadlift: oneRmDeadlift || null,
+          oneRmSquat: oneRmSquat || null,
+          oneRmLatpull: oneRmLatpull || null,
+        },
+      });
+
+      res.json(suggestedGoals);
+    } catch (error) {
+      console.error("Error calculating suggested goals:", error);
+      res.status(500).json({ message: "Failed to calculate suggested goals" });
+    }
+  });
+
+  // Suggest 1RM values based on user profile
+  app.post("/api/profile/suggest-onerm", async (req: any, res) => {
+    try {
+      const {
+        motivationType,
+        trainingLevel,
+        age,
+        sex,
+        bodyWeight,
+        height,
+      } = req.body;
+
+      const suggestedOneRm = calculateSuggestedOneRm({
+        motivationType,
+        trainingLevel,
+        age: age || 30,
+        sex: sex || "man",
+        bodyWeight: bodyWeight || 70,
+        height: height || 175,
+      });
+
+      res.json(suggestedOneRm);
+    } catch (error) {
+      console.error("Error calculating suggested 1RM:", error);
+      res.status(500).json({ message: "Failed to calculate suggested 1RM" });
     }
   });
 
@@ -237,9 +540,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/onboarding/complete", isAuthenticatedOrDev, async (req: any, res) => {
+  // TEMPORARY: Allow onboarding without authentication for testing
+  app.post("/api/onboarding/complete", async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      // Use a default dev user ID if no authentication
+      let userId = "dev-user-123";
+      if (req.user?.claims?.sub) {
+        userId = req.user.claims.sub;
+      } else {
+        // Ensure dev user exists
+        userId = await ensureDevUserExists();
+      }
       const { profile, equipment } = req.body;
 
       if (!profile?.motivationType || !profile?.trainingLevel || !profile?.sessionsPerWeek || !profile?.sessionDuration) {
@@ -255,18 +566,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const equipmentRegistered = equipment && Array.isArray(equipment) && equipment.length > 0;
 
-      const preliminaryProfile = insertUserProfileSchema.parse({
-        ...profile,
-        userId,
-        goalStrength,
-        goalVolume,
-        goalEndurance,
-        goalCardio,
-        sessionsPerWeek,
-        sessionDuration,
-        onboardingCompleted: false,
-        equipmentRegistered: false,
-      });
+      // Normalize theme (iOS sends "Main", backend expects "main")
+      const normalizedTheme = profile.theme 
+        ? profile.theme.toLowerCase() 
+        : "main";
+
+      let preliminaryProfile;
+      try {
+        preliminaryProfile = insertUserProfileSchema.parse({
+          ...profile,
+          userId,
+          goalStrength,
+          goalVolume,
+          goalEndurance,
+          goalCardio,
+          sessionsPerWeek,
+          sessionDuration,
+          theme: normalizedTheme,
+          onboardingCompleted: false,
+          equipmentRegistered: false,
+        });
+      } catch (error: any) {
+        if (error instanceof z.ZodError) {
+          console.error("[ONBOARDING] Validation error:", JSON.stringify(error.errors, null, 2));
+          return res.status(400).json({ 
+            message: "Validation error", 
+            details: error.errors.map(e => `${e.path.join('.')}: ${e.message}`).join(', ')
+          });
+        }
+        throw error;
+      }
 
       await storage.upsertUserProfile(preliminaryProfile);
 
@@ -298,39 +627,75 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       // Generate workout program automatically after onboarding
+      // Try cache first, then async generation
+      let programResponse: any = null;
       try {
-        console.log("[ONBOARDING] Generating workout program for new user:", userId);
+        console.log("[ONBOARDING] Checking cache for workout program...");
         
         const workoutData = await workoutGenerationService.getUserWorkoutData(userId);
         if (workoutData) {
-          const systemPrompt = workoutGenerationService.getSystemPrompt();
-          const userPrompt = workoutGenerationService.buildUserPrompt(workoutData);
-          
-          // Get extended profile data for V2 generation
-          const extendedProfile = await workoutGenerationService.getExtendedProfileData(userId);
-          
-          const program = await generateWorkoutProgramWithVersionSwitch(
-            systemPrompt, 
-            userPrompt, 
-            workoutData.session_length_minutes,
-            extendedProfile || undefined
-          );
-          
-          // Clear any existing templates AFTER successful generation (prevents data loss if AI fails)
-          await storage.clearUserProgramTemplates(userId);
-          
-          await storage.createProgramTemplatesFromDeepSeek(userId, program);
-          // Reset pass counter to 1 for new program cycle
-          await storage.updateUserProfile(userId, { currentPassNumber: 1 });
-          
-          console.log("[ONBOARDING] Successfully generated", program.weekly_sessions.length, "workout templates");
+          // Check cache first
+          const cacheKey = workoutGenerationService.generateCacheKey(workoutData);
+          const cachedProgram = await workoutGenerationService.findCachedProgram(cacheKey);
+
+          if (cachedProgram) {
+            // Cache hit - save program and wait for it to complete
+            console.log("[ONBOARDING] ✅ Cache hit! Using cached program");
+            
+            try {
+              await storage.clearUserProgramTemplates(userId);
+              await storage.createProgramTemplatesFromDeepSeek(userId, cachedProgram);
+              await storage.updateUserProfile(userId, { currentPassNumber: 1 });
+              console.log("[ONBOARDING] ✅ Cached program saved successfully");
+              
+              programResponse = {
+                cached: true,
+              };
+            } catch (error) {
+              console.error("[ONBOARDING] Error saving cached program:", error);
+              // If saving fails, fall back to async generation
+              console.log("[ONBOARDING] ⚠️ Failed to save cached program, starting async generation");
+              const jobId = await createGenerationJob(userId, workoutData);
+              programResponse = {
+                cached: false,
+                jobId,
+                status: "queued",
+              };
+            }
+          } else {
+            // Cache miss - start async generation
+            console.log("[ONBOARDING] ⚠️ Cache miss - starting async generation");
+            const jobId = await createGenerationJob(userId, workoutData);
+            programResponse = {
+              cached: false,
+              jobId,
+              status: "queued",
+            };
+          }
         }
       } catch (programError) {
         // Log error but don't fail onboarding if program generation fails
         console.error("[ONBOARDING] Failed to generate workout program:", programError);
+        console.error("[ONBOARDING] Error details:", programError);
+        // Continue with onboarding even if program generation fails
+        // User can generate program later manually
       }
 
-      res.json({ success: true, profile: finalProfile, gym: firstGym });
+      console.log("[ONBOARDING] ✅ Onboarding completed successfully for user:", userId);
+      
+      // Build response - only include program if it exists
+      const response: any = {
+        success: true,
+        profile: finalProfile,
+        gym: firstGym || null,
+      };
+      
+      // Only include program if programResponse exists
+      if (programResponse) {
+        response.program = programResponse;
+      }
+      
+      res.json(response);
     } catch (error) {
       if (error instanceof ZodError) {
         return res.status(400).json({ message: "Validation error", errors: error.errors });
@@ -612,6 +977,114 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error getting template:", error);
       res.status(500).json({ message: "Failed to get template" });
+    }
+  });
+
+  // ========== ASYNC PROGRAM GENERATION ==========
+
+  // Start async program generation
+  app.post("/api/program/generate/async", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { input } = req.body;
+
+      if (!input) {
+        return res.status(400).json({ message: "Input parameters required" });
+      }
+
+      // Check cache first
+      const cacheKey = workoutGenerationService.generateCacheKey(input);
+      const cachedProgram = await workoutGenerationService.findCachedProgram(cacheKey);
+
+      if (cachedProgram) {
+        // Cache hit - save program asynchronously and return immediately
+        console.log("[ONBOARDING] ✅ Cache hit - returning cached program");
+        
+        // Save program asynchronously (don't wait)
+        (async () => {
+          try {
+            await storage.clearUserProgramTemplates(userId);
+            await storage.createProgramTemplatesFromDeepSeek(userId, cachedProgram);
+            await storage.updateUserProfile(userId, { currentPassNumber: 1 });
+          } catch (error) {
+            console.error("[ONBOARDING] Error saving cached program:", error);
+          }
+        })();
+
+        return res.json({
+          success: true,
+          cached: true,
+          // Don't include program object - iOS app doesn't need it, program is saved asynchronously
+        });
+      }
+
+      // Cache miss - start async generation
+      const jobId = await createGenerationJob(userId, input);
+      
+      res.json({
+        success: true,
+        cached: false,
+        jobId,
+        status: "queued",
+      });
+    } catch (error: any) {
+      console.error("Error starting async generation:", error);
+      res.status(500).json({ message: "Failed to start generation", error: error.message });
+    }
+  });
+
+  // Get generation job status
+  // List all generation jobs for user (for debugging)
+  app.get("/api/program/generate/jobs", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      const jobs = await db
+        .select()
+        .from(programGenerationJobs)
+        .where(eq(programGenerationJobs.userId, userId))
+        .orderBy(desc(programGenerationJobs.createdAt))
+        .limit(20);
+      
+      res.json(jobs.map(job => ({
+        id: job.id,
+        status: job.status,
+        progress: job.progress,
+        errorMessage: job.errorMessage,
+        createdAt: job.createdAt,
+        updatedAt: job.updatedAt,
+      })));
+    } catch (error) {
+      console.error("Error fetching generation jobs:", error);
+      res.status(500).json({ message: "Failed to fetch generation jobs" });
+    }
+  });
+
+  app.get("/api/program/generate/status/:jobId", isAuthenticatedOrDev, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { jobId } = req.params;
+
+      const job = await getJobStatus(jobId);
+
+      if (!job) {
+        return res.status(404).json({ message: "Job not found" });
+      }
+
+      // Verify job belongs to user
+      if (job.userId !== userId) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      res.json({
+        status: job.status,
+        progress: job.progress,
+        program: job.resultData,
+        error: job.errorMessage,
+      });
+    } catch (error: any) {
+      console.error("Error getting job status:", error);
+      res.status(500).json({ message: "Failed to get job status", error: error.message });
     }
   });
 
@@ -911,7 +1384,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           errors: error.errors 
         });
       }
-      console.error("Error generating program with DeepSeek Reasoner:", error);
+      console.error("[PROGRAM GENERATION] Error generating program with DeepSeek Reasoner:", error);
+      console.error("[PROGRAM GENERATION] Error details:", {
+        message: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined
+      });
       res.status(500).json({ 
         message: "Kunde inte generera träningsprogram",
         error: error instanceof Error ? error.message : "Unknown error"
@@ -1936,6 +2413,30 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
     }
   });
 
+  // ========== CATALOG ROUTES ==========
+  
+  // Get all exercises from catalog (public endpoint)
+  app.get("/api/exercises/catalog", async (req, res) => {
+    try {
+      const allExercises = await db.select().from(exercises);
+      res.json(allExercises);
+    } catch (error) {
+      console.error("Error fetching exercise catalog:", error);
+      res.status(500).json({ message: "Failed to fetch exercise catalog" });
+    }
+  });
+  
+  // Get all equipment from catalog (public endpoint)
+  app.get("/api/equipment/catalog", async (req, res) => {
+    try {
+      const allEquipment = await db.select().from(equipmentCatalog);
+      res.json(allEquipment);
+    } catch (error) {
+      console.error("Error fetching equipment catalog:", error);
+      res.status(500).json({ message: "Failed to fetch equipment catalog" });
+    }
+  });
+
   // ========== PROGRESS & STATS ROUTES ==========
 
   app.get("/api/stats/progress", isAuthenticatedOrDev, async (req: any, res) => {
@@ -2070,9 +2571,220 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
     }
   });
 
-  // ========== ADMIN ROUTES ==========
+  // ========== ADMIN ROUTES (Dev Only) ==========
   
-  app.get("/api/admin/unmapped-exercises", isAuthenticatedOrDev, async (req: any, res) => {
+  // Get all pending exercises waiting for approval
+  app.get("/api/admin/pending/exercises", isDevOnly, async (req: any, res) => {
+    try {
+      const pending = await db
+        .select()
+        .from(pendingExercises)
+        .where(eq(pendingExercises.status, "pending"))
+        .orderBy(desc(pendingExercises.createdAt));
+      res.json(pending);
+    } catch (error) {
+      console.error("Error fetching pending exercises:", error);
+      res.status(500).json({ message: "Failed to fetch pending exercises" });
+    }
+  });
+
+  // Approve pending exercise - move to global catalog
+  app.post("/api/admin/pending/exercises/:id/approve", isDevOnly, async (req: any, res) => {
+    try {
+      const reviewerId = req.user.claims.sub;
+      const pendingId = req.params.id;
+      
+      // Get pending exercise
+      const [pending] = await db
+        .select()
+        .from(pendingExercises)
+        .where(eq(pendingExercises.id, pendingId))
+        .limit(1);
+      
+      if (!pending) {
+        return res.status(404).json({ message: "Pending exercise not found" });
+      }
+      
+      if (pending.status !== "pending") {
+        return res.status(400).json({ message: `Exercise already ${pending.status}` });
+      }
+      
+      // Create exercise in global catalog
+      const [newExercise] = await db.insert(exercises).values({
+        name: pending.name,
+        nameEn: pending.nameEn || pending.name,
+        description: pending.description,
+        category: pending.category || 'strength',
+        difficulty: pending.difficulty || 'intermediate',
+        primaryMuscles: pending.primaryMuscles || ['unknown'],
+        secondaryMuscles: pending.secondaryMuscles || [],
+        requiredEquipment: pending.requiredEquipment || ['unknown'],
+        movementPattern: pending.movementPattern,
+        isCompound: pending.isCompound || false,
+        youtubeUrl: pending.youtubeUrl,
+        videoType: pending.videoType,
+        instructions: pending.instructions,
+      }).returning();
+      
+      // Update pending status
+      await db
+        .update(pendingExercises)
+        .set({
+          status: 'approved',
+          reviewedBy: reviewerId,
+          reviewedAt: new Date(),
+        })
+        .where(eq(pendingExercises.id, pendingId));
+      
+      console.log(`[ADMIN] Approved pending exercise: ${newExercise.nameEn || newExercise.name}`);
+      res.json({ success: true, exercise: newExercise });
+    } catch (error: any) {
+      console.error("Error approving exercise:", error);
+      res.status(500).json({ message: "Failed to approve exercise", error: error.message });
+    }
+  });
+
+  // Reject pending exercise
+  app.post("/api/admin/pending/exercises/:id/reject", isDevOnly, async (req: any, res) => {
+    try {
+      const reviewerId = req.user.claims.sub;
+      const { reason } = req.body;
+      
+      const [pending] = await db
+        .select()
+        .from(pendingExercises)
+        .where(eq(pendingExercises.id, req.params.id))
+        .limit(1);
+      
+      if (!pending) {
+        return res.status(404).json({ message: "Pending exercise not found" });
+      }
+      
+      if (pending.status !== "pending") {
+        return res.status(400).json({ message: `Exercise already ${pending.status}` });
+      }
+      
+      await db
+        .update(pendingExercises)
+        .set({
+          status: 'rejected',
+          reviewedBy: reviewerId,
+          reviewedAt: new Date(),
+          rejectionReason: reason || null,
+        })
+        .where(eq(pendingExercises.id, req.params.id));
+      
+      console.log(`[ADMIN] Rejected pending exercise: ${pending.nameEn || pending.name}`);
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error("Error rejecting exercise:", error);
+      res.status(500).json({ message: "Failed to reject exercise", error: error.message });
+    }
+  });
+
+  // Get all pending equipment waiting for approval
+  app.get("/api/admin/pending/equipment", isDevOnly, async (req: any, res) => {
+    try {
+      const pending = await db
+        .select()
+        .from(pendingEquipment)
+        .where(eq(pendingEquipment.status, "pending"))
+        .orderBy(desc(pendingEquipment.createdAt));
+      res.json(pending);
+    } catch (error) {
+      console.error("Error fetching pending equipment:", error);
+      res.status(500).json({ message: "Failed to fetch pending equipment" });
+    }
+  });
+
+  // Approve pending equipment - move to global catalog
+  app.post("/api/admin/pending/equipment/:id/approve", isDevOnly, async (req: any, res) => {
+    try {
+      const reviewerId = req.user.claims.sub;
+      const pendingId = req.params.id;
+      
+      // Get pending equipment
+      const [pending] = await db
+        .select()
+        .from(pendingEquipment)
+        .where(eq(pendingEquipment.id, pendingId))
+        .limit(1);
+      
+      if (!pending) {
+        return res.status(404).json({ message: "Pending equipment not found" });
+      }
+      
+      if (pending.status !== "pending") {
+        return res.status(400).json({ message: `Equipment already ${pending.status}` });
+      }
+      
+      // Create equipment in global catalog
+      const [newEquipment] = await db.insert(equipmentCatalog).values({
+        name: pending.name,
+        nameEn: pending.nameEn || pending.name,
+        category: pending.category || 'General',
+        type: pending.type || 'Other',
+        description: pending.description,
+      }).returning();
+      
+      // Update pending status
+      await db
+        .update(pendingEquipment)
+        .set({
+          status: 'approved',
+          reviewedBy: reviewerId,
+          reviewedAt: new Date(),
+        })
+        .where(eq(pendingEquipment.id, pendingId));
+      
+      console.log(`[ADMIN] Approved pending equipment: ${newEquipment.name}`);
+      res.json({ success: true, equipment: newEquipment });
+    } catch (error: any) {
+      console.error("Error approving equipment:", error);
+      res.status(500).json({ message: "Failed to approve equipment", error: error.message });
+    }
+  });
+
+  // Reject pending equipment
+  app.post("/api/admin/pending/equipment/:id/reject", isDevOnly, async (req: any, res) => {
+    try {
+      const reviewerId = req.user.claims.sub;
+      const { reason } = req.body;
+      
+      const [pending] = await db
+        .select()
+        .from(pendingEquipment)
+        .where(eq(pendingEquipment.id, req.params.id))
+        .limit(1);
+      
+      if (!pending) {
+        return res.status(404).json({ message: "Pending equipment not found" });
+      }
+      
+      if (pending.status !== "pending") {
+        return res.status(400).json({ message: `Equipment already ${pending.status}` });
+      }
+      
+      await db
+        .update(pendingEquipment)
+        .set({
+          status: 'rejected',
+          reviewedBy: reviewerId,
+          reviewedAt: new Date(),
+          rejectionReason: reason || null,
+        })
+        .where(eq(pendingEquipment.id, req.params.id));
+      
+      console.log(`[ADMIN] Rejected pending equipment: ${pending.name}`);
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error("Error rejecting equipment:", error);
+      res.status(500).json({ message: "Failed to reject equipment", error: error.message });
+    }
+  });
+
+  // Legacy: Get unmapped exercises (for backward compatibility)
+  app.get("/api/admin/unmapped-exercises", isDevOnly, async (req: any, res) => {
     try {
       const { getUnmappedExercises } = await import("./exercise-matcher");
       const unmappedExercises = await getUnmappedExercises();
@@ -2128,4 +2840,233 @@ Svara ENDAST med ett JSON-objekt i följande format (ingen annan text):
 
   const httpServer = createServer(app);
   return httpServer;
+}
+
+// Helper function to calculate suggested training goals
+function calculateSuggestedGoals(input: {
+  motivationType?: string;
+  trainingLevel?: string;
+  age?: number;
+  sex?: string;
+  bodyWeight?: number;
+  height?: number;
+  oneRmValues: {
+    oneRmBench: number | null;
+    oneRmOhp: number | null;
+    oneRmDeadlift: number | null;
+    oneRmSquat: number | null;
+    oneRmLatpull: number | null;
+  };
+}): { goalStrength: number; goalVolume: number; goalEndurance: number; goalCardio: number } {
+  let strength = 25;
+  let volume = 25;
+  let endurance = 25;
+  let cardio = 25;
+
+  // Base distribution on motivationType
+  switch (input.motivationType) {
+    case "viktminskning":
+      cardio = 40;
+      endurance = 30;
+      strength = 20;
+      volume = 10;
+      break;
+    case "rehabilitering":
+      strength = 30;
+      endurance = 40;
+      volume = 20;
+      cardio = 10;
+      break;
+    case "hälsa_livsstil":
+      endurance = 35;
+      cardio = 35;
+      strength = 20;
+      volume = 10;
+      break;
+    case "sport":
+      strength = 35;
+      endurance = 30;
+      volume = 20;
+      cardio = 15;
+      break;
+    case "fitness":
+    default:
+      // Default balanced distribution
+      strength = 30;
+      volume = 30;
+      endurance = 25;
+      cardio = 15;
+      break;
+  }
+
+  // Adjust based on training level
+  if (input.trainingLevel === "nybörjare") {
+    strength = Math.max(15, strength - 10);
+    volume = Math.max(10, volume - 10);
+    endurance += 10;
+    cardio += 10;
+  } else if (input.trainingLevel === "mycket_van" || input.trainingLevel === "elit") {
+    strength += 10;
+    volume += 5;
+    endurance = Math.max(15, endurance - 10);
+    cardio = Math.max(10, cardio - 5);
+  }
+
+  // Adjust based on 1RM values (high values = more strength/volume focus)
+  const oneRmValues = [
+    input.oneRmValues.oneRmBench,
+    input.oneRmValues.oneRmOhp,
+    input.oneRmValues.oneRmDeadlift,
+    input.oneRmValues.oneRmSquat,
+  ].filter((v): v is number => v !== null && v > 0);
+
+  if (oneRmValues.length > 0) {
+    const avgOneRm = oneRmValues.reduce((a, b) => a + b, 0) / oneRmValues.length;
+
+    if (avgOneRm > 100) {
+      // Strong person - focus more on strength and volume
+      strength += 10;
+      volume += 5;
+      endurance = Math.max(15, endurance - 10);
+      cardio = Math.max(10, cardio - 5);
+    } else if (avgOneRm < 50 && oneRmValues.length >= 2) {
+      // Beginner/weak - more balanced with endurance
+      strength = Math.max(15, strength - 5);
+      volume = Math.max(10, volume - 5);
+      endurance += 5;
+      cardio += 5;
+    }
+  }
+
+  // Adjust based on age (older = more endurance/cardio focus)
+  if (input.age && input.age > 50) {
+    strength = Math.max(15, strength - 5);
+    volume = Math.max(10, volume - 5);
+    endurance += 5;
+    cardio += 5;
+  }
+
+  // Normalize to 100%
+  const total = strength + volume + endurance + cardio;
+  const normalized = {
+    goalStrength: Math.round((strength / total) * 100),
+    goalVolume: Math.round((volume / total) * 100),
+    goalEndurance: Math.round((endurance / total) * 100),
+    goalCardio: Math.round((cardio / total) * 100),
+  };
+
+  // Final check to ensure sum is exactly 100
+  const sum = normalized.goalStrength + normalized.goalVolume + normalized.goalEndurance + normalized.goalCardio;
+  if (sum !== 100) {
+    const diff = 100 - sum;
+    normalized.goalStrength += diff; // Add difference to strength
+  }
+
+  return normalized;
+}
+
+// Helper function to calculate suggested 1RM values
+function calculateSuggestedOneRm(input: {
+  motivationType?: string;
+  trainingLevel?: string;
+  age: number;
+  sex: string;
+  bodyWeight: number;
+  height: number;
+}): {
+  oneRmBench: number;
+  oneRmOhp: number;
+  oneRmDeadlift: number;
+  oneRmSquat: number;
+  oneRmLatpull: number;
+} {
+  // Base multipliers based on body weight
+  // Typical ratios: Bench ~1.0x, OHP ~0.6x, Deadlift ~1.8x, Squat ~1.5x, Latpull ~0.8x
+  let benchMultiplier = 1.0;
+  let ohpMultiplier = 0.6;
+  let deadliftMultiplier = 1.8;
+  let squatMultiplier = 1.5;
+  let latpullMultiplier = 0.8;
+
+  // Adjust based on sex
+  if (input.sex === "kvinna" || input.sex === "woman" || input.sex === "female") {
+    benchMultiplier *= 0.7;
+    ohpMultiplier *= 0.7;
+    deadliftMultiplier *= 0.75;
+    squatMultiplier *= 0.75;
+    latpullMultiplier *= 0.7;
+  }
+
+  // Adjust based on training level
+  switch (input.trainingLevel) {
+    case "nybörjare":
+      benchMultiplier *= 0.5;
+      ohpMultiplier *= 0.5;
+      deadliftMultiplier *= 0.5;
+      squatMultiplier *= 0.5;
+      latpullMultiplier *= 0.5;
+      break;
+    case "van":
+      benchMultiplier *= 0.75;
+      ohpMultiplier *= 0.75;
+      deadliftMultiplier *= 0.75;
+      squatMultiplier *= 0.75;
+      latpullMultiplier *= 0.75;
+      break;
+    case "mycket_van":
+      benchMultiplier *= 1.0;
+      ohpMultiplier *= 1.0;
+      deadliftMultiplier *= 1.0;
+      squatMultiplier *= 1.0;
+      latpullMultiplier *= 1.0;
+      break;
+    case "elit":
+      benchMultiplier *= 1.3;
+      ohpMultiplier *= 1.3;
+      deadliftMultiplier *= 1.3;
+      squatMultiplier *= 1.3;
+      latpullMultiplier *= 1.3;
+      break;
+  }
+
+  // Adjust based on motivation type
+  switch (input.motivationType) {
+    case "viktminskning":
+      // Lower strength focus
+      benchMultiplier *= 0.8;
+      ohpMultiplier *= 0.8;
+      deadliftMultiplier *= 0.8;
+      squatMultiplier *= 0.8;
+      latpullMultiplier *= 0.8;
+      break;
+    case "sport":
+      // Higher strength focus
+      benchMultiplier *= 1.1;
+      ohpMultiplier *= 1.1;
+      deadliftMultiplier *= 1.1;
+      squatMultiplier *= 1.1;
+      latpullMultiplier *= 1.1;
+      break;
+  }
+
+  // Adjust based on age (older = lower strength)
+  if (input.age > 50) {
+    const ageFactor = Math.max(0.7, 1 - (input.age - 50) * 0.01);
+    benchMultiplier *= ageFactor;
+    ohpMultiplier *= ageFactor;
+    deadliftMultiplier *= ageFactor;
+    squatMultiplier *= ageFactor;
+    latpullMultiplier *= ageFactor;
+  }
+
+  // Calculate 1RM values (rounded to nearest 5kg)
+  const roundTo5 = (value: number) => Math.round(value / 5) * 5;
+
+  return {
+    oneRmBench: Math.max(20, roundTo5(input.bodyWeight * benchMultiplier)),
+    oneRmOhp: Math.max(15, roundTo5(input.bodyWeight * ohpMultiplier)),
+    oneRmDeadlift: Math.max(30, roundTo5(input.bodyWeight * deadliftMultiplier)),
+    oneRmSquat: Math.max(25, roundTo5(input.bodyWeight * squatMultiplier)),
+    oneRmLatpull: Math.max(20, roundTo5(input.bodyWeight * latpullMultiplier)),
+  };
 }
